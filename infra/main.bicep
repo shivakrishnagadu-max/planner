@@ -1,0 +1,340 @@
+// My Life Planner — Azure infrastructure (one resource group per environment).
+//
+//   az deployment group create -g rg-lifeplanner-dev -f infra/main.bicep -p infra/main.dev.bicepparam
+//
+// Identity model: the Function App uses its SYSTEM-ASSIGNED MANAGED IDENTITY for Storage,
+// PostgreSQL (Entra auth), Azure OpenAI, Speech and Key Vault. No keys or connection strings are
+// stored in app settings; the only app secret (assistant action signing key) lives in Key Vault.
+
+targetScope = 'resourceGroup'
+
+@allowed(['dev', 'prod'])
+param env string
+param location string = resourceGroup().location
+@description('Short unique suffix for globally-unique names.')
+param suffix string = uniqueString(resourceGroup().id)
+param appName string = 'lifeplanner'
+
+@description('Entra External ID issuer, e.g. https://<tenant>.ciamlogin.com/<tenant-id>/v2.0')
+param entraIssuer string
+@description('API app registration client id (audience).')
+param entraAudience string
+
+@description('Object id + display name of the Entra user/group that administers PostgreSQL.')
+param pgAdminObjectId string
+param pgAdminPrincipalName string
+@allowed(['User', 'Group', 'ServicePrincipal'])
+param pgAdminPrincipalType string = 'Group'
+
+param deployOpenAi bool = true
+param openAiModel string = 'gpt-4.1-mini'
+param openAiModelVersion string = '2025-04-14'
+param openAiCapacity int = 30
+param deploySpeech bool = true
+
+@description('Extra CORS origins (e.g. a custom domain). The Static Web App URL is always allowed.')
+param extraCorsOrigins array = []
+
+var isProd = env == 'prod'
+var base = '${appName}-${env}'
+var tags = { app: appName, env: env }
+
+// ---------- monitoring ----------
+resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
+  name: 'log-${base}-${suffix}'
+  location: location
+  tags: tags
+  properties: { sku: { name: 'PerGB2018' }, retentionInDays: isProd ? 90 : 30 }
+}
+
+resource insights 'Microsoft.Insights/components@2020-02-02' = {
+  name: 'appi-${base}-${suffix}'
+  location: location
+  kind: 'web'
+  tags: tags
+  properties: { Application_Type: 'web', WorkspaceResourceId: logs.id, DisableLocalAuth: false }
+}
+
+// ---------- storage (Functions host, photos, queues) ----------
+resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
+  name: take('st${appName}${env}${suffix}', 24)
+  location: location
+  tags: tags
+  kind: 'StorageV2'
+  sku: { name: isProd ? 'Standard_ZRS' : 'Standard_LRS' }
+  properties: {
+    minimumTlsVersion: 'TLS1_2'
+    allowBlobPublicAccess: false
+    allowSharedKeyAccess: false // identity-only access
+    supportsHttpsTrafficOnly: true
+    defaultToOAuthAuthentication: true
+  }
+}
+
+resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = {
+  parent: storage
+  name: 'default'
+  properties: {
+    deleteRetentionPolicy: { enabled: true, days: isProd ? 30 : 7 }
+    containerDeleteRetentionPolicy: { enabled: true, days: isProd ? 30 : 7 }
+    isVersioningEnabled: isProd
+    cors: {
+      corsRules: [
+        {
+          allowedOrigins: concat(['https://${swa.properties.defaultHostname}'], extraCorsOrigins, isProd ? [] : ['http://localhost:5173'])
+          allowedMethods: ['GET', 'HEAD']
+          allowedHeaders: ['*']
+          exposedHeaders: ['*']
+          maxAgeInSeconds: 3600
+        }
+      ]
+    }
+  }
+}
+
+resource photosContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  parent: blobService
+  name: 'photos'
+  properties: { publicAccess: 'None' }
+}
+
+resource deployContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  parent: blobService
+  name: 'deployments'
+  properties: { publicAccess: 'None' }
+}
+
+resource queueService 'Microsoft.Storage/storageAccounts/queueServices@2023-05-01' = {
+  parent: storage
+  name: 'default'
+}
+
+resource diaryQueue 'Microsoft.Storage/storageAccounts/queueServices/queues@2023-05-01' = {
+  parent: queueService
+  name: 'diary-summaries'
+}
+
+// ---------- Key Vault ----------
+resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
+  name: take('kv-${appName}-${env}-${suffix}', 24)
+  location: location
+  tags: tags
+  properties: {
+    tenantId: subscription().tenantId
+    sku: { family: 'A', name: 'standard' }
+    enableRbacAuthorization: true
+    enableSoftDelete: true
+    softDeleteRetentionInDays: 90
+    enablePurgeProtection: isProd ? true : null
+    publicNetworkAccess: 'Enabled'
+  }
+}
+
+// ---------- PostgreSQL Flexible Server (Entra auth only) ----------
+resource pg 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
+  name: 'psql-${base}-${suffix}'
+  location: location
+  tags: tags
+  sku: isProd ? { name: 'Standard_D2ds_v5', tier: 'GeneralPurpose' } : { name: 'Standard_B1ms', tier: 'Burstable' }
+  properties: {
+    version: '17'
+    storage: { storageSizeGB: isProd ? 64 : 32, autoGrow: 'Enabled' }
+    backup: { backupRetentionDays: isProd ? 35 : 7, geoRedundantBackup: isProd ? 'Enabled' : 'Disabled' }
+    highAvailability: { mode: isProd ? 'ZoneRedundant' : 'Disabled' }
+    authConfig: { activeDirectoryAuth: 'Enabled', passwordAuth: 'Disabled', tenantId: subscription().tenantId }
+    network: { publicNetworkAccess: 'Enabled' }
+  }
+}
+
+resource pgAdmin 'Microsoft.DBforPostgreSQL/flexibleServers/administrators@2024-08-01' = {
+  parent: pg
+  name: pgAdminObjectId
+  properties: { principalName: pgAdminPrincipalName, principalType: pgAdminPrincipalType, tenantId: subscription().tenantId }
+}
+
+resource pgDb 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2024-08-01' = {
+  parent: pg
+  name: 'lifeplanner'
+  properties: { charset: 'UTF8', collation: 'en_US.utf8' }
+}
+
+resource pgExtensions 'Microsoft.DBforPostgreSQL/flexibleServers/configurations@2024-08-01' = {
+  parent: pg
+  name: 'azure.extensions'
+  properties: { value: 'PGCRYPTO,PG_TRGM', source: 'user-override' }
+}
+
+// Allow Azure-hosted services (Functions Flex outbound). For stricter isolation use VNet integration + private endpoint.
+resource pgAllowAzure 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRules@2024-08-01' = {
+  parent: pg
+  name: 'AllowAzureServices'
+  properties: { startIpAddress: '0.0.0.0', endIpAddress: '0.0.0.0' }
+}
+
+// ---------- AI ----------
+resource openai 'Microsoft.CognitiveServices/accounts@2024-10-01' = if (deployOpenAi) {
+  name: 'oai-${base}-${suffix}'
+  location: location
+  tags: tags
+  kind: 'OpenAI'
+  sku: { name: 'S0' }
+  properties: { customSubDomainName: 'oai-${base}-${suffix}', publicNetworkAccess: 'Enabled', disableLocalAuth: true }
+}
+
+resource openaiDeployment 'Microsoft.CognitiveServices/accounts/deployments@2024-10-01' = if (deployOpenAi) {
+  parent: openai
+  name: openAiModel
+  sku: { name: 'GlobalStandard', capacity: openAiCapacity }
+  properties: { model: { format: 'OpenAI', name: openAiModel, version: openAiModelVersion } }
+}
+
+resource speech 'Microsoft.CognitiveServices/accounts@2024-10-01' = if (deploySpeech) {
+  name: 'spch-${base}-${suffix}'
+  location: location
+  tags: tags
+  kind: 'SpeechServices'
+  sku: { name: isProd ? 'S0' : 'F0' }
+  properties: { customSubDomainName: 'spch-${base}-${suffix}', publicNetworkAccess: 'Enabled', disableLocalAuth: true }
+}
+
+// ---------- frontend ----------
+resource swa 'Microsoft.Web/staticSites@2023-12-01' = {
+  name: 'stapp-${base}-${suffix}'
+  location: 'westeurope' // SWA has a limited region list; content is served from the global edge
+  tags: tags
+  sku: { name: isProd ? 'Standard' : 'Free', tier: isProd ? 'Standard' : 'Free' }
+  properties: {}
+}
+
+// ---------- Functions (Flex Consumption) ----------
+resource plan 'Microsoft.Web/serverfarms@2024-04-01' = {
+  name: 'asp-${base}-${suffix}'
+  location: location
+  tags: tags
+  kind: 'functionapp'
+  sku: { tier: 'FlexConsumption', name: 'FC1' }
+  properties: { reserved: true }
+}
+
+var funcName = 'func-${base}-${suffix}'
+
+resource func 'Microsoft.Web/sites@2024-04-01' = {
+  name: funcName
+  location: location
+  tags: tags
+  kind: 'functionapp,linux'
+  identity: { type: 'SystemAssigned' }
+  properties: {
+    serverFarmId: plan.id
+    httpsOnly: true
+    siteConfig: {
+      minTlsVersion: '1.2'
+      ftpsState: 'Disabled'
+      cors: { allowedOrigins: concat(['https://${swa.properties.defaultHostname}'], extraCorsOrigins, isProd ? [] : ['http://localhost:5173']), supportCredentials: false }
+      appSettings: [
+        { name: 'AzureWebJobsStorage__accountName', value: storage.name }
+        { name: 'AzureWebJobsStorage__credential', value: 'managedidentity' }
+        { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: insights.properties.ConnectionString }
+        { name: 'APP_ENV', value: isProd ? 'production' : 'development' }
+        { name: 'AUTH_MODE', value: 'entra' }
+        { name: 'ENTRA_ISSUER', value: entraIssuer }
+        { name: 'ENTRA_AUDIENCE', value: entraAudience }
+        { name: 'PGHOST', value: pg.properties.fullyQualifiedDomainName }
+        { name: 'PGPORT', value: '5432' }
+        { name: 'PGDATABASE', value: 'lifeplanner' }
+        { name: 'PGUSER', value: funcName } // the managed identity's PostgreSQL role name
+        { name: 'PG_USE_ENTRA', value: 'true' }
+        { name: 'PGSSLMODE', value: 'require' }
+        { name: 'STORAGE_ACCOUNT_URL', value: storage.properties.primaryEndpoints.blob }
+        { name: 'PHOTOS_CONTAINER', value: 'photos' }
+        { name: 'AZURE_OPENAI_ENDPOINT', value: deployOpenAi ? openai!.properties.endpoint : '' }
+        { name: 'AZURE_OPENAI_DEPLOYMENT', value: deployOpenAi ? openAiModel : '' }
+        { name: 'AZURE_SPEECH_REGION', value: deploySpeech ? location : '' }
+        { name: 'AZURE_SPEECH_RESOURCE_ID', value: deploySpeech ? speech!.id : '' }
+        { name: 'ASSISTANT_ACTION_SECRET', value: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=assistant-action-secret)' }
+      ]
+    }
+    functionAppConfig: {
+      deployment: {
+        storage: { type: 'blobContainer', value: '${storage.properties.primaryEndpoints.blob}deployments', authentication: { type: 'SystemAssignedIdentity' } }
+      }
+      scaleAndConcurrency: { maximumInstanceCount: isProd ? 40 : 10, instanceMemoryMB: 2048 }
+      runtime: { name: 'node', version: '22' }
+    }
+  }
+  dependsOn: [deployContainer]
+}
+
+// ---------- role assignments for the Function App identity ----------
+var roles = {
+  blobDataOwner: 'b7e6dc6d-f1e8-4753-8033-0f276bb0955b' // blobs + user-delegation SAS + Functions host
+  queueDataContributor: '974c5e8b-45b9-4653-ba55-5f855dd0fb88'
+  tableDataContributor: '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3'
+  kvSecretsUser: '4633458b-17de-408a-b874-0445c86b69e6'
+  openAiUser: '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd'
+  cognitiveUser: 'a97b65f3-24c7-4388-baec-2e87135dc908'
+  monitoringPublisher: '3913510d-42f4-4e42-8a64-420c390055eb'
+}
+
+resource raBlob 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: storage
+  name: guid(storage.id, func.id, roles.blobDataOwner)
+  properties: { roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.blobDataOwner), principalId: func.identity.principalId, principalType: 'ServicePrincipal' }
+}
+resource raQueue 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: storage
+  name: guid(storage.id, func.id, roles.queueDataContributor)
+  properties: { roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.queueDataContributor), principalId: func.identity.principalId, principalType: 'ServicePrincipal' }
+}
+resource raTable 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: storage
+  name: guid(storage.id, func.id, roles.tableDataContributor)
+  properties: { roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.tableDataContributor), principalId: func.identity.principalId, principalType: 'ServicePrincipal' }
+}
+resource raKv 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: vault
+  name: guid(vault.id, func.id, roles.kvSecretsUser)
+  properties: { roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.kvSecretsUser), principalId: func.identity.principalId, principalType: 'ServicePrincipal' }
+}
+resource raOpenAi 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployOpenAi) {
+  scope: openai
+  name: guid(openai.id, func.id, roles.openAiUser)
+  properties: { roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.openAiUser), principalId: func.identity.principalId, principalType: 'ServicePrincipal' }
+}
+resource raSpeech 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deploySpeech) {
+  scope: speech
+  name: guid(speech.id, func.id, roles.cognitiveUser)
+  properties: { roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.cognitiveUser), principalId: func.identity.principalId, principalType: 'ServicePrincipal' }
+}
+resource raMonitor 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: insights
+  name: guid(insights.id, func.id, roles.monitoringPublisher)
+  properties: { roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.monitoringPublisher), principalId: func.identity.principalId, principalType: 'ServicePrincipal' }
+}
+
+// ---------- alerts ----------
+resource failuresAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (isProd) {
+  name: 'alert-${base}-http5xx'
+  location: 'global'
+  properties: {
+    severity: 2
+    enabled: true
+    scopes: [func.id]
+    evaluationFrequency: 'PT5M'
+    windowSize: 'PT15M'
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [{ name: 'http5xx', metricName: 'Http5xx', operator: 'GreaterThan', threshold: 10, timeAggregation: 'Total', criterionType: 'StaticThresholdCriterion' }]
+    }
+  }
+}
+
+output functionAppName string = func.name
+output functionAppUrl string = 'https://${func.properties.defaultHostName}'
+output functionPrincipalId string = func.identity.principalId
+output staticWebAppName string = swa.name
+output staticWebAppUrl string = 'https://${swa.properties.defaultHostname}'
+output postgresHost string = pg.properties.fullyQualifiedDomainName
+output keyVaultName string = vault.name
+output storageAccountName string = storage.name
+output appInsightsConnectionString string = insights.properties.ConnectionString

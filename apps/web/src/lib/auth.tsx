@@ -1,0 +1,135 @@
+/**
+ * Authentication.
+ *  - entra: Microsoft Entra External ID via MSAL (redirect flow, tokens in sessionStorage).
+ *  - dev:   local development sign-in against /api/dev/token (only when the API runs AUTH_MODE=dev).
+ */
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { PublicClientApplication, InteractionRequiredAuthError, type AccountInfo } from '@azure/msal-browser';
+import { appConfig } from './config';
+import { api, configureApi } from './api';
+
+interface AuthState {
+  ready: boolean;
+  signedIn: boolean;
+  name: string | null;
+  mode: 'dev' | 'entra';
+  signIn: (dev?: { email: string; name: string }) => Promise<void>;
+  signOut: () => Promise<void>;
+  resetPassword?: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthState | null>(null);
+const DEV_KEY = 'lp-dev-token';
+
+let msal: PublicClientApplication | null = null;
+function getMsal() {
+  if (!msal) {
+    const { clientId, authority, knownAuthority } = appConfig.entra;
+    if (!clientId || !authority) throw new Error('Entra configuration missing (VITE_ENTRA_CLIENT_ID / VITE_ENTRA_AUTHORITY)');
+    msal = new PublicClientApplication({
+      auth: {
+        clientId,
+        authority,
+        knownAuthorities: knownAuthority ? [knownAuthority] : [new URL(authority).host],
+        redirectUri: window.location.origin,
+        postLogoutRedirectUri: window.location.origin,
+      },
+      cache: { cacheLocation: 'sessionStorage' },
+    });
+  }
+  return msal;
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const mode = appConfig.authMode;
+  const [ready, setReady] = useState(false);
+  const [account, setAccount] = useState<AccountInfo | null>(null);
+  const [devToken, setDevToken] = useState<string | null>(() => sessionStorage.getItem(DEV_KEY));
+  const [devName, setDevName] = useState<string | null>(null);
+
+  const clear = useCallback(() => {
+    sessionStorage.removeItem(DEV_KEY);
+    setDevToken(null);
+    setAccount(null);
+  }, []);
+
+  useEffect(() => {
+    if (mode === 'dev') {
+      if (devToken) {
+        try {
+          const payload = JSON.parse(atob(devToken.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/')));
+          if (payload.exp * 1000 < Date.now()) clear();
+          else setDevName(payload.name);
+        } catch {
+          clear();
+        }
+      }
+      setReady(true);
+      return;
+    }
+    const client = getMsal();
+    client
+      .initialize()
+      .then(() => client.handleRedirectPromise())
+      .then((res) => {
+        const acc = res?.account ?? client.getAllAccounts()[0] ?? null;
+        if (acc) client.setActiveAccount(acc);
+        setAccount(acc);
+      })
+      .catch((e) => console.error('Sign-in failed', e))
+      .finally(() => setReady(true));
+  }, [mode, devToken, clear]);
+
+  const getToken = useCallback(async (): Promise<string | null> => {
+    if (mode === 'dev') return sessionStorage.getItem(DEV_KEY);
+    const client = getMsal();
+    const acc = client.getActiveAccount();
+    if (!acc) return null;
+    const scopes = appConfig.entra.apiScope ? [appConfig.entra.apiScope] : [];
+    try {
+      return (await client.acquireTokenSilent({ account: acc, scopes })).accessToken;
+    } catch (e) {
+      if (e instanceof InteractionRequiredAuthError) await client.acquireTokenRedirect({ scopes });
+      return null;
+    }
+  }, [mode]);
+
+  useEffect(() => {
+    configureApi(getToken, clear);
+  }, [getToken, clear]);
+
+  const value = useMemo<AuthState>(
+    () => ({
+      ready,
+      mode,
+      signedIn: mode === 'dev' ? Boolean(devToken) : Boolean(account),
+      name: mode === 'dev' ? devName : (account?.name ?? null),
+      async signIn(dev) {
+        if (mode === 'dev') {
+          if (!dev) throw new Error('Name and email required');
+          const res = await api.post<{ token: string }>('/dev/token', dev);
+          sessionStorage.setItem(DEV_KEY, res.token);
+          setDevName(dev.name);
+          setDevToken(res.token);
+          return;
+        }
+        await getMsal().loginRedirect({ scopes: appConfig.entra.apiScope ? [appConfig.entra.apiScope, 'openid', 'profile', 'offline_access'] : ['openid', 'profile'] });
+      },
+      async signOut() {
+        if (mode === 'dev') return clear();
+        await getMsal().logoutRedirect();
+      },
+      // External ID user flows include self-service password reset on the sign-in page.
+      resetPassword: mode === 'entra' ? async () => getMsal().loginRedirect({ scopes: ['openid'], prompt: 'login' }) : undefined,
+    }),
+    [ready, mode, devToken, account, devName, clear],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth outside AuthProvider');
+  return ctx;
+}

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.pgdata/
+.azurite/
+*.log
+.env
+.env.*
+!.env.example
+apps/api/local.settings.json
+apps/web/.env.local
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/e2e/.auth/

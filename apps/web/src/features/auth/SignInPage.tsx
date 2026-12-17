@@ -1,0 +1,67 @@
+import { useState } from 'react';
+import { motion } from 'framer-motion';
+import { LogIn, ShieldCheck } from 'lucide-react';
+import { useAuth } from '@/lib/auth';
+import { Button, Field, Input, ErrorNote } from '@/components/ui';
+import { ThemeArt } from '@/themes/ThemeArt';
+import type { ThemeId } from '@lp/shared';
+
+export function SignInPage() {
+  const { signIn, mode, resetPassword } = useAuth();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const theme = (document.documentElement.dataset.theme ?? 'balloons') as ThemeId;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await signIn(mode === 'dev' ? { name: name.trim(), email: email.trim() } : undefined);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="grid min-h-dvh place-items-center p-4">
+      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="card w-full max-w-md overflow-hidden p-0">
+        <div className="hero-gradient relative h-40">
+          <ThemeArt theme={theme} className="absolute inset-0 opacity-90" />
+        </div>
+        <form onSubmit={submit} className="flex flex-col gap-4 p-6">
+          <div>
+            <h1 className="text-2xl font-extrabold">Welcome to My Life Planner</h1>
+            <p className="mt-1 text-sm text-muted">Your calendar, habits, health, memories and daily diary — all in one colourful place.</p>
+          </div>
+          {mode === 'dev' ? (
+            <>
+              <div className="rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
+                Local development sign-in. Production uses Microsoft Entra External ID.
+              </div>
+              <Field label="Your name">{(id) => <Input id={id} required value={name} onChange={(e) => setName(e.target.value)} placeholder="Alex" autoComplete="name" />}</Field>
+              <Field label="Email">{(id) => <Input id={id} required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="alex@example.com" autoComplete="email" />}</Field>
+            </>
+          ) : (
+            <p className="flex items-center gap-2 text-sm text-muted">
+              <ShieldCheck className="h-4 w-4 text-success" /> Secure sign-in with your Microsoft Entra account.
+            </p>
+          )}
+          <ErrorNote error={error} />
+          <Button type="submit" size="lg" variant="gradient" loading={busy}>
+            <LogIn className="h-4 w-4" /> {mode === 'dev' ? 'Start planning' : 'Sign in'}
+          </Button>
+          {resetPassword && (
+            <button type="button" onClick={() => resetPassword()} className="cursor-pointer text-center text-xs font-semibold text-primary hover:underline">
+              Forgot your password?
+            </button>
+          )}
+        </form>
+      </motion.div>
+    </div>
+  );
+}

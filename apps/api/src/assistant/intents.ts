@@ -1,0 +1,38 @@
+/**
+ * The complete, closed set of things the assistant can do. Anything the AI (or the rule parser)
+ * produces must validate against this schema; free-form actions, SQL or tool names are impossible.
+ */
+import { z } from 'zod';
+import { IsoDate, IsoDateTime, Priority, RRuleString } from '@lp/shared';
+
+const title = z.string().trim().min(1).max(200);
+
+export const Intent = z.discriminatedUnion('intent', [
+  z.object({ intent: z.literal('create_reminder'), title, at: IsoDateTime, rrule: RRuleString.nullable().optional(), priority: Priority.optional() }),
+  z.object({
+    intent: z.literal('create_event'),
+    title,
+    startAt: IsoDateTime,
+    endAt: IsoDateTime.optional().nullable(),
+    allDay: z.boolean().optional(),
+    kind: z.enum(['event', 'meeting', 'appointment', 'birthday', 'anniversary']).optional(),
+    rrule: RRuleString.nullable().optional(),
+  }),
+  z.object({ intent: z.literal('create_task'), title, dueAt: IsoDateTime.nullable().optional(), priority: Priority.optional(), estimateMinutes: z.number().int().min(5).max(1440).nullable().optional() }),
+  z.object({ intent: z.literal('log_water'), amountMl: z.number().int().min(10).max(5000) }),
+  z.object({ intent: z.literal('log_sleep'), bedtime: IsoDateTime, wakeTime: IsoDateTime, quality: z.number().int().min(1).max(5).nullable().optional() }),
+  z.object({ intent: z.literal('add_diary_entry'), date: IsoDate, content: z.string().trim().min(1).max(5000), kind: z.enum(['journal', 'gratitude', 'note']).default('journal') }),
+  z.object({ intent: z.literal('plan_day'), date: IsoDate }),
+  z.object({ intent: z.literal('query_pending_tasks') }),
+  z.object({ intent: z.literal('query_water'), date: IsoDate }),
+  z.object({ intent: z.literal('query_day'), date: IsoDate }),
+  z.object({ intent: z.literal('query_events'), date: IsoDate }),
+  z.object({ intent: z.literal('attach_photo'), date: IsoDate }),
+  z.object({ intent: z.literal('clarify'), question: z.string().min(1).max(300) }),
+  z.object({ intent: z.literal('unknown') }),
+]);
+export type Intent = z.infer<typeof Intent>;
+
+export const WRITE_INTENTS = new Set(['create_reminder', 'create_event', 'create_task', 'log_water', 'log_sleep', 'add_diary_entry']);
+/** Low-risk writes executed immediately (they are shown in the reply and easy to undo). */
+export const AUTO_EXECUTE = new Set(['log_water', 'add_diary_entry']);

@@ -1,0 +1,155 @@
+import { PreferencesInput, ProfileInput, WIDGET_IDS, nextOccurrence, type DashboardLayout, type Me, type Preferences } from '@lp/shared';
+import { route } from '../core/http';
+import { buildUpdate, camel, camelAll, withSystem, type Db } from '../core/db';
+import { aiConfigured, speechConfigured, storageConfigured } from '../core/config';
+import { invalidateUserCache } from '../core/auth';
+import { deleteBlobs } from '../core/storage';
+
+const DEFAULT_LAYOUT: DashboardLayout = WIDGET_IDS.map((id) => ({ id, visible: true }));
+
+/** Keep stored layouts valid as widgets are added in future releases. */
+function normaliseLayout(stored: DashboardLayout | null | undefined): DashboardLayout {
+  const seen = new Set<string>();
+  const out: DashboardLayout = [];
+  for (const w of stored ?? []) {
+    if ((WIDGET_IDS as readonly string[]).includes(w.id) && !seen.has(w.id)) {
+      seen.add(w.id);
+      out.push(w);
+    }
+  }
+  for (const id of WIDGET_IDS) if (!seen.has(id)) out.push({ id, visible: true });
+  return out;
+}
+
+export async function getPreferences(db: Db, userId: string): Promise<Preferences> {
+  const row = await db.one<Record<string, unknown>>('SELECT * FROM user_preferences WHERE user_id = $1', [userId]);
+  const p = camel<Record<string, unknown>>(row ?? {});
+  return {
+    theme: (p.theme as Preferences['theme']) ?? 'balloons',
+    dashboardLayout: normaliseLayout(p.dashboardLayout as DashboardLayout),
+    waterGoalMl: (p.waterGoalMl as number) ?? 2500,
+    sleepGoalMinutes: (p.sleepGoalMinutes as number) ?? 480,
+    dayStart: String(p.dayStart ?? '07:00').slice(0, 5),
+    dayEnd: String(p.dayEnd ?? '22:00').slice(0, 5),
+    browserNotifications: (p.browserNotifications as boolean) ?? true,
+    inAppNotifications: (p.inAppNotifications as boolean) ?? true,
+  };
+}
+
+route('meGet', ['GET'], 'me', async (ctx) => {
+  const data = await ctx.db(async (db): Promise<Me> => {
+    const u = await db.one<Record<string, unknown>>(
+      'SELECT id, email, display_name, timezone, created_at FROM users WHERE id = $1',
+      [ctx.user.id],
+    );
+    return {
+      profile: camel(u!),
+      preferences: await getPreferences(db, ctx.user.id),
+      capabilities: { ai: aiConfigured(), speech: speechConfigured() ? 'azure' : 'browser', storage: storageConfigured() },
+    };
+  });
+  return { data };
+});
+
+route('meProfile', ['PUT'], 'me/profile', async (ctx) => {
+  const input = await ctx.body(ProfileInput);
+  const data = await ctx.db(async (db) => {
+    const { sql, values } = buildUpdate(input, { displayName: 'display_name', timezone: 'timezone' }, 2);
+    if (sql) await db.query(`UPDATE users SET ${sql} WHERE id = $1`, [ctx.user.id, ...values]);
+    if (input.timezone && input.timezone !== ctx.user.timezone) {
+      // Recurring reminders fire at local wall-clock times: recompute against the new zone.
+      const rows = await db.query<{ id: string; start_at: Date; rrule: string | null }>(
+        "SELECT id, start_at, rrule FROM reminders WHERE status = 'active' AND rrule IS NOT NULL",
+      );
+      for (const r of rows) {
+        const next = nextOccurrence({ start: r.start_at, rrule: r.rrule, timeZone: input.timezone, after: new Date() });
+        await db.query('UPDATE reminders SET next_fire_at = $2 WHERE id = $1', [r.id, next]);
+      }
+    }
+    return camel(
+      (await db.one('SELECT id, email, display_name, timezone, created_at FROM users WHERE id = $1', [ctx.user.id]))!,
+    );
+  });
+  invalidateUserCache(ctx.user.externalId);
+  return { data };
+});
+
+route('mePreferences', ['PUT'], 'me/preferences', async (ctx) => {
+  const input = await ctx.body(PreferencesInput);
+  const data = await ctx.db(async (db) => {
+    const patch: Record<string, unknown> = { ...input };
+    if (input.dashboardLayout) patch.dashboardLayout = JSON.stringify(normaliseLayout(input.dashboardLayout));
+    const { sql, values } = buildUpdate(
+      patch,
+      {
+        theme: 'theme',
+        dashboardLayout: 'dashboard_layout',
+        waterGoalMl: 'water_goal_ml',
+        sleepGoalMinutes: 'sleep_goal_minutes',
+        dayStart: 'day_start',
+        dayEnd: 'day_end',
+        browserNotifications: 'browser_notifications',
+        inAppNotifications: 'in_app_notifications',
+      },
+      2,
+    );
+    if (sql) await db.query(`UPDATE user_preferences SET ${sql} WHERE user_id = $1`, [ctx.user.id, ...values]);
+    return getPreferences(db, ctx.user.id);
+  });
+  return { data };
+});
+
+const EXPORT_TABLES = [
+  'user_preferences', 'calendar_events', 'tasks', 'reminders', 'notifications', 'water_logs', 'sleep_logs',
+  'mood_entries', 'medicines', 'medicine_logs', 'habits', 'habit_logs', 'photos', 'photo_events',
+  'diary_entries', 'daily_timeline', 'daily_summaries', 'goals', 'goal_milestones',
+] as const;
+
+route(
+  'meExport',
+  ['GET'],
+  'me/export',
+  async (ctx) => {
+    const data = await ctx.db(async (db) => {
+      const out: Record<string, unknown> = {
+        exportedAt: new Date().toISOString(),
+        profile: camel((await db.one('SELECT id, email, display_name, timezone, created_at FROM users WHERE id = $1', [ctx.user.id]))!),
+      };
+      // Table names are a fixed allow-list; RLS scopes every SELECT to this user.
+      for (const t of EXPORT_TABLES) out[t] = camelAll(await db.query(`SELECT * FROM ${t}`));
+      return out;
+    });
+    return {
+      raw: {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Disposition': `attachment; filename="my-life-planner-export-${new Date().toISOString().slice(0, 10)}.json"`,
+          'Cache-Control': 'no-store',
+        },
+        body: JSON.stringify(data, null, 2),
+      },
+    };
+  },
+  { rateLimit: { limit: 5, windowSec: 3600 } },
+);
+
+route(
+  'meDelete',
+  ['DELETE'],
+  'me',
+  async (ctx) => {
+    const confirm = ctx.query.get('confirm');
+    if (confirm !== 'DELETE') return { status: 400, data: { message: 'Pass ?confirm=DELETE to delete your account' } };
+    const paths = await ctx.db((db) =>
+      db.query<{ blob_path: string; thumb_path: string; original_path: string | null }>(
+        'SELECT blob_path, thumb_path, original_path FROM photos',
+      ),
+    );
+    await deleteBlobs(paths.flatMap((p) => [p.blob_path, p.thumb_path, p.original_path])).catch(() => undefined);
+    // Cascades to every user-owned table.
+    await withSystem((db) => db.query('DELETE FROM users WHERE id = $1', [ctx.user.id]));
+    invalidateUserCache(ctx.user.externalId);
+  },
+  { rateLimit: { limit: 3, windowSec: 3600 } },
+);

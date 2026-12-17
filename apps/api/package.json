@@ -1,0 +1,37 @@
+{
+  "name": "@lp/api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "prestart": "npm run build",
+    "start": "func start --javascript",
+    "migrate": "tsx src/db/migrate.ts",
+    "seed:check": "tsx src/db/check.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.17.1",
+    "@azure/identity": "^4.14.1",
+    "@azure/storage-blob": "^12.34.0",
+    "busboy": "^1.6.0",
+    "jose": "^6.3.1",
+    "openai": "^7.77.0",
+    "pg": "^8.23.1",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/busboy": "^1.5.5",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.15.6",
+    "azure-functions-core-tools": "^4.17.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "vitest": "^5.1.2"
+  }
+}

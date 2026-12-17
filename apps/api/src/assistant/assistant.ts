@@ -1,0 +1,442 @@
+/**
+ * AI voice/text assistant.
+ *
+ *   text ──► intent extraction (Azure OpenAI, else rule parser) ──► Zod validation ──►
+ *     query   → answered from the database
+ *     write   → preview + duplicate check → signed action token → user confirms → executed via
+ *               the same domain services the UI uses (never raw SQL, never AI-generated SQL)
+ *     clarify → follow-up question; the client resends the original text plus the answer
+ */
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { z } from 'zod';
+import {
+  AssistantCommandInput,
+  PlanDayApplyInput,
+  PlanDayInput,
+  ReminderInput,
+  TaskInput,
+  CalendarEventInput,
+  SleepInput,
+  addDays,
+  atLocalTime,
+  dayRangeUtc,
+  describeRule,
+  localDate,
+  localTime,
+  planDay,
+  validatePlan,
+  type AssistantResponse,
+  type PlanProposal,
+  type Task,
+} from '@lp/shared';
+import { route } from '../core/http';
+import { camelAll, type Db } from '../core/db';
+import { config } from '../core/config';
+import { badRequest, conflict } from '../core/errors';
+import { aiConfigured, chatJson } from '../core/ai';
+import { Intent, AUTO_EXECUTE, WRITE_INTENTS } from './intents';
+import { parseCommand } from './rules';
+import { computeNextFire, createReminder, findDuplicateReminder } from '../modules/reminders';
+import { createTask, findDuplicateTask, pendingTasks } from '../modules/tasks';
+import { createEvent, eventOccurrences, findDuplicateEvent, findEventConflicts } from '../modules/calendar';
+import { logSleep, logWater, waterDay } from '../modules/health';
+import { addDiaryEntry, loadDay } from '../modules/diary';
+import { getPreferences } from '../modules/me';
+
+// ---------- formatting ----------
+function fmt(iso: string, tz: string, withDate = true) {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: tz,
+    ...(withDate ? { weekday: 'short', day: 'numeric', month: 'short' } : {}),
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  }).format(new Date(iso));
+}
+const fmtDate = (date: string) =>
+  new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+
+// ---------- signed action tokens ----------
+const ActionPayload = z.object({ u: z.string(), n: z.string(), e: z.number(), i: Intent });
+function sign(payload: z.infer<typeof ActionPayload>): string {
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const mac = createHmac('sha256', config.actionSecret!).update(body).digest('base64url');
+  return `${body}.${mac}`;
+}
+function verifyToken(token: string, userId: string): z.infer<typeof ActionPayload> {
+  const [body, mac] = token.split('.');
+  if (!body || !mac) throw badRequest('Invalid action');
+  const expected = createHmac('sha256', config.actionSecret!).update(body).digest();
+  const given = Buffer.from(mac, 'base64url');
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) throw badRequest('Invalid action');
+  const payload = ActionPayload.parse(JSON.parse(Buffer.from(body, 'base64url').toString()));
+  if (payload.u !== userId) throw badRequest('Invalid action');
+  if (payload.e < Date.now()) throw badRequest('This confirmation expired — please ask again');
+  return payload;
+}
+
+// ---------- intent extraction ----------
+const AI_SYSTEM = (nowLocal: string, tz: string) => `You convert a user's request for a personal planner app into ONE JSON intent.
+Current local date-time: ${nowLocal} (IANA time zone ${tz}). Output timestamps as ISO-8601 with the correct UTC offset for that zone.
+Allowed intents (exact field names):
+- {"intent":"create_reminder","title":str,"at":iso,"rrule":RRULE|null}
+- {"intent":"create_event","title":str,"startAt":iso,"endAt":iso,"kind":"event|meeting|appointment|birthday|anniversary","allDay":bool,"rrule":RRULE|null}
+- {"intent":"create_task","title":str,"dueAt":iso|null,"priority":"low|medium|high|urgent","estimateMinutes":int|null}
+- {"intent":"log_water","amountMl":int}
+- {"intent":"log_sleep","bedtime":iso,"wakeTime":iso,"quality":1-5|null}
+- {"intent":"add_diary_entry","date":"YYYY-MM-DD","content":str,"kind":"journal|gratitude|note"}
+- {"intent":"plan_day","date":"YYYY-MM-DD"}
+- {"intent":"query_pending_tasks"} | {"intent":"query_water","date":"YYYY-MM-DD"} | {"intent":"query_day","date":"YYYY-MM-DD"} | {"intent":"query_events","date":"YYYY-MM-DD"}
+- {"intent":"attach_photo","date":"YYYY-MM-DD"}
+- {"intent":"clarify","question":str}   ← use when a date, time, AM/PM or quantity is missing or ambiguous. Never guess.
+- {"intent":"unknown"}
+RRULE is an RFC 5545 rule body without DTSTART, e.g. "FREQ=DAILY", "FREQ=WEEKLY;BYDAY=SU", "FREQ=HOURLY;INTERVAL=2", "FREQ=YEARLY".
+Birthdays/anniversaries without a time: use 09:00 and FREQ=YEARLY. "Glasses" or "cups" of water are ambiguous → clarify.
+Titles are short and do not include the date/time words. Respond with JSON only.`;
+
+async function extractIntent(text: string, now: Date, tz: string): Promise<{ intent: Intent; parser: 'ai' | 'rules' }> {
+  if (aiConfigured()) {
+    const nowLocal = `${localDate(now, tz)}T${localTime(now, tz)} (${new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'long' }).format(now)})`;
+    const raw = await chatJson(AI_SYSTEM(nowLocal, tz), text, 400);
+    const parsed = Intent.safeParse(raw);
+    if (parsed.success) return { intent: parsed.data, parser: 'ai' };
+  }
+  return { intent: parseCommand(text, { now, timeZone: tz }), parser: 'rules' };
+}
+
+// ---------- previews & duplicate checks ----------
+interface Preview {
+  title: string;
+  fields: { label: string; value: string }[];
+  warnings: string[];
+}
+
+async function preview(db: Db, intent: Intent, tz: string): Promise<Preview> {
+  switch (intent.intent) {
+    case 'create_reminder': {
+      const at = new Date(intent.at);
+      const next = computeNextFire(at, intent.rrule, tz);
+      const warnings: string[] = [];
+      if (!next) throw badRequest('That time has already passed — try a future time.');
+      const dup = await findDuplicateReminder(db, intent.title, next);
+      if (dup) warnings.push(`You already have a reminder “${dup.title}” at this time.`);
+      return {
+        title: 'Create reminder',
+        fields: [
+          { label: 'Reminder', value: intent.title },
+          { label: 'When', value: fmt(next.toISOString(), tz) },
+          { label: 'Repeats', value: describeRule(intent.rrule) },
+        ],
+        warnings,
+      };
+    }
+    case 'create_event': {
+      const endAt = intent.endAt ?? new Date(new Date(intent.startAt).getTime() + 3600_000).toISOString();
+      const warnings: string[] = [];
+      const dup = await findDuplicateEvent(db, intent.title, intent.startAt);
+      if (dup) warnings.push(`“${dup.title}” is already on your calendar at this time.`);
+      if (!intent.allDay) {
+        const conflicts = await findEventConflicts(db, tz, { startAt: intent.startAt, endAt, rrule: intent.rrule });
+        for (const c of conflicts.slice(0, 3)) warnings.push(`Overlaps “${c.title}” (${fmt(c.start, tz)}).`);
+      }
+      return {
+        title: 'Add to calendar',
+        fields: [
+          { label: 'Event', value: intent.title },
+          { label: 'Starts', value: fmt(intent.startAt, tz) },
+          { label: 'Ends', value: fmt(endAt, tz) },
+          { label: 'Repeats', value: describeRule(intent.rrule) },
+        ],
+        warnings,
+      };
+    }
+    case 'create_task': {
+      const dup = await findDuplicateTask(db, intent.title);
+      return {
+        title: 'Add task',
+        fields: [
+          { label: 'Task', value: intent.title },
+          { label: 'Due', value: intent.dueAt ? fmt(intent.dueAt, tz) : 'No due date' },
+          { label: 'Priority', value: intent.priority ?? 'medium' },
+        ],
+        warnings: dup ? [`You already have a pending task “${dup.title}”.`] : [],
+      };
+    }
+    case 'log_sleep': {
+      const mins = Math.round((Date.parse(intent.wakeTime) - Date.parse(intent.bedtime)) / 60_000);
+      return {
+        title: 'Log sleep',
+        fields: [
+          { label: 'Bedtime', value: fmt(intent.bedtime, tz) },
+          { label: 'Woke up', value: fmt(intent.wakeTime, tz) },
+          { label: 'Duration', value: `${Math.floor(mins / 60)}h ${mins % 60}m` },
+        ],
+        warnings: [],
+      };
+    }
+    default:
+      return { title: '', fields: [], warnings: [] };
+  }
+}
+
+// ---------- execution (validated, via domain services) ----------
+async function execute(db: Db, userId: string, tz: string, intent: Intent): Promise<{ message: string; ref?: string; navigateTo?: string }> {
+  switch (intent.intent) {
+    case 'create_reminder': {
+      const r = await createReminder(db, userId, tz, ReminderInput.parse({ title: intent.title, startAt: intent.at, rrule: intent.rrule ?? null, priority: intent.priority ?? 'medium' }));
+      return { message: `Done! I'll remind you: “${r.title}” — ${fmt(r.nextFireAt!, tz)}${r.rrule ? `, ${describeRule(r.rrule)}` : ''}.`, ref: `reminder:${r.id}`, navigateTo: '/reminders' };
+    }
+    case 'create_event': {
+      const endAt = intent.endAt ?? new Date(new Date(intent.startAt).getTime() + 3600_000).toISOString();
+      const e = await createEvent(db, userId, CalendarEventInput.parse({ title: intent.title, startAt: intent.startAt, endAt, kind: intent.kind ?? 'event', allDay: intent.allDay ?? false, rrule: intent.rrule ?? null }));
+      return { message: `Added “${e.title}” to your calendar on ${fmt(e.startAt, tz)}.`, ref: `event:${e.id}`, navigateTo: `/calendar?date=${localDate(new Date(e.startAt), tz)}` };
+    }
+    case 'create_task': {
+      const t = await createTask(db, userId, TaskInput.parse({ title: intent.title, dueAt: intent.dueAt ?? null, priority: intent.priority ?? 'medium', estimateMinutes: intent.estimateMinutes ?? null }));
+      return { message: `Added task “${t.title}”${t.dueAt ? `, due ${fmt(t.dueAt, tz)}` : ''}.`, ref: `task:${t.id}`, navigateTo: '/tasks' };
+    }
+    case 'log_water': {
+      const w = await logWater(db, userId, intent.amountMl);
+      const day = await waterDay(db, userId, localDate(new Date(), tz), tz);
+      return { message: `Logged ${w.amountMl} ml 💧 You're at ${day.totalMl} ml of ${day.goalMl} ml today.`, ref: `water:${w.id}` };
+    }
+    case 'log_sleep': {
+      const s = await logSleep(db, userId, tz, SleepInput.parse({ bedtime: intent.bedtime, wakeTime: intent.wakeTime }));
+      return { message: `Logged ${Math.floor(s.durationMinutes / 60)}h ${s.durationMinutes % 60}m of sleep. Sweet dreams paid off! 😴`, ref: `sleep:${s.id}`, navigateTo: '/health' };
+    }
+    case 'add_diary_entry': {
+      const d = await addDiaryEntry(db, userId, { entryDate: intent.date, content: intent.content, kind: intent.kind, occurredAt: null });
+      return { message: `Added to your diary for ${fmtDate(intent.date)}.`, ref: `diary:${d.id}`, navigateTo: `/diary?date=${intent.date}` };
+    }
+    default:
+      throw badRequest('Nothing to execute');
+  }
+}
+
+// ---------- queries ----------
+async function answer(db: Db, userId: string, tz: string, intent: Intent): Promise<AssistantResponse | null> {
+  switch (intent.intent) {
+    case 'query_pending_tasks': {
+      const tasks = await pendingTasks(db, 10);
+      if (!tasks.length) return { kind: 'answer', message: 'You have no pending tasks — enjoy the free time! 🎉', parser: 'rules', navigateTo: '/tasks' };
+      return {
+        kind: 'answer',
+        message: `You have ${tasks.length}${tasks.length === 10 ? '+' : ''} pending task${tasks.length > 1 ? 's' : ''}:\n${tasks.map((t) => `• ${t.title}${t.dueAt ? ` (due ${fmt(t.dueAt, tz)})` : ''}`).join('\n')}`,
+        data: tasks,
+        parser: 'rules',
+        navigateTo: '/tasks',
+      };
+    }
+    case 'query_water': {
+      const d = await waterDay(db, userId, intent.date, tz);
+      const pct = Math.round((d.totalMl / d.goalMl) * 100);
+      return {
+        kind: 'answer',
+        message: d.logs.length
+          ? `${intent.date === localDate(new Date(), tz) ? 'Today' : fmtDate(intent.date)} you drank ${d.totalMl} ml — ${pct}% of your ${d.goalMl} ml goal.`
+          : `No water was logged for ${fmtDate(intent.date)}.`,
+        parser: 'rules',
+        navigateTo: '/health',
+      };
+    }
+    case 'query_day': {
+      const day = await loadDay(db, userId, intent.date, tz);
+      const items = day.timeline.filter((t) => !t.hidden);
+      if (!items.length) return { kind: 'answer', message: `I don't have any records for ${fmtDate(intent.date)}.`, parser: 'rules', navigateTo: `/diary?date=${intent.date}` };
+      const lines = items.slice(0, 12).map((t) => `• ${t.at ? `${fmt(t.at, tz, false)} – ` : ''}${t.label}`);
+      return {
+        kind: 'answer',
+        message: `Here's what I have for ${fmtDate(intent.date)}:\n${lines.join('\n')}${items.length > 12 ? `\n…and ${items.length - 12} more` : ''}`,
+        parser: 'rules',
+        navigateTo: `/diary?date=${intent.date}`,
+      };
+    }
+    case 'query_events': {
+      const { start, end } = dayRangeUtc(intent.date, tz);
+      const events = await eventOccurrences(db, tz, start, end, { withPhotos: false });
+      return {
+        kind: 'answer',
+        message: events.length
+          ? `On ${fmtDate(intent.date)}:\n${events.map((e) => `• ${e.allDay ? 'All day' : fmt(e.occurrenceStart, tz, false)} – ${e.title}`).join('\n')}`
+          : `Your calendar is clear on ${fmtDate(intent.date)}.`,
+        parser: 'rules',
+        navigateTo: `/calendar?date=${intent.date}`,
+      };
+    }
+    case 'plan_day':
+      return { kind: 'navigate', message: `Let's plan ${fmtDate(intent.date)}. I'll suggest a schedule for you to review.`, navigateTo: `/my-day?date=${intent.date}&plan=1`, parser: 'rules' };
+    case 'attach_photo':
+      return { kind: 'navigate', message: `Choose a photo and I'll save it to ${fmtDate(intent.date)}.`, navigateTo: `/memories?upload=1&date=${intent.date}`, parser: 'rules' };
+    default:
+      return null;
+  }
+}
+
+const CommandBody = AssistantCommandInput.extend({ context: z.string().trim().max(1000).optional() });
+
+route(
+  'assistantCommand',
+  ['POST'],
+  'assistant/command',
+  async (ctx) => {
+    const input = await ctx.body(CommandBody);
+    const tz = ctx.user.timezone;
+    const now = new Date();
+    const text = input.context ? `${input.context} ${input.text}` : input.text;
+    const { intent, parser } = await extractIntent(text, now, tz);
+
+    const res = await ctx.db(async (db): Promise<AssistantResponse> => {
+      if (intent.intent === 'clarify') return { kind: 'clarify', message: intent.question, parser, data: { context: text } };
+      if (intent.intent === 'unknown')
+        return {
+          kind: 'error',
+          message: "Sorry, I didn't catch that. Try “Remind me to call Mom at 6 PM”, “I drank 250 ml water” or “What did I do last Monday?”.",
+          parser,
+        };
+      const a = await answer(db, ctx.user.id, tz, intent);
+      if (a) return { ...a, parser };
+      if (!WRITE_INTENTS.has(intent.intent)) return { kind: 'error', message: "I can't do that yet.", parser };
+
+      if (AUTO_EXECUTE.has(intent.intent)) {
+        const r = await execute(db, ctx.user.id, tz, intent);
+        return { kind: 'done', message: r.message, navigateTo: r.navigateTo, parser, data: { ref: r.ref } };
+      }
+      const p = await preview(db, intent, tz);
+      const token = sign({ u: ctx.user.id, n: randomUUID(), e: Date.now() + 10 * 60_000, i: intent });
+      return {
+        kind: 'confirm',
+        message: p.warnings.length ? 'Please check before I save this:' : 'Shall I save this?',
+        preview: { title: p.title, fields: p.fields },
+        warnings: p.warnings,
+        actionToken: token,
+        parser,
+      };
+    });
+    return { data: res };
+  },
+  { rateLimit: { limit: 30, windowSec: 60 } },
+);
+
+route(
+  'assistantConfirm',
+  ['POST'],
+  'assistant/confirm',
+  async (ctx) => {
+    const { actionToken } = await ctx.body(z.object({ actionToken: z.string().min(10).max(8000) }));
+    const payload = verifyToken(actionToken, ctx.user.id);
+    const tz = ctx.user.timezone;
+    const data = await ctx.db(async (db): Promise<AssistantResponse> => {
+      // Idempotency: the same confirmation can only execute once (double taps, retries).
+      const claimed = await db.one('INSERT INTO assistant_actions (user_id, nonce, intent) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING id', [ctx.user.id, payload.n, payload.i.intent]);
+      if (!claimed) throw conflict('This action was already completed');
+      const r = await execute(db, ctx.user.id, tz, payload.i);
+      await db.query('UPDATE assistant_actions SET result_ref = $3 WHERE user_id = $1 AND nonce = $2', [ctx.user.id, payload.n, r.ref ?? null]);
+      return { kind: 'done', message: r.message, navigateTo: r.navigateTo, parser: 'rules' };
+    });
+    return { data };
+  },
+  { rateLimit: { limit: 30, windowSec: 60 } },
+);
+
+// ---------- Plan My Day ----------
+async function buildPlan(db: Db, userId: string, date: string, tz: string): Promise<PlanProposal> {
+  const prefs = await getPreferences(db, userId);
+  const { start, end } = dayRangeUtc(date, tz);
+  const ws = atLocalTime(date, prefs.dayStart, tz);
+  const we = atLocalTime(date, prefs.dayEnd, tz);
+  const events = (await eventOccurrences(db, tz, start, end, { withPhotos: false })).filter((e) => !e.allDay);
+  const reminders = await db.query<{ title: string; next_fire_at: Date }>(
+    "SELECT title, next_fire_at FROM reminders WHERE status = 'active' AND next_fire_at >= $1 AND next_fire_at < $2 ORDER BY next_fire_at",
+    [start, end],
+  );
+  const tasks = camelAll<Task>(
+    await db.query(
+      `SELECT * FROM tasks WHERE status = 'pending' AND (scheduled_start IS NULL OR (scheduled_start >= $1 AND scheduled_start < $2))
+       AND (due_at IS NULL OR due_at >= $1 - interval '30 days') ORDER BY created_at LIMIT 40`,
+      [start, end],
+    ),
+  );
+  const busy = events.map((e) => ({ start: new Date(e.occurrenceStart), end: new Date(e.occurrenceEnd), title: e.title }));
+  const plannable = tasks.map((t) => ({ id: t.id, title: t.title, priority: t.priority, estimateMinutes: t.estimateMinutes, dueAt: t.dueAt ? new Date(t.dueAt) : null }));
+  const now = date === localDate(new Date(), tz) ? new Date() : ws;
+
+  let order: string[] | undefined;
+  let notes: string | null = null;
+  let generator: 'ai' | 'rules' = 'rules';
+  if (aiConfigured() && plannable.length > 1) {
+    const ai = await chatJson<{ order?: string[]; notes?: string }>(
+      `You help order a person's tasks for one day. Return JSON {"order": [task ids, most sensible first], "notes": "one or two friendly sentences of advice"}.
+Consider priority, due dates, energy (deep work earlier, light errands later) and the fixed events. Only use the provided ids. Do not invent tasks.`,
+      JSON.stringify({
+        date,
+        fixedEvents: busy.map((b) => ({ title: b.title, start: localTime(b.start, tz), end: localTime(b.end, tz) })),
+        tasks: plannable.map((t) => ({ id: t.id, title: t.title, priority: t.priority, minutes: t.estimateMinutes ?? 30, due: t.dueAt ? localDate(t.dueAt, tz) : null })),
+      }),
+      500,
+    );
+    const ids = new Set(plannable.map((t) => t.id));
+    if (ai?.order?.length) {
+      order = ai.order.filter((id) => ids.has(id));
+      notes = typeof ai.notes === 'string' ? ai.notes.slice(0, 400) : null;
+      generator = 'ai';
+    }
+  }
+
+  const plan = planDay({ windowStart: ws, windowEnd: we, now, busy, tasks: plannable, order });
+  // Defence in depth: never propose anything that overlaps the calendar.
+  const problems = validatePlan(plan.items, busy, ws, we);
+  if (problems.length) throw new Error(`Planner produced an invalid plan: ${problems.join('; ')}`);
+  return {
+    date,
+    items: plan.items.map((i) => ({ taskId: i.taskId, title: i.title, start: i.start.toISOString(), end: i.end.toISOString() })),
+    fixed: [
+      ...busy.map((b) => ({ title: b.title, start: b.start.toISOString(), end: b.end.toISOString(), kind: 'event' as const })),
+      ...reminders.map((r) => ({ title: r.title, start: r.next_fire_at.toISOString(), end: r.next_fire_at.toISOString(), kind: 'reminder' as const })),
+    ].sort((a, b) => a.start.localeCompare(b.start)),
+    unscheduled: plan.unscheduled,
+    freeMinutes: Math.round(plan.free.reduce((s, f) => s + (f.end.getTime() - f.start.getTime()), 0) / 60_000),
+    notes: notes ?? (plan.items.length ? null : plannable.length ? 'Your day is already full — consider moving a task to tomorrow.' : 'No pending tasks to plan. Add a few tasks first!'),
+    generator,
+  };
+}
+
+route(
+  'assistantPlanDay',
+  ['POST'],
+  'assistant/plan-day',
+  async (ctx) => {
+    const { date } = await ctx.body(PlanDayInput);
+    const today = localDate(new Date(), ctx.user.timezone);
+    if (date < today) throw badRequest("Can't plan a day in the past");
+    if (date > addDays(today, 60)) throw badRequest('Plan up to 60 days ahead');
+    return { data: await ctx.db((db) => buildPlan(db, ctx.user.id, date, ctx.user.timezone)) };
+  },
+  { rateLimit: { limit: 20, windowSec: 300 } },
+);
+
+/** Save an approved plan: sets tasks' scheduled_start only. Calendar events are never modified. */
+route('assistantPlanApply', ['POST'], 'assistant/plan-day/apply', async (ctx) => {
+  const input = await ctx.body(PlanDayApplyInput);
+  const tz = ctx.user.timezone;
+  const data = await ctx.db(async (db) => {
+    const prefs = await getPreferences(db, ctx.user.id);
+    const { start, end } = dayRangeUtc(input.date, tz);
+    const busy = (await eventOccurrences(db, tz, start, end, { withPhotos: false }))
+      .filter((e) => !e.allDay)
+      .map((e) => ({ start: new Date(e.occurrenceStart), end: new Date(e.occurrenceEnd) }));
+    const items = input.items.map((i) => ({ taskId: i.taskId, start: new Date(i.start), end: new Date(i.end) }));
+    const problems = validatePlan(items, busy, atLocalTime(input.date, prefs.dayStart, tz), atLocalTime(input.date, prefs.dayEnd, tz));
+    if (problems.length) throw conflict('Your calendar changed since this plan was made — please re-plan.', problems);
+    let saved = 0;
+    for (const i of items) {
+      const minutes = Math.round((i.end.getTime() - i.start.getTime()) / 60_000);
+      const r = await db.query(
+        "UPDATE tasks SET scheduled_start = $2, estimate_minutes = coalesce(estimate_minutes, $3) WHERE id = $1 AND status = 'pending' RETURNING id",
+        [i.taskId, i.start, Math.max(5, Math.min(1440, minutes))],
+      );
+      saved += r.length;
+    }
+    return { saved };
+  });
+  return { data };
+});

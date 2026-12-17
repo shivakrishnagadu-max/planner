@@ -1,0 +1,19 @@
+/**
+ * Azure Functions (Node.js programming model v4) entry point. Importing a module registers its
+ * HTTP routes / triggers with the Functions host.
+ */
+import './modules/system';
+import './modules/me';
+import './modules/dashboard';
+import './modules/calendar';
+import './modules/tasks';
+import './modules/reminders';
+import './modules/notifications';
+import './modules/health';
+import './modules/medicines';
+import './modules/habits';
+import './modules/goals';
+import './modules/photos';
+import './modules/diary';
+import './assistant/assistant';
+import './jobs/jobs';

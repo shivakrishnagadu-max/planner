@@ -1,0 +1,123 @@
+# Deploying My Life Planner to Azure
+
+Two isolated environments, `dev` and `prod`, each in its own resource group, deployed by the same
+Bicep template with different parameter files.
+
+## 0. What you need
+
+| Requirement | Why |
+|---|---|
+| Azure subscription with **Owner**, or **Contributor + User Access Administrator**, on two resource groups | Bicep creates role assignments for the Function App's managed identity |
+| Ability to create a **Microsoft Entra External ID** tenant (or an existing one) and app registrations | Customer sign-in |
+| **Azure OpenAI** access and quota for a chat model in your region (default `gpt-4.1-mini`, change in params) | Assistant, Plan My Day, summaries (optional — app falls back gracefully) |
+| An Entra **group** to administer PostgreSQL | Entra-only database auth |
+| Azure CLI ≥ 2.60 with Bicep, Node 22, `psql` (any recent client) | Provisioning and migrations |
+
+## 1. Identity (Entra External ID)
+
+1. Create an External ID tenant (Entra admin center → *External Identities* → *Create tenant*).
+2. **API registration** `lifeplanner-api`: *Expose an API* → Application ID URI `api://<api-client-id>`,
+   add scope `access_as_user`. Its client id is `entraAudience`.
+3. **SPA registration** `lifeplanner-web`: platform *Single-page application*, redirect URIs
+   `https://<static-web-app-host>` and `http://localhost:5173`. Under *API permissions* add
+   `lifeplanner-api / access_as_user` and grant admin consent.
+4. Create a **sign-up and sign-in user flow** (email + password, with self-service password reset) and
+   add the SPA app to it.
+5. Note the values:
+   - `ENTRA_ISSUER` = `https://<tenant-subdomain>.ciamlogin.com/<tenant-id>/v2.0`
+   - `VITE_ENTRA_AUTHORITY` = `https://<tenant-subdomain>.ciamlogin.com/<tenant-id>`
+   - `VITE_API_SCOPE` = `api://<api-client-id>/access_as_user`
+
+## 2. Provision infrastructure
+
+```powershell
+az login
+```
+```powershell
+az group create -n rg-lifeplanner-dev -l <region>
+```
+Fill in `infra/main.dev.bicepparam`, then:
+```powershell
+az deployment group create -g rg-lifeplanner-dev -n main -f infra/main.bicep -p infra/main.dev.bicepparam
+```
+
+Creates: Log Analytics + Application Insights, Storage (identity-only, private `photos`
+container, `diary-summaries` queue, soft delete), Key Vault (RBAC), PostgreSQL 17 Flexible Server
+(Entra auth only, `pgcrypto`/`pg_trgm` allow-listed), Azure OpenAI + model deployment, AI Speech,
+Static Web App, Function App (Flex Consumption, Node 22, system-assigned identity) and every role
+assignment it needs. Prod adds zone-redundant HA, geo-redundant backups, ZRS storage, blob
+versioning, Key Vault purge protection and a 5xx alert.
+
+## 3. One-time secrets and database access
+
+Assistant confirmation signing key (stored only in Key Vault):
+```powershell
+az keyvault secret set --vault-name <keyVaultName> -n assistant-action-secret --value ([guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N'))
+```
+Give yourself *Key Vault Secrets Officer* on the vault first if the command is denied.
+
+Create the managed-identity database role (as a member of the PostgreSQL Entra admin group):
+```powershell
+$env:PGPASSWORD = az account get-access-token --resource-type oss-rdbms --query accessToken -o tsv
+```
+```powershell
+psql "host=<postgresHost> dbname=postgres user=<admin-group-name> sslmode=require" -c "SELECT * FROM pgaadauth_create_principal('<functionAppName>', false, false);"
+```
+Run migrations and grant the app role DML-only access:
+```powershell
+$env:PGHOST="<postgresHost>"; $env:PGDATABASE="lifeplanner"; $env:MIGRATION_PGUSER="<admin-group-name>"; $env:PG_USE_ENTRA="true"; $env:PGSSLMODE="require"; $env:APP_DB_ROLE="<functionAppName>"; npm run db:migrate
+```
+
+## 4. CI/CD (GitHub Actions, OIDC — no stored Azure secrets)
+
+1. Create an Entra app registration (or user-assigned identity) for GitHub with a **federated
+   credential** for `repo:<org>/<repo>:environment:dev` (and `:prod`). Grant it *Contributor* on the
+   resource group, *Website Contributor* for deployments, and add it to the PostgreSQL admin group so
+   the pipeline can migrate.
+2. In GitHub → *Settings → Environments* create `dev` and `prod` (add required reviewers to `prod`)
+   with variables: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`,
+   `AZURE_RESOURCE_GROUP`, `PG_ADMIN_PRINCIPAL_NAME`, `ENTRA_SPA_CLIENT_ID`, `ENTRA_AUTHORITY`,
+   `ENTRA_API_SCOPE`.
+3. Push to `main` → tests → deploy to `dev`. Run the workflow manually with `prod` to promote.
+
+The deploy job migrates the database, bundles the API (esbuild) with Linux `sharp`, deploys to Flex
+Consumption, builds the SPA with the environment's Entra settings, and publishes it to Static Web Apps.
+
+## 5. Configuration reference (Function App)
+
+| Setting | Source |
+|---|---|
+| `AzureWebJobsStorage__accountName` | Bicep (identity-based host storage) |
+| `APP_ENV`, `AUTH_MODE=entra`, `ENTRA_ISSUER`, `ENTRA_AUDIENCE` | Bicep params |
+| `PGHOST`, `PGDATABASE`, `PGUSER` (= Function App name), `PG_USE_ENTRA=true`, `PGSSLMODE=require` | Bicep |
+| `STORAGE_ACCOUNT_URL`, `PHOTOS_CONTAINER` | Bicep |
+| `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT` | Bicep (empty ⇒ rule-based fallback) |
+| `AZURE_SPEECH_REGION`, `AZURE_SPEECH_RESOURCE_ID` | Bicep (empty ⇒ browser speech fallback) |
+| `ASSISTANT_ACTION_SECRET` | Key Vault reference |
+| `APPLICATIONINSIGHTS_CONNECTION_STRING` | Bicep |
+
+## 6. Backup & recovery
+
+- **PostgreSQL**: automated backups (7 days dev / 35 days prod, geo-redundant in prod).
+  Point-in-time restore creates a new server:
+  `az postgres flexible-server restore -g <rg> -n <new-name> --source-server <server> --restore-time <UTC>`.
+  Then point `PGHOST` at it (or swap names). Prod also has zone-redundant HA for automatic failover.
+- **Photos**: blob soft delete (7/30 days) and container soft delete; versioning in prod.
+  Recover with `az storage blob undelete` or the portal.
+- **Key Vault**: soft delete 90 days (+ purge protection in prod).
+- **Users**: self-service JSON export from Settings (`GET /api/me/export`).
+- Test a restore at least quarterly; record RPO ≈ 5 min (PITR), RTO ≈ 1 h.
+
+## 7. Monitoring
+
+Application Insights collects requests, dependencies (PostgreSQL, Blob, OpenAI), traces and
+exceptions from every Function; failed requests include an `invocationId` that users see as an
+error reference. Useful queries: failed requests by operation, `reminderDispatcher` duration,
+`diarySummaryWorker` poison messages (`diary-summaries-poison` queue).
+
+## 8. Hardening options for production
+
+- VNet-integrate the Function App and put PostgreSQL, Storage and Key Vault behind private
+  endpoints (then remove the `AllowAzureServices` firewall rule and disable public network access).
+- Put Azure Front Door + WAF in front of the Static Web App and API.
+- Add Web Push (VAPID keys in Key Vault + service worker) for closed-tab notifications.

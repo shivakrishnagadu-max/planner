@@ -1,0 +1,55 @@
+/**
+ * Background work.
+ *  - reminderDispatcher (timer, every minute): fires due reminders server-side, so reminders do
+ *    not depend on an open browser tab.
+ *  - nightlyDiary (timer, hourly): for users whose local time is 23:xx, enqueue today's diary
+ *    summary. Hourly + per-user zone handles every time zone (including DST) without per-user timers.
+ *  - diarySummaryWorker (Storage Queue): generates one summary per message; the Functions runtime
+ *    retries failures and moves poison messages to diary-summaries-poison.
+ */
+import { app, output } from '@azure/functions';
+import { z } from 'zod';
+import { localDate, toWallClock } from '@lp/shared';
+import { withSystem, withUser } from '../core/db';
+import { dispatchDueReminders } from '../modules/notifications';
+import { generateForUser } from '../modules/diary';
+
+const QUEUE = 'diary-summaries';
+const queueOutput = output.storageQueue({ queueName: QUEUE, connection: 'AzureWebJobsStorage' });
+
+app.timer('reminderDispatcher', {
+  schedule: '0 */1 * * * *',
+  runOnStartup: false,
+  handler: async (_timer, ctx) => {
+    const sent = await withSystem((db) => dispatchDueReminders(db));
+    if (sent) ctx.log(`Dispatched ${sent} reminder notification(s)`);
+  },
+});
+
+app.timer('nightlyDiary', {
+  schedule: '0 30 * * * *',
+  extraOutputs: [queueOutput],
+  handler: async (_timer, ctx) => {
+    const now = new Date();
+    const users = await withSystem((db) => db.query<{ id: string; timezone: string }>('SELECT id, timezone FROM users'));
+    const messages = users
+      .filter((u) => toWallClock(now, u.timezone).hour === 23)
+      .map((u) => ({ userId: u.id, date: localDate(now, u.timezone), timezone: u.timezone }));
+    if (messages.length) {
+      ctx.extraOutputs.set(queueOutput, messages);
+      ctx.log(`Queued ${messages.length} diary summaries`);
+    }
+  },
+});
+
+const Message = z.object({ userId: z.uuid(), date: z.iso.date(), timezone: z.string() });
+
+app.storageQueue('diarySummaryWorker', {
+  queueName: QUEUE,
+  connection: 'AzureWebJobsStorage',
+  handler: async (msg, ctx) => {
+    const m = Message.parse(typeof msg === 'string' ? JSON.parse(msg) : msg);
+    const result = await withUser(m.userId, (db) => generateForUser(db, m.userId, m.date, m.timezone));
+    ctx.log(result ? `Summary ready for ${m.date}` : `Nothing recorded on ${m.date}; skipped`);
+  },
+});

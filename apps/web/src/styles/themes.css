@@ -1,0 +1,190 @@
+/*
+ * Six complete themes as design tokens. Every colour pair used for text was chosen for
+ * WCAG AA contrast (≥ 4.5:1 for body text, ≥ 3:1 for large text and UI shapes).
+ * Switching = changing <html data-theme>, so it is instant and needs no reload.
+ */
+:root {
+  --radius: 1.25rem;
+  --surface-blur: none;
+  --glow: 0 0 0 transparent;
+  --color-scheme: light;
+}
+
+/* ---------- 1. Cars — bold, adventurous, charcoal with racing red ---------- */
+[data-theme='cars'] {
+  --color-scheme: dark;
+  --bg: #141519;
+  --bg-soft: #1b1d22;
+  --surface: #1f2228;
+  --surface-2: #292c33;
+  --text: #f6f5f3;
+  --text-muted: #b5aea6;
+  --primary: #d42c20;
+  --primary-soft: rgba(212, 44, 32, 0.2);
+  --on-primary: #ffffff;
+  --accent: #ff8a1f;
+  --accent-2: #ffd23f;
+  --accent-3: #ff5a36;
+  --success: #4ade80;
+  --warning: #ffd23f;
+  --danger: #ff6b5e;
+  --border: #353840;
+  --ring: #ff8a1f;
+  --c1: #ef4136; --c2: #ff8a1f; --c3: #ffd23f; --c4: #f6f5f3; --c5: #9ca3af; --c6: #ff5a36;
+  --hero: linear-gradient(120deg, #d42c20 0%, #ff8a1f 55%, #ffd23f 100%);
+  --page-bg:
+    radial-gradient(1200px 500px at 110% -10%, rgba(212, 44, 32, 0.28), transparent 60%),
+    radial-gradient(900px 400px at -10% 110%, rgba(255, 138, 31, 0.14), transparent 60%),
+    repeating-linear-gradient(115deg, transparent 0 46px, rgba(255, 255, 255, 0.018) 46px 48px);
+  --shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.6);
+  --radius: 1rem;
+}
+
+/* ---------- 2. Goals — vision boards, purple & gold, aspirational ---------- */
+[data-theme='goals'] {
+  --bg: #fbf7ff;
+  --bg-soft: #f4ecff;
+  --surface: #ffffff;
+  --surface-2: #f7f1ff;
+  --text: #2a1b3d;
+  --text-muted: #67567d;
+  --primary: #7c3aed;
+  --primary-soft: rgba(124, 58, 237, 0.12);
+  --on-primary: #ffffff;
+  --accent: #c48a0a;
+  --accent-2: #e0407f;
+  --accent-3: #a78bfa;
+  --success: #15803d;
+  --warning: #b7791f;
+  --danger: #c2185b;
+  --border: #e9dcfb;
+  --ring: #a78bfa;
+  --c1: #7c3aed; --c2: #e0b341; --c3: #ec4899; --c4: #a78bfa; --c5: #f9a8d4; --c6: #c4b5fd;
+  --hero: linear-gradient(120deg, #7c3aed 0%, #c084fc 45%, #f472b6 75%, #f5c451 100%);
+  --page-bg:
+    radial-gradient(900px 500px at 100% 0%, rgba(196, 181, 253, 0.45), transparent 60%),
+    radial-gradient(700px 400px at 0% 100%, rgba(245, 196, 81, 0.22), transparent 60%);
+  --shadow: 0 12px 32px -16px rgba(91, 33, 182, 0.28);
+}
+
+/* ---------- 3. Sports — stadium energy, electric blue & green ---------- */
+[data-theme='sports'] {
+  --bg: #f1f6ff;
+  --bg-soft: #e5efff;
+  --surface: #ffffff;
+  --surface-2: #f3f8ff;
+  --text: #0b1a33;
+  --text-muted: #46587a;
+  --primary: #0057d9;
+  --primary-soft: rgba(0, 87, 217, 0.12);
+  --on-primary: #ffffff;
+  --accent: #15803d;
+  --accent-2: #ea580c;
+  --accent-3: #eab308;
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #dc2626;
+  --border: #d6e3f8;
+  --ring: #2b8bff;
+  --c1: #0057d9; --c2: #22c55e; --c3: #f97316; --c4: #facc15; --c5: #0b1a33; --c6: #38bdf8;
+  --hero: linear-gradient(120deg, #0b1a33 0%, #0057d9 45%, #22c55e 100%);
+  --page-bg:
+    radial-gradient(900px 420px at 100% -5%, rgba(43, 139, 255, 0.22), transparent 60%),
+    radial-gradient(800px 380px at -5% 105%, rgba(34, 197, 94, 0.16), transparent 60%),
+    repeating-linear-gradient(90deg, transparent 0 79px, rgba(0, 87, 217, 0.035) 79px 80px);
+  --shadow: 0 12px 30px -16px rgba(11, 26, 51, 0.3);
+  --radius: 1rem;
+}
+
+/* ---------- 4. Colourful — rainbow, geometric, playful ---------- */
+[data-theme='colourful'] {
+  --bg: #fff8f2;
+  --bg-soft: #fff0e6;
+  --surface: #ffffff;
+  --surface-2: #fff6ef;
+  --text: #2b2140;
+  --text-muted: #6a5f80;
+  --primary: #d02670;
+  --primary-soft: rgba(208, 38, 112, 0.12);
+  --on-primary: #ffffff;
+  --accent: #0d9488;
+  --accent-2: #d97706;
+  --accent-3: #7c3aed;
+  --success: #0f766e;
+  --warning: #b45309;
+  --danger: #be123c;
+  --border: #f7dfd0;
+  --ring: #f472b6;
+  --c1: #ec4899; --c2: #fb923c; --c3: #facc15; --c4: #2dd4bf; --c5: #8b5cf6; --c6: #3b82f6;
+  --hero: linear-gradient(110deg, #ec4899 0%, #fb923c 25%, #facc15 45%, #2dd4bf 65%, #8b5cf6 85%, #3b82f6 100%);
+  --page-bg:
+    radial-gradient(600px 360px at 105% 0%, rgba(251, 146, 60, 0.25), transparent 60%),
+    radial-gradient(600px 360px at -5% 30%, rgba(45, 212, 191, 0.2), transparent 60%),
+    radial-gradient(700px 400px at 60% 110%, rgba(139, 92, 246, 0.18), transparent 60%);
+  --shadow: 0 12px 30px -16px rgba(208, 38, 112, 0.25);
+  --radius: 1.5rem;
+}
+
+/* ---------- 5. Hot Air Balloons — sky, clouds, sunrise, dreamy ---------- */
+[data-theme='balloons'] {
+  --bg: #eef6ff;
+  --bg-soft: #e2f0ff;
+  --surface: rgba(255, 255, 255, 0.86);
+  --surface-2: rgba(255, 250, 246, 0.9);
+  --surface-blur: blur(10px);
+  --text: #1d2944;
+  --text-muted: #55627f;
+  --primary: #2a67b8;
+  --primary-soft: rgba(42, 103, 184, 0.12);
+  --on-primary: #ffffff;
+  --accent: #e2703f;
+  --accent-2: #8b6fe0;
+  --accent-3: #e05f8d;
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #c2185b;
+  --border: rgba(160, 190, 230, 0.55);
+  --ring: #7cb7f5;
+  --c1: #5aa9f0; --c2: #ffb38a; --c3: #b69cff; --c4: #ff8fb1; --c5: #ffd9a8; --c6: #7dd3c0;
+  --hero: linear-gradient(120deg, #7cc4f5 0%, #b69cff 45%, #ff9fbf 75%, #ffc49b 100%);
+  --page-bg:
+    linear-gradient(180deg, #cfe8ff 0%, #eef6ff 38%, #fff3ea 100%);
+  --shadow: 0 14px 34px -18px rgba(42, 103, 184, 0.35);
+  --radius: 1.5rem;
+}
+
+/* ---------- 6. Techie — futuristic, glass, neon ---------- */
+[data-theme='techie'] {
+  --color-scheme: dark;
+  --bg: #060a18;
+  --bg-soft: #0b1124;
+  --surface: rgba(16, 25, 52, 0.72);
+  --surface-2: rgba(24, 36, 72, 0.7);
+  --surface-blur: blur(14px) saturate(140%);
+  --text: #e6f1ff;
+  --text-muted: #94a8cc;
+  --primary: #00d1ff;
+  --primary-soft: rgba(0, 209, 255, 0.14);
+  --on-primary: #03111f;
+  --accent: #b46bff;
+  --accent-2: #39ff88;
+  --accent-3: #4f8cff;
+  --success: #39ff88;
+  --warning: #ffd166;
+  --danger: #ff5c8a;
+  --border: rgba(0, 209, 255, 0.22);
+  --ring: #39ff88;
+  --glow: 0 0 24px -4px rgba(0, 209, 255, 0.45);
+  --c1: #00d1ff; --c2: #b46bff; --c3: #39ff88; --c4: #4f8cff; --c5: #ff5c8a; --c6: #ffd166;
+  --hero: linear-gradient(120deg, #00d1ff 0%, #4f8cff 40%, #b46bff 75%, #39ff88 100%);
+  --page-bg:
+    radial-gradient(900px 500px at 100% -10%, rgba(180, 107, 255, 0.22), transparent 60%),
+    radial-gradient(800px 420px at -10% 110%, rgba(0, 209, 255, 0.16), transparent 60%),
+    linear-gradient(rgba(0, 209, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 209, 255, 0.05) 1px, transparent 1px);
+  --shadow: 0 0 0 1px rgba(0, 209, 255, 0.08), 0 18px 40px -20px rgba(0, 0, 0, 0.8);
+  --radius: 1rem;
+}
+[data-theme='techie'] body {
+  background-size: auto, auto, 32px 32px, 32px 32px;
+}
