@@ -34,9 +34,13 @@ export function Lightbox({
       if (e.key === 'ArrowLeft' && index > 0) onIndex(index - 1);
     };
     window.addEventListener('keydown', onKey);
-    closeRef.current?.focus();
     return () => window.removeEventListener('keydown', onKey);
   }, [index, photos.length, onClose, onIndex]);
+  // Focus Close only when the lightbox opens, not on every parent re-render.
+  const isOpen = index !== null;
+  useEffect(() => {
+    if (isOpen) closeRef.current?.focus();
+  }, [isOpen]);
 
   return createPortal(
     <AnimatePresence>

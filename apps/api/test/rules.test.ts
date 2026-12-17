@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { localDate, localTime } from '@lp/shared';
-import { parseCommand } from '../src/assistant/rules';
+import { parseCommand, parseCommands } from '../src/assistant/rules';
 
 const tz = 'Asia/Kolkata';
 // Thursday 17 Dec 2026, 10:00 IST
@@ -87,5 +87,48 @@ describe('assistant rule parser', () => {
 
   it('returns unknown for gibberish', () => {
     expect(p('purple elephants dance').intent).toBe('unknown');
+  });
+});
+
+describe('multi-task messages', () => {
+  const pm = (t: string) => parseCommands(t, { now, timeZone: tz });
+  const titles = (t: string) => pm(t).intents.map((i) => ('title' in i ? i.title : i.intent));
+
+  it('splits a dictated run-on list into separate tasks and keeps the plan request', () => {
+    const r = pm('tomorrow I have to learn AI play with my kid and then sleep for some time and work on the planner plan it');
+    expect(r.intents.map((i) => ('title' in i ? i.title : ''))).toEqual(['Learn AI', 'Play with my kid', 'Sleep for some time', 'Work on the planner']);
+    expect(r.intents.every((i) => i.intent === 'create_task')).toBe(true);
+    expect(r.planDate).toBe('2026-12-18');
+    const t = r.intents[0]!;
+    if (t.intent !== 'create_task') throw new Error('expected task');
+    expect(localDate(new Date(t.dueAt!), tz)).toBe('2026-12-18');
+  });
+
+  it('splits on commas and verb-led "and", but not inside an item', () => {
+    expect(titles('I need to buy milk and eggs, call mom and pay the electricity bill')).toEqual(['Buy milk and eggs', 'Call mom', 'Pay the electricity bill']);
+    expect(titles('Today I have to go for a walk and read a book')).toEqual(['Go for a walk', 'Read a book']);
+  });
+
+  it('picks up per-item durations and times', () => {
+    const r = pm('tomorrow I have to study for 2 hours, call Sam at 5 pm');
+    const [a, b] = r.intents;
+    if (a?.intent !== 'create_task' || b?.intent !== 'create_task') throw new Error('expected tasks');
+    expect(a.title).toBe('Study');
+    expect(a.estimateMinutes).toBe(120);
+    expect(b.title).toBe('Call Sam');
+    expect(localTime(new Date(b.dueAt!), tz)).toBe('17:00');
+  });
+
+  it('leaves single requests to the normal parser', () => {
+    expect(pm('I need to buy milk').intents).toHaveLength(1);
+    expect(pm('Plan my day tomorrow').intents[0]!.intent).toBe('plan_day');
+    expect(pm('Remind me to call Mom at 6 PM and buy milk').intents).toHaveLength(1);
+    expect(pm('What do I have to do today?').intents[0]!.intent).toBe('query_pending_tasks');
+  });
+
+  it('turns "plan it" with one task into a task plus a plan', () => {
+    const r = pm('tomorrow I have to finish the report, plan it');
+    expect(titles('tomorrow I have to finish the report, plan it')).toEqual(['Finish the report']);
+    expect(r.planDate).toBe('2026-12-18');
   });
 });

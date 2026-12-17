@@ -126,11 +126,18 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
 export function Modal({ open, onClose, title, children, footer, size = 'md' }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; size?: 'sm' | 'md' | 'lg' }) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  // Callers usually pass an inline onClose, which changes identity on every render (every keystroke
+  // in a form). Keep it in a ref so the focus effect below runs only when the modal opens/closes —
+  // re-running it would yank focus out of the field being typed in.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
       if (e.key === 'Tab' && ref.current) {
         const f = ref.current.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
         if (!f.length) return;
@@ -146,12 +153,18 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: {
       }
     };
     document.addEventListener('keydown', onKey);
-    setTimeout(() => ref.current?.querySelector<HTMLElement>('input, textarea, select, button')?.focus(), 30);
+    // Initial focus: the first form field, not the header's Close button (which comes first in the DOM).
+    const timer = setTimeout(() => {
+      const root = ref.current;
+      if (!root || root.contains(document.activeElement)) return;
+      (root.querySelector<HTMLElement>('input:not([type=hidden]):not([disabled]), textarea, select') ?? root.querySelector<HTMLElement>('button'))?.focus();
+    }, 30);
     return () => {
+      clearTimeout(timer);
       document.removeEventListener('keydown', onKey);
       prev?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   return createPortal(
     <AnimatePresence>

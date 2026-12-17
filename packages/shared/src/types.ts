@@ -288,6 +288,11 @@ export interface AssistantResponse {
   /** Opaque, server-signed action to send back on confirmation. */
   actionToken?: string;
   preview?: { title: string; fields: AssistantPreviewField[] };
+  /**
+   * Several things to save from one message ("tomorrow I have to learn AI, play with my kid and
+   * work on the planner"). Confirm with the same actionToken plus the indices the user kept.
+   */
+  items?: { title: string; fields: AssistantPreviewField[]; warnings: string[] }[];
   warnings?: string[];
   navigateTo?: string;
   data?: unknown;

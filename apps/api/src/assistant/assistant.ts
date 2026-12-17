@@ -11,6 +11,7 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import {
   AssistantCommandInput,
+  IsoDate,
   PlanDayApplyInput,
   PlanDayInput,
   ReminderInput,
@@ -35,7 +36,7 @@ import { config } from '../core/config';
 import { badRequest, conflict } from '../core/errors';
 import { aiConfigured, chatJson } from '../core/ai';
 import { Intent, AUTO_EXECUTE, WRITE_INTENTS } from './intents';
-import { parseCommand } from './rules';
+import { parseCommands } from './rules';
 import { computeNextFire, createReminder, findDuplicateReminder } from '../modules/reminders';
 import { createTask, findDuplicateTask, pendingTasks } from '../modules/tasks';
 import { createEvent, eventOccurrences, findDuplicateEvent, findEventConflicts } from '../modules/calendar';
@@ -57,7 +58,9 @@ const fmtDate = (date: string) =>
   new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
 
 // ---------- signed action tokens ----------
-const ActionPayload = z.object({ u: z.string(), n: z.string(), e: z.number(), i: Intent });
+const MAX_BATCH = 10;
+/** u = user, n = nonce, e = expiry, i = intents to run, p = date to open in Plan My Day afterwards. */
+const ActionPayload = z.object({ u: z.string(), n: z.string(), e: z.number(), i: z.array(Intent).min(1).max(MAX_BATCH), p: IsoDate.optional() });
 function sign(payload: z.infer<typeof ActionPayload>): string {
   const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const mac = createHmac('sha256', config.actionSecret!).update(body).digest('base64url');
@@ -76,7 +79,10 @@ function verifyToken(token: string, userId: string): z.infer<typeof ActionPayloa
 }
 
 // ---------- intent extraction ----------
-const AI_SYSTEM = (nowLocal: string, tz: string) => `You convert a user's request for a personal planner app into ONE JSON intent.
+const AI_SYSTEM = (nowLocal: string, tz: string) => `You convert a user's request for a personal planner app into JSON: {"intents":[intent, ...]}.
+Use one intent per distinct thing the user asked for, in the order they said them (at most ${MAX_BATCH}). A list of to-dos
+("tomorrow I have to learn AI, play with my kid and work on the planner") is one create_task per item — never merge items into one title.
+If they also ask to plan or schedule that day ("…plan it"), add {"intent":"plan_day","date":...} as the last intent.
 Current local date-time: ${nowLocal} (IANA time zone ${tz}). Output timestamps as ISO-8601 with the correct UTC offset for that zone.
 Allowed intents (exact field names):
 - {"intent":"create_reminder","title":str,"at":iso,"rrule":RRULE|null}
@@ -94,14 +100,32 @@ RRULE is an RFC 5545 rule body without DTSTART, e.g. "FREQ=DAILY", "FREQ=WEEKLY;
 Birthdays/anniversaries without a time: use 09:00 and FREQ=YEARLY. "Glasses" or "cups" of water are ambiguous → clarify.
 Titles are short and do not include the date/time words. Respond with JSON only.`;
 
-async function extractIntent(text: string, now: Date, tz: string): Promise<{ intent: Intent; parser: 'ai' | 'rules' }> {
+const AiIntents = z.object({ intents: z.array(Intent).min(1).max(MAX_BATCH) });
+
+interface Extracted {
+  intents: Intent[];
+  planDate?: string;
+  parser: 'ai' | 'rules';
+}
+
+/** A trailing plan_day after write intents means "save these, then plan that day". */
+function splitPlan(intents: Intent[]): { intents: Intent[]; planDate?: string } {
+  const plan = intents.find((i) => i.intent === 'plan_day');
+  const rest = intents.filter((i) => i.intent !== 'plan_day');
+  if (plan && plan.intent === 'plan_day' && rest.length && rest.every((i) => WRITE_INTENTS.has(i.intent))) return { intents: rest, planDate: plan.date };
+  return { intents };
+}
+
+async function extractIntents(text: string, now: Date, tz: string): Promise<Extracted> {
   if (aiConfigured()) {
     const nowLocal = `${localDate(now, tz)}T${localTime(now, tz)} (${new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'long' }).format(now)})`;
-    const raw = await chatJson(AI_SYSTEM(nowLocal, tz), text, 400);
-    const parsed = Intent.safeParse(raw);
-    if (parsed.success) return { intent: parsed.data, parser: 'ai' };
+    const raw = await chatJson(AI_SYSTEM(nowLocal, tz), text, 1200);
+    const many = AiIntents.safeParse(raw);
+    if (many.success) return { ...splitPlan(many.data.intents), parser: 'ai' };
+    const one = Intent.safeParse(raw); // tolerate a bare single intent
+    if (one.success) return { intents: [one.data], parser: 'ai' };
   }
-  return { intent: parseCommand(text, { now, timeZone: tz }), parser: 'rules' };
+  return { ...parseCommands(text, { now, timeZone: tz }), parser: 'rules' };
 }
 
 // ---------- previews & duplicate checks ----------
@@ -174,6 +198,10 @@ async function preview(db: Db, intent: Intent, tz: string): Promise<Preview> {
         warnings: [],
       };
     }
+    case 'log_water':
+      return { title: 'Log water', fields: [{ label: 'Amount', value: `${intent.amountMl} ml` }], warnings: [] };
+    case 'add_diary_entry':
+      return { title: 'Add to diary', fields: [{ label: 'Day', value: fmtDate(intent.date) }, { label: 'Entry', value: intent.content }], warnings: [] };
     default:
       return { title: '', fields: [], warnings: [] };
   }
@@ -274,6 +302,37 @@ async function answer(db: Db, userId: string, tz: string, intent: Intent): Promi
 
 const CommandBody = AssistantCommandInput.extend({ context: z.string().trim().max(1000).optional() });
 
+const intentTitle = (i: Intent) => ('title' in i ? i.title.trim().toLowerCase() : null);
+
+/** Several writes from one message: preview each (with duplicate checks), one signed token for all. */
+async function confirmBatch(db: Db, userId: string, tz: string, writes: Intent[], planDate: string | undefined, parser: 'ai' | 'rules'): Promise<AssistantResponse> {
+  // The same item said twice in one message is saved once.
+  const seen = new Set<string>();
+  const unique = writes.filter((i) => {
+    const key = intentTitle(i) ? `${i.intent}:${intentTitle(i)}` : null;
+    if (!key) return true;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const items: NonNullable<AssistantResponse['items']> = [];
+  for (const i of unique) {
+    const p = await preview(db, i, tz);
+    items.push({ title: p.title || 'Save', fields: p.fields, warnings: p.warnings });
+  }
+  const token = sign({ u: userId, n: randomUUID(), e: Date.now() + 10 * 60_000, i: unique, ...(planDate ? { p: planDate } : {}) });
+  const what = unique.every((i) => i.intent === 'create_task') ? `${unique.length} task${unique.length > 1 ? 's' : ''}` : `${unique.length} item${unique.length > 1 ? 's' : ''}`;
+  const plan = planDate ? ` Then I'll open Plan My Day for ${fmtDate(planDate)} so you can review a schedule.` : '';
+  return {
+    kind: 'confirm',
+    message: `I found ${what}. Untick anything you don't want, then confirm.${plan}`,
+    items,
+    warnings: [],
+    actionToken: token,
+    parser,
+  };
+}
+
 route(
   'assistantCommand',
   ['POST'],
@@ -283,9 +342,16 @@ route(
     const tz = ctx.user.timezone;
     const now = new Date();
     const text = input.context ? `${input.context} ${input.text}` : input.text;
-    const { intent, parser } = await extractIntent(text, now, tz);
+    const extracted = await extractIntents(text, now, tz);
+    const { parser, planDate } = extracted;
+    // A follow-up question anywhere in the list wins: never save half of an ambiguous request.
+    const clarify = extracted.intents.find((i) => i.intent === 'clarify');
+    const writes = extracted.intents.filter((i) => WRITE_INTENTS.has(i.intent));
+    const isBatch = !clarify && (writes.length > 1 || (writes.length === 1 && !!planDate));
+    const intent: Intent = clarify ?? (writes.length === 1 ? writes[0]! : extracted.intents[0]!);
 
     const res = await ctx.db(async (db): Promise<AssistantResponse> => {
+      if (isBatch) return confirmBatch(db, ctx.user.id, tz, writes, planDate, parser);
       if (intent.intent === 'clarify') return { kind: 'clarify', message: intent.question, parser, data: { context: text } };
       if (intent.intent === 'unknown')
         return {
@@ -302,7 +368,7 @@ route(
         return { kind: 'done', message: r.message, navigateTo: r.navigateTo, parser, data: { ref: r.ref } };
       }
       const p = await preview(db, intent, tz);
-      const token = sign({ u: ctx.user.id, n: randomUUID(), e: Date.now() + 10 * 60_000, i: intent });
+      const token = sign({ u: ctx.user.id, n: randomUUID(), e: Date.now() + 10 * 60_000, i: [intent] });
       return {
         kind: 'confirm',
         message: p.warnings.length ? 'Please check before I save this:' : 'Shall I save this?',
@@ -322,16 +388,38 @@ route(
   ['POST'],
   'assistant/confirm',
   async (ctx) => {
-    const { actionToken } = await ctx.body(z.object({ actionToken: z.string().min(10).max(8000) }));
+    const { actionToken, include } = await ctx.body(
+      z.object({
+        actionToken: z.string().min(10).max(16000),
+        /** Indices of a batch the user kept ticked; omitted = all. */
+        include: z.array(z.number().int().min(0).max(MAX_BATCH - 1)).max(MAX_BATCH).optional(),
+      }),
+    );
     const payload = verifyToken(actionToken, ctx.user.id);
+    const chosen = include ? payload.i.filter((_, idx) => include.includes(idx)) : payload.i;
+    if (!chosen.length) throw badRequest('Nothing selected to save');
     const tz = ctx.user.timezone;
     const data = await ctx.db(async (db): Promise<AssistantResponse> => {
       // Idempotency: the same confirmation can only execute once (double taps, retries).
-      const claimed = await db.one('INSERT INTO assistant_actions (user_id, nonce, intent) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING id', [ctx.user.id, payload.n, payload.i.intent]);
+      const label = chosen.length === 1 ? chosen[0]!.intent : `batch:${chosen.length}`;
+      const claimed = await db.one('INSERT INTO assistant_actions (user_id, nonce, intent) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING id', [ctx.user.id, payload.n, label]);
       if (!claimed) throw conflict('This action was already completed');
-      const r = await execute(db, ctx.user.id, tz, payload.i);
-      await db.query('UPDATE assistant_actions SET result_ref = $3 WHERE user_id = $1 AND nonce = $2', [ctx.user.id, payload.n, r.ref ?? null]);
-      return { kind: 'done', message: r.message, navigateTo: r.navigateTo, parser: 'rules' };
+      // All in one transaction: either every chosen item is saved or none is.
+      const results = [];
+      for (const i of chosen) results.push(await execute(db, ctx.user.id, tz, i));
+      const refs = results.map((r) => r.ref).filter(Boolean).join(',');
+      await db.query('UPDATE assistant_actions SET result_ref = $3 WHERE user_id = $1 AND nonce = $2', [ctx.user.id, payload.n, refs || null]);
+
+      const message =
+        results.length === 1
+          ? results[0]!.message
+          : chosen.every((i) => i.intent === 'create_task')
+            ? `Added ${results.length} tasks:\n${chosen.map((i) => `• ${'title' in i ? i.title : ''}`).join('\n')}`
+            : `Saved ${results.length} items:\n${results.map((r) => `• ${r.message}`).join('\n')}`;
+      if (payload.p)
+        return { kind: 'navigate', message: `${message}\n\nOpening Plan My Day for ${fmtDate(payload.p)} — review the suggested schedule before saving it.`, navigateTo: `/my-day?date=${payload.p}&plan=1`, parser: 'rules' };
+      const navigateTo = results.length === 1 ? results[0]!.navigateTo : chosen.every((i) => i.intent === 'create_task') ? '/tasks' : undefined;
+      return { kind: 'done', message, navigateTo, parser: 'rules' };
     });
     return { data };
   },

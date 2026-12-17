@@ -16,6 +16,8 @@ interface Msg {
   text: string;
   res?: AssistantResponse;
   state?: 'pending' | 'confirmed' | 'cancelled';
+  /** Batch items the user unticked. */
+  skipped?: number[];
 }
 
 const EXAMPLES = ['Remind me to take my tablet at 9 PM', 'I drank 250 ml water', 'I slept at 11 PM and woke up at 7 AM', 'Plan my day tomorrow', 'What did I do last Monday?', 'Show me my pending tasks'];
@@ -49,12 +51,15 @@ export function AssistantPanel() {
   const handle = (res: AssistantResponse) => {
     push({ from: 'bot', text: res.message, res, state: res.kind === 'confirm' ? 'pending' : undefined });
     setContext(res.kind === 'clarify' ? ((res.data as { context?: string })?.context ?? null) : null);
-    if (res.kind === 'done') refreshAll();
+    if (res.kind === 'done' || res.kind === 'navigate') refreshAll();
     if (res.kind === 'navigate' && res.navigateTo) {
       navigate(res.navigateTo);
-      setTimeout(() => setAssistantOpen(false), 900);
+      setTimeout(() => setAssistantOpen(false), res.message.length > 120 ? 2200 : 900);
     }
   };
+
+  const toggleItem = (m: Msg, idx: number) =>
+    setMsgs((xs) => xs.map((x) => (x.id === m.id ? { ...x, skipped: x.skipped?.includes(idx) ? x.skipped.filter((i) => i !== idx) : [...(x.skipped ?? []), idx] } : x)));
 
   const send = async (raw: string) => {
     const t = raw.trim();
@@ -76,7 +81,9 @@ export function AssistantPanel() {
     if (!ok) return push({ from: 'bot', text: "No problem — I didn't save anything." });
     setBusy(true);
     try {
-      handle(await api.post<AssistantResponse>('/assistant/confirm', { actionToken: m.res!.actionToken }));
+      const items = m.res!.items;
+      const include = items ? items.map((_, i) => i).filter((i) => !m.skipped?.includes(i)) : undefined;
+      handle(await api.post<AssistantResponse>('/assistant/confirm', { actionToken: m.res!.actionToken, ...(include ? { include } : {}) }));
     } catch (e) {
       push({ from: 'bot', text: (e as Error).message });
     } finally {
@@ -159,6 +166,40 @@ export function AssistantPanel() {
                         </dl>
                       </div>
                     )}
+                    {m.res?.items && (
+                      <ul className="mt-2 space-y-2" aria-label="Items to save">
+                        {m.res.items.map((it, idx) => {
+                          const on = !m.skipped?.includes(idx);
+                          const name = it.fields[0]?.value ?? it.title;
+                          return (
+                            <li key={idx} className={cn('rounded-xl bg-surface-2 p-3 transition', !on && 'opacity-50')}>
+                              <label className="flex cursor-pointer items-start gap-2.5">
+                                <input
+                                  type="checkbox"
+                                  checked={on}
+                                  disabled={m.state !== 'pending'}
+                                  onChange={() => toggleItem(m, idx)}
+                                  aria-label={`Include ${name}`}
+                                  className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+                                />
+                                <span className="min-w-0 flex-1">
+                                  <span className={cn('block font-semibold', !on && 'line-through')}>{name}</span>
+                                  <span className="mt-0.5 block text-xs text-muted">
+                                    {it.title}
+                                    {it.fields.slice(1).filter((f) => f.value !== 'No due date' && f.value !== 'medium' && f.value !== 'Does not repeat').map((f) => ` · ${f.value}`).join('')}
+                                  </span>
+                                  {it.warnings.map((w) => (
+                                    <span key={w} className="mt-1 flex items-start gap-1 text-xs font-medium text-warning">
+                                      <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" /> {w}
+                                    </span>
+                                  ))}
+                                </span>
+                              </label>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
                     {m.res?.warnings?.map((w) => (
                       <p key={w} className="mt-2 flex items-start gap-1.5 text-xs font-medium text-warning">
                         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {w}
@@ -166,8 +207,13 @@ export function AssistantPanel() {
                     ))}
                     {m.state === 'pending' && (
                       <div className="mt-3 flex gap-2">
-                        <Button size="sm" onClick={() => confirm(m, true)} disabled={busy}>
-                          <Check className="h-3.5 w-3.5" /> {m.res?.warnings?.length ? 'Save anyway' : 'Confirm'}
+                        <Button size="sm" onClick={() => confirm(m, true)} disabled={busy || (!!m.res?.items && (m.skipped?.length ?? 0) >= m.res.items.length)}>
+                          <Check className="h-3.5 w-3.5" />{' '}
+                          {m.res?.items
+                            ? `Save ${m.res.items.length - (m.skipped?.length ?? 0)} of ${m.res.items.length}`
+                            : m.res?.warnings?.length
+                              ? 'Save anyway'
+                              : 'Confirm'}
                         </Button>
                         <Button size="sm" variant="outline" onClick={() => confirm(m, false)}>
                           Cancel

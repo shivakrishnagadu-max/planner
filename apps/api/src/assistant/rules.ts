@@ -139,6 +139,107 @@ function cleanTitle(original: string, remove: string[]): string {
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
 }
 
+// ---------- several tasks in one message ----------
+/** Words that start a to-do. Used to find task boundaries in run-on (often dictated) sentences. */
+const ACTION_VERBS = new Set(
+  ('learn study read write play sleep nap rest work call phone text email send buy shop pay book cook bake clean wash tidy iron vacuum mow ' +
+    'go visit meet walk run jog exercise train practice practise prepare finish complete review fix repair pick drop take watch do make get ' +
+    'check organise organize feed pack submit attend order renew update meditate pray help collect return print sort file reply research ' +
+    'design build code test deploy draft edit plant water fetch bring hang charge').split(' '),
+);
+/** A verb right after one of these is part of the same phrase ("to play", "a walk", "go shop"). */
+const NO_SPLIT_AFTER = new Set(
+  ('to a an the my your our his her their its some any for of with will can could should must would i we you it this that these those ' +
+    'not dont don\'t no more less good nice long quick short little early late').split(' '),
+);
+const TASK_LIST_LEAD = /^\s*(?:so\s+|ok(?:ay)?\s+)?(?:i(?:\s+(?:have|need|want|must|should|got|gotta|will\s+have)|'ve\s+got|'ll\s+have)\s*(?:to\s+)?|we\s+(?:have|need)\s+to\s+|my\s+(?:tasks|to-?dos?)\s+(?:are|is)\s*:?\s*|tasks?\s*:\s*|to-?dos?\s*:\s*|add\s+(?:these\s+)?tasks?\s*:?\s*)/i;
+const PLAN_CUE_END = /[\s,.;]*(?:and\s+|then\s+|please\s+|can\s+you\s+|could\s+you\s+)*\b(?:plan|schedule|organi[sz]e)\s+(?:it|them|this|that|these|those|everything|it\s+all|my\s+day|the\s+day)(?:\s+for\s+me)?(?:\s+please)?[\s.!]*$/i;
+const PLAN_CUE_START = /^\s*(?:please\s+)?(?:plan|schedule)\s+(?:my\s+day|the\s+day|today|tomorrow|my\s+day\s+(?:today|tomorrow))\s*[:,-]\s*/i;
+
+function splitByVerbs(segment: string): string[] {
+  const words = segment.split(/\s+/).filter(Boolean);
+  if (!words.length || !ACTION_VERBS.has(words[0]!.toLowerCase())) return [segment];
+  const out: string[][] = [[]];
+  words.forEach((w, i) => {
+    const lw = w.toLowerCase().replace(/[^a-z']/g, '');
+    const prev = (words[i - 1] ?? '').toLowerCase().replace(/[^a-z']/g, '');
+    if (i > 0 && ACTION_VERBS.has(lw) && !NO_SPLIT_AFTER.has(prev) && !ACTION_VERBS.has(prev)) out.push([]);
+    out[out.length - 1]!.push(w);
+  });
+  return out.map((ws) => ws.join(' '));
+}
+
+/** Split on "and" only when a new action follows: "sleep and work on X" → 2, "play with my kid and dog" → 1. */
+function splitOnAnd(part: string): string[] {
+  const pieces = part.split(/\s+and\s+/i);
+  const out = [pieces[0]!];
+  for (const p of pieces.slice(1)) {
+    if (ACTION_VERBS.has((p.split(/\s+/)[0] ?? '').toLowerCase())) out.push(p);
+    else out[out.length - 1] += ` and ${p}`;
+  }
+  return out;
+}
+
+/** "learn AI, play with my kid and then sleep for some time and work on the planner" → 4 segments. */
+export function splitTaskList(list: string): string[] {
+  return list
+    .split(/\s*(?:[,;]|\.\s+|\band\s+then\b|\bthen\b|\bafter\s+that\b|\bafterwards\b|\balso\b|\bplus\b)\s*/i)
+    .flatMap(splitOnAnd)
+    .flatMap(splitByVerbs)
+    .map((s) => s.replace(/^\s*(?:and|or|i\s+(?:have|need)\s+to|to)\s+/i, '').replace(/[\s,.;:!-]+$/g, '').trim())
+    .filter((s) => s.length > 1);
+}
+
+export interface ParsedCommands {
+  intents: Intent[];
+  /** The user also asked to plan that day ("… plan it"). */
+  planDate?: string;
+}
+
+/**
+ * Entry point. Recognises messages that list several to-dos (optionally ending in "plan it") and
+ * returns one create_task per item; everything else goes through the single-intent parser.
+ */
+export function parseCommands(input: string, ctx: ParseContext): ParsedCommands {
+  const text = input.trim();
+  const s = text.toLowerCase().replace(/[’']/g, "'");
+  const single = (): ParsedCommands => ({ intents: [parseCommand(text, ctx)] });
+  // Reminders, events and logs have their own phrasing; only to-do lists are split here.
+  if (/\bremind|\b(meeting|appointment)\b|\b(drank|slept|woke)\b|\b(diary|journal)\b/.test(s)) return single();
+
+  let body = text.replace(/[’]/g, "'");
+  const planCue = PLAN_CUE_END.test(body) || PLAN_CUE_START.test(body);
+  body = body.replace(PLAN_CUE_END, '').replace(PLAN_CUE_START, (m) => (/\btomorrow\b/i.test(m) ? 'tomorrow ' : /\btoday\b/i.test(m) ? 'today ' : ''));
+  const hasTaskCue = TASK_LIST_LEAD.test(body.replace(/^\s*(?:today|tonight|tomorrow|day after tomorrow|on \w+day|this \w+|next \w+)\s*,?\s*/i, ''));
+  if (!planCue && !hasTaskCue) return single();
+
+  const date = findDate(body.toLowerCase(), ctx);
+  if (date) body = body.replace(new RegExp(date.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), ' ');
+  body = body.replace(/\s{2,}/g, ' ').replace(/^[\s,]+/, '').replace(TASK_LIST_LEAD, '');
+  const segments = splitTaskList(body);
+  if (!segments.length) return single();
+  if (segments.length === 1 && !planCue) return single();
+  if (segments.length > 10) return { intents: [{ intent: 'clarify', question: 'That is a lot at once — please send up to 10 tasks per message.' }] };
+
+  const intents: Intent[] = [];
+  for (const seg of segments) {
+    const ls = seg.toLowerCase();
+    const segDate = findDate(ls, ctx);
+    const time = findTime(ls);
+    const dur = ls.match(/\bfor\s+(\d+|an?|one|two|three|half an?)\s*(hours?|hrs?|minutes?|mins?)\b/);
+    const n = dur ? (dur[1]!.startsWith('half') ? 0.5 : Number(dur[1]) || (dur[1]!.startsWith('a') ? 1 : NUMBER_WORDS[dur[1]!] ?? 1)) : 0;
+    const estimate = dur ? Math.round(/^h/.test(dur[2]!) ? n * 60 : n) : null;
+    const priority = /\b(urgent|asap)\b/.test(ls) ? 'urgent' : /\b(important|high priority)\b/.test(ls) ? 'high' : undefined;
+    const day = segDate?.date ?? date?.date;
+    const due = day ? atLocalTime(day, time && !time.ambiguous ? time.hhmm : '18:00', ctx.timeZone).toISOString() : null;
+    const title = cleanTitle(seg, [segDate?.text ?? '', time?.text ?? '', dur?.[0] ?? '', 'urgent', 'asap', 'important', 'high priority']);
+    if (!title) continue;
+    intents.push({ intent: 'create_task', title, dueAt: due, ...(priority ? { priority } : {}), ...(estimate && estimate >= 5 ? { estimateMinutes: Math.min(1440, estimate) } : {}) });
+  }
+  if (!intents.length) return single();
+  return { intents, ...(planCue ? { planDate: date?.date ?? localDate(ctx.now, ctx.timeZone) } : {}) };
+}
+
 export function parseCommand(input: string, ctx: ParseContext): Intent {
   const text = input.trim();
   const s = text.toLowerCase().replace(/[’']/g, "'");
