@@ -495,6 +495,20 @@ describe.skipIf(!up)('API integration', () => {
     d = (await hal('PUT', '/body/profile', { caloriesTarget: null })).body.data;
     expect(d.targets.calories).toBe(2550);
 
+    // "Describe it": your own foods are matched first, with amounts read from the text.
+    const est = (await hal('POST', '/food-estimate', { text: `2 bowls of dal ${run}, zzqq ${run}` })).body.data;
+    expect(est.items[0]).toMatchObject({ match: 'my-food', foodId: dal.id, servings: 2, kcal: 200 });
+    expect(est.items[1]).toMatchObject({ match: 'none', kcal: 0 });
+    if (!est.ai.available) expect(est.ai.note).toMatch(/Azure OpenAI/);
+    expect((await hal('POST', '/food-estimate', { text: '   ' })).status).toBe(400);
+    // …and a checked meal is logged in one go.
+    const before = d.intake.kcal;
+    d = (await hal('POST', '/food-logs/batch', { date: today, meal: 'snack', items: [{ foodId: dal.id, servings: 1 }, { food: { name: `Pav bhaji ${run}`, kcal: 400, proteinG: 10, fiberG: 6, source: 'AI estimate' } }] })).body.data;
+    expect(d.intake.kcal).toBe(before + 200 + 400);
+    expect(d.foods.find((f: any) => f.name === `Pav bhaji ${run}`)).toMatchObject({ source: 'AI estimate', uses: 1 });
+    expect((await hal('POST', '/food-logs/batch', { date: today, meal: 'snack', items: [] })).status).toBe(400);
+    for (const l of d.logs.filter((x: any) => x.meal === 'snack')) d = (await hal('DELETE', `/food-logs/${l.id}`)).body.data ?? d;
+
     // Guards and isolation.
     expect((await hal('PUT', '/body/weight', { date: addDays(today, 2), weightKg: 70 })).status).toBe(400);
     expect((await hal('POST', '/food-logs', { date: today, meal: 'lunch' })).status).toBe(400);

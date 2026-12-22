@@ -6,22 +6,23 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Minus, Pencil, Plus, Ruler, Scale, Target, Trash2, Utensils, X } from 'lucide-react';
+import { BookOpen, Minus, Pencil, Plus, Ruler, Scale, Target, Trash2, Utensils, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { ACTIVITY_LEVELS, BMI_BAND_LABEL, BODY_GOALS, MEALS_OF_DAY, MEAL_LABEL, type BodyDay, type BodyProfile, type Food, type FoodLog, type MealOfDay } from '@lp/shared';
+import { ACTIVITY_LEVELS, BMI_BAND_LABEL, BODY_GOALS, MEALS_OF_DAY, MEAL_LABEL, STARTER_FOODS, type BodyDay, type BodyProfile, type Food, type FoodLog, type MealOfDay } from '@lp/shared';
 import { api } from '@/lib/api';
 import { useInvalidate, useUpdatePreferences } from '@/hooks/useMe';
 import { fmtDate, useToday } from '@/lib/dates';
 import { Button, Card, CardHeader, Field, Input, Modal, Select, Skeleton, Switch } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { Thali, WeightTrend } from './BodyVisuals';
+import { DescribeIt, StarterBrowser } from './FoodFinder';
 
 const bodyKey = (date: string) => ['body', date] as const;
 const num = (v: string) => (v.trim() === '' ? null : Number(v));
 const soft = (color: string, p: number) => `color-mix(in srgb, ${color} ${p}%, var(--surface))`;
 
 /** Writes return the whole day, so the cache updates in place. */
-function useBodyWrite(date: string) {
+export function useBodyWrite(date: string) {
   const qc = useQueryClient();
   const invalidate = useInvalidate();
   return useMutation({
@@ -422,6 +423,7 @@ function FoodLogCard({ day }: { day: BodyDay }) {
   const write = useBodyWrite(day.date);
   const [meal, setMeal] = useState<MealOfDay>(mealNow);
   const [adding, setAdding] = useState(false);
+  const [browsing, setBrowsing] = useState(day.foods.length === 0);
   const [managing, setManaging] = useState(false);
   const byMeal = useMemo(() => MEALS_OF_DAY.map((m) => ({ meal: m, logs: day.logs.filter((l) => l.meal === m) })), [day.logs]);
 
@@ -430,13 +432,17 @@ function FoodLogCard({ day }: { day: BodyDay }) {
 
   return (
     <Card>
-      <CardHeader title="What you ate" icon={<Utensils className="h-5 w-5" />} subtitle="Add a food once; after that it's one tap" />
+      <CardHeader title="What you ate" icon={<Utensils className="h-5 w-5" />} subtitle="Describe it, pick a common food, or tap one of yours" />
       <div className="mb-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Meal">
         {MEALS_OF_DAY.map((m) => (
           <button key={m} role="radio" aria-checked={meal === m} onClick={() => setMeal(m)} className={cn('cursor-pointer rounded-full px-3 py-1.5 text-sm font-semibold transition', meal === m ? 'bg-primary text-on-primary' : 'bg-surface-2 text-muted hover:text-text')}>
             {MEAL_LABEL[m]}
           </button>
         ))}
+      </div>
+
+      <div className="mb-3">
+        <DescribeIt date={day.date} meal={meal} />
       </div>
 
       <div className="flex flex-wrap gap-1.5" aria-label="My foods">
@@ -454,7 +460,7 @@ function FoodLogCard({ day }: { day: BodyDay }) {
               whileTap={{ scale: 0.92 }}
               onClick={() => quickAdd(f)}
               disabled={write.isPending}
-              title={`${f.portion ? `${f.portion} · ` : ''}${f.kcal} kcal · ${f.proteinG} g protein · ${f.fiberG} g fibre`}
+              title={`${f.portion ? `${f.portion} · ` : ''}${f.kcal} kcal · ${f.proteinG} g protein · ${f.fiberG} g fibre${f.source ? ` · ${f.source}` : ''}`}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-semibold hover:border-primary disabled:opacity-60"
               style={{ background: soft('var(--primary)', 6) }}
             >
@@ -462,6 +468,11 @@ function FoodLogCard({ day }: { day: BodyDay }) {
               <span className="text-xs font-normal text-muted">{f.kcal}</span>
             </motion.button>
           ),
+        )}
+        {!managing && STARTER_FOODS.length > 0 && (
+          <button onClick={() => setBrowsing((b) => !b)} aria-expanded={browsing} className={cn('inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-semibold', browsing ? 'border-primary bg-primary-soft' : 'border-border hover:border-primary')}>
+            <BookOpen className="h-4 w-4" /> Common foods
+          </button>
         )}
         {!managing && (
           <button onClick={() => setAdding((a) => !a)} aria-expanded={adding} className="inline-flex cursor-pointer items-center gap-1 rounded-full border-2 border-dashed border-border px-3 py-1.5 text-sm font-semibold text-primary hover:border-primary">
@@ -474,6 +485,7 @@ function FoodLogCard({ day }: { day: BodyDay }) {
           </button>
         )}
       </div>
+      {browsing && !managing && <StarterBrowser date={day.date} meal={meal} />}
       <AnimatePresence>{adding && <NewFoodForm date={day.date} meal={meal} onDone={() => setAdding(false)} />}</AnimatePresence>
 
       <div className="mt-4 divide-y divide-border">

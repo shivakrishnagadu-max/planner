@@ -7,29 +7,40 @@ import { z } from 'zod';
 import {
   BodyProfileInput,
   BodyProfilePatch,
+  FoodEstimateInput,
   FoodInput,
+  FoodLogBatchInput,
   FoodLogInput,
   FoodLogPatch,
   FoodPatch,
   IsoDate,
+  STARTER_FOODS,
   WeightInput,
   addDays,
   bmiOf,
   dayRangeUtc,
   localDate,
+  matchFood,
+  normaliseFood,
+  parseItem,
+  servingsFor,
+  splitFoods,
   suggestTargets,
   type BodyDay,
   type BodyProfile,
   type Food,
+  type FoodEstimate,
+  type FoodEstimateItem,
   type FoodLog,
 } from '@lp/shared';
+import { aiConfigured, chatJson } from '../core/ai';
 import { route, uuidParam } from '../core/http';
 import { buildUpdate, camel, camelAll, type Db } from '../core/db';
 import { badRequest, notFound } from '../core/errors';
 import { getPreferences } from './me';
 
 const PROFILE_COLS = { heightCm: 'height_cm', sex: 'sex', birthYear: 'birth_year', activity: 'activity', goal: 'goal', caloriesTarget: 'calories_target', proteinTargetG: 'protein_target_g', fiberTargetG: 'fiber_target_g', showBmi: 'show_bmi' };
-const FOOD_COLS = { name: 'name', portion: 'portion', emoji: 'emoji', kcal: 'kcal', proteinG: 'protein_g', fiberG: 'fiber_g', archived: 'archived' };
+const FOOD_COLS = { name: 'name', portion: 'portion', emoji: 'emoji', kcal: 'kcal', proteinG: 'protein_g', fiberG: 'fiber_g', archived: 'archived', source: 'source' };
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 function notFuture(date: string, tz: string) {
@@ -68,7 +79,7 @@ export async function bodyDay(db: Db, userId: string, date: string, tz: string):
   const logs = camelAll<FoodLog>(await db.query("SELECT id, to_char(log_date, 'YYYY-MM-DD') AS log_date, meal, food_id, name, emoji, servings, kcal, protein_g, fiber_g, logged_at FROM food_logs WHERE log_date = $1 ORDER BY logged_at", [date]));
   const foods = camelAll<Food>(
     await db.query(
-      `SELECT f.id, f.name, f.portion, f.emoji, f.kcal, f.protein_g, f.fiber_g, f.archived, count(l.id)::int AS uses
+      `SELECT f.id, f.name, f.portion, f.emoji, f.kcal, f.protein_g, f.fiber_g, f.archived, f.source, count(l.id)::int AS uses
        FROM foods f LEFT JOIN food_logs l ON l.food_id = f.id
        WHERE NOT f.archived GROUP BY f.id ORDER BY count(l.id) DESC, max(l.logged_at) DESC NULLS LAST, f.name`,
     ),
@@ -149,10 +160,32 @@ route('bodyWeightDelete', ['DELETE'], 'body/weight/{date}', async (ctx) => {
 
 // ---------- my foods ----------
 async function insertFood(db: Db, userId: string, f: z.infer<typeof FoodInput>) {
+  // The same name again (e.g. a starter food logged twice) reuses your existing food.
+  const existing = await db.one<{ id: string }>('SELECT id FROM foods WHERE lower(name) = lower($1) AND NOT archived ORDER BY created_at LIMIT 1', [f.name]);
+  if (existing && f.source) return existing.id;
   return (await db.one<{ id: string }>(
-    'INSERT INTO foods (user_id, name, portion, emoji, kcal, protein_g, fiber_g) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
-    [userId, f.name, f.portion ?? null, f.emoji ?? null, f.kcal, r1(f.proteinG), r1(f.fiberG)],
+    'INSERT INTO foods (user_id, name, portion, emoji, kcal, protein_g, fiber_g, source) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',
+    [userId, f.name, f.portion ?? null, f.emoji ?? null, f.kcal, r1(f.proteinG), r1(f.fiberG), f.source ?? null],
   ))!.id;
+}
+
+/** Log one food (saved, or new — saved to your foods unless save is false) to a meal. */
+async function logFood(db: Db, userId: string, date: string, meal: string, item: { servings: number; foodId?: string; food?: z.infer<typeof FoodInput> }, save: boolean) {
+  let food: { id: string | null; name: string; emoji: string | null; kcal: number; protein_g: number; fiber_g: number };
+  if (item.foodId) {
+    const f = await db.one<typeof food>('SELECT id, name, emoji, kcal, protein_g, fiber_g FROM foods WHERE id = $1', [item.foodId]);
+    if (!f) throw notFound('Food');
+    food = f;
+  } else {
+    const f = item.food!;
+    const id = save ? await insertFood(db, userId, f) : null;
+    food = { id, name: f.name, emoji: f.emoji ?? null, kcal: f.kcal, protein_g: f.proteinG, fiber_g: f.fiberG };
+  }
+  const s = item.servings;
+  await db.query(
+    'INSERT INTO food_logs (user_id, log_date, meal, food_id, name, emoji, servings, kcal, protein_g, fiber_g) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+    [userId, date, meal, food.id, food.name, food.emoji, s, Math.round(food.kcal * s), r1(food.protein_g * s), r1(food.fiber_g * s)],
+  );
 }
 
 route('foodsCreate', ['POST'], 'foods', async (ctx) => {
@@ -194,24 +227,108 @@ route('foodLogsCreate', ['POST'], 'food-logs', async (ctx) => {
   const tz = ctx.user.timezone;
   notFuture(input.date, tz);
   const data = await ctx.db(async (db) => {
-    let food: { id: string | null; name: string; emoji: string | null; kcal: number; protein_g: number; fiber_g: number };
-    if (input.foodId) {
-      const f = await db.one<typeof food>('SELECT id, name, emoji, kcal, protein_g, fiber_g FROM foods WHERE id = $1', [input.foodId]);
-      if (!f) throw notFound('Food');
-      food = f;
-    } else {
-      const f = input.food!;
-      const id = input.save ? await insertFood(db, ctx.user.id, f) : null;
-      food = { id, name: f.name, emoji: f.emoji ?? null, kcal: f.kcal, protein_g: f.proteinG, fiber_g: f.fiberG };
-    }
-    const s = input.servings;
-    await db.query(
-      'INSERT INTO food_logs (user_id, log_date, meal, food_id, name, emoji, servings, kcal, protein_g, fiber_g) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
-      [ctx.user.id, input.date, input.meal, food.id, food.name, food.emoji, s, Math.round(food.kcal * s), r1(food.protein_g * s), r1(food.fiber_g * s)],
-    );
+    await logFood(db, ctx.user.id, input.date, input.meal, input, input.save);
     return bodyDay(db, ctx.user.id, input.date, tz);
   });
   return { status: 201, data };
+});
+
+/** Log a whole checked meal at once (what "Describe it" found). All or nothing. */
+route('foodLogsBatch', ['POST'], 'food-logs/batch', async (ctx) => {
+  const input = await ctx.body(FoodLogBatchInput);
+  const tz = ctx.user.timezone;
+  notFuture(input.date, tz);
+  const data = await ctx.db(async (db) => {
+    for (const item of input.items) await logFood(db, ctx.user.id, input.date, input.meal, item, input.save);
+    return bodyDay(db, ctx.user.id, input.date, tz);
+  });
+  return { status: 201, data };
+});
+
+// ---------- describe it ----------
+/** AI-estimated foods per person per day (cache hits are free). */
+export const AI_FOODS_PER_DAY = 30;
+
+const AiItems = z.object({
+  items: z.array(
+    z.object({
+      query: z.string(),
+      name: z.string().min(1).max(80),
+      portion: z.string().max(60).nullable().optional(),
+      kcal: z.number().min(0).max(3000),
+      protein_g: z.number().min(0).max(200),
+      fiber_g: z.number().min(0).max(100),
+      emoji: z.string().max(16).nullable().optional(),
+    }),
+  ),
+});
+type AiItem = z.infer<typeof AiItems>['items'][number];
+
+const ESTIMATE_PROMPT = `You estimate nutrition for foods as they are usually eaten in Indian homes, unless the text says otherwise.
+For each food in the list, give ONE regular household portion (like "1 roti", "1 katori (150 g)", "1 cup", "1 glass (200 ml)", "1 piece") and the kcal, protein_g and fiber_g for that one portion.
+Assume a typical home recipe with moderate oil. Do not add foods that are not in the list. Use whole numbers for kcal and one decimal for grams.
+If an entry is not a food or drink, set name to "not a food" and all numbers to 0.
+Reply only with JSON: {"items":[{"query":"<the entry exactly as given>","name":"<short food name>","portion":"<portion>","kcal":0,"protein_g":0,"fiber_g":0,"emoji":"<one emoji>"}]}`;
+
+route('foodEstimate', ['POST'], 'food-estimate', async (ctx) => {
+  const { text } = await ctx.body(FoodEstimateInput);
+  const tz = ctx.user.timezone;
+  const parsed = splitFoods(text).map(parseItem);
+  if (!parsed.length) throw badRequest('Describe what you ate, e.g. "2 rotis, dal and curd"');
+
+  const data = await ctx.db(async (db): Promise<FoodEstimate> => {
+    const mine = camelAll<Food>(await db.query('SELECT id, name, portion, emoji, kcal, protein_g, fiber_g, archived, source, 0 AS uses FROM foods WHERE NOT archived'));
+    const items: FoodEstimateItem[] = parsed.map((p) => {
+      const own = matchFood(p.name, mine);
+      if (own) return { text: p.text, name: own.name, portion: own.portion, emoji: own.emoji, servings: servingsFor(p, own.portion), kcal: own.kcal, proteinG: own.proteinG, fiberG: own.fiberG, match: 'my-food', foodId: own.id, source: own.source };
+      const s = matchFood(p.name, STARTER_FOODS);
+      if (s) return { text: p.text, name: s.name, portion: s.portion, emoji: s.emoji, servings: servingsFor(p, s.portion), kcal: s.kcal, proteinG: s.proteinG, fiberG: s.fiberG, match: 'starter', foodId: null, source: s.source };
+      return { text: p.text, name: p.name.charAt(0).toUpperCase() + p.name.slice(1), portion: null, emoji: null, servings: p.servings, kcal: 0, proteinG: 0, fiberG: 0, match: 'none', foodId: null, source: null };
+    });
+
+    const missing = items.filter((i) => i.match === 'none');
+    const { start } = dayRangeUtc(localDate(new Date(), tz), tz);
+    const usedToday = (await db.one<{ n: number }>('SELECT count(*)::int AS n FROM food_estimates WHERE created_at >= $1', [start]))!.n;
+    let remaining = Math.max(0, AI_FOODS_PER_DAY - usedToday);
+    let used = false;
+    let note: string | null = null;
+
+    if (missing.length) {
+      // Cached estimates first: the same description never costs twice.
+      const keyOf = (i: FoodEstimateItem) => normaliseFood(parsed[items.indexOf(i)]!.name).slice(0, 200);
+      const cached = await db.query<{ query: string; result: AiItem }>('SELECT query, result FROM food_estimates WHERE query = ANY($1)', [missing.map(keyOf)]);
+      const apply = (i: FoodEstimateItem, r: AiItem) => {
+        if (r.name === 'not a food') return;
+        Object.assign(i, { name: r.name, portion: r.portion ?? null, emoji: r.emoji ?? null, kcal: Math.round(r.kcal), proteinG: r1(r.protein_g), fiberG: r1(r.fiber_g), match: 'ai', source: 'AI estimate' });
+      };
+      for (const i of missing) {
+        const hit = cached.find((c) => c.query === keyOf(i));
+        if (hit) apply(i, hit.result);
+      }
+      const ask = missing.filter((i) => i.match === 'none').slice(0, remaining);
+      if (ask.length && !aiConfigured()) {
+        note = "AI estimates need Azure OpenAI, which isn't set up here (AZURE_OPENAI_ENDPOINT). Pick a food from the list or enter its numbers.";
+      } else if (ask.length) {
+        const res = await chatJson<unknown>(ESTIMATE_PROMPT, JSON.stringify(ask.map((i) => parsed[items.indexOf(i)]!.name)), 600);
+        const ok = AiItems.safeParse(res);
+        if (!ok.success) note = "Couldn't get an estimate just now. Enter the numbers, or try again in a moment.";
+        else {
+          used = true;
+          for (const i of ask) {
+            const key = keyOf(i);
+            const r = ok.data.items.find((x) => normaliseFood(x.query) === key) ?? ok.data.items[ask.indexOf(i)];
+            if (!r) continue;
+            apply(i, r);
+            await db.query('INSERT INTO food_estimates (user_id, query, result) VALUES ($1,$2,$3) ON CONFLICT (user_id, query) DO NOTHING', [ctx.user.id, key, JSON.stringify(r)]);
+            remaining = Math.max(0, remaining - 1);
+          }
+        }
+      }
+      if (missing.some((i) => i.match === 'none') && !note && remaining === 0) note = `That's today's ${AI_FOODS_PER_DAY} AI estimates. Enter the numbers for the rest, or pick from the list.`;
+    }
+    return { items, ai: { available: aiConfigured(), used, remainingToday: remaining, note } };
+  });
+  return { data };
 });
 
 /** Change servings (numbers scale with it) or move to another meal. */

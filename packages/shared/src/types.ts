@@ -259,8 +259,30 @@ export interface Food {
   proteinG: number;
   fiberG: number;
   archived: boolean;
+  /** Where the numbers came from (null = you entered them). */
+  source: string | null;
   /** How many times you've logged it (most-used first in the picker). */
   uses: number;
+}
+/** One food found in a "Describe it" text, with where its numbers came from. */
+export interface FoodEstimateItem {
+  /** The words it came from, e.g. "2 rotis". */
+  text: string;
+  name: string;
+  portion: string | null;
+  emoji: string | null;
+  servings: number;
+  /** Per serving. */
+  kcal: number;
+  proteinG: number;
+  fiberG: number;
+  match: 'my-food' | 'starter' | 'ai' | 'none';
+  foodId: string | null;
+  source: string | null;
+}
+export interface FoodEstimate {
+  items: FoodEstimateItem[];
+  ai: { available: boolean; used: boolean; remainingToday: number; note: string | null };
 }
 export interface FoodLog {
   id: string;

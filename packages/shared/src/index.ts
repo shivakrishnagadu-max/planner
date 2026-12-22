@@ -9,3 +9,5 @@ export * from './money';
 export * from './nlp';
 export * from './eventSuggest';
 export * from './body';
+export * from './foodText';
+export * from './starterFoods';

@@ -116,8 +116,18 @@ Functions host on every PR.
     three katoris with protein, fibre and water (tap the water katori for a glass). Food is
     logged from **my foods**: you enter a food once with its numbers, then it's one tap into
     breakfast, lunch, dinner or snacks, with ½-serving steps. Each log keeps its own numbers, so
-    editing a food never rewrites the past. There's no bundled food database with guessed
-    values;
+    editing a food never rewrites the past. If you don't know a food's numbers:
+    - **Common foods**: a starter list of everyday (mostly Indian) foods in household portions,
+      with numbers from published food data; each one names its source. One tap logs it and
+      copies it into your foods, where you can adjust it to your recipe.
+    - **Describe it**: type "2 rotis, a bowl of dal and curd". The text is split into foods and
+      amounts ("half plate", "1½ cups", "2x", "large bowl"; "4 rotis" of a "2 rotis" food is 2
+      servings), and each is matched against your foods, then the starter list, with no AI and no
+      cost. Only what's left is sent to Azure OpenAI for an estimate. Estimates are cached per
+      person (the same text never costs twice) and capped at 30 a day. You check and can edit
+      every number before anything is logged, and AI numbers stay labelled "AI estimate". Without
+      Azure OpenAI configured, Describe it still matches what it can and says what needs numbers;
+
   - the **Focus zone** (`/focus`, or the 🎯 button on any task) runs one task with one technique:
     **Pomodoro** (25/5 × 4 with a long break, or 50/10 × 2; a bell at every switch), **Candle**
     (calm: it burns down, with one singing bowl at the start and end), **Hourglass** (one block,

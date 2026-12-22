@@ -299,8 +299,26 @@ export const FoodInput = z.object({
   kcal: z.number().int().min(0).max(5000),
   proteinG: z.number().min(0).max(500).default(0),
   fiberG: z.number().min(0).max(200).default(0),
+  /** Where the numbers came from: empty = you; "INDB …"/"USDA FDC …" (starter list); "AI estimate". */
+  source: optionalText(120),
 });
 export const FoodPatch = patchOf(FoodInput.extend({ archived: z.boolean() }));
+/** "Describe it": free text like "2 rotis, a bowl of dal and curd". */
+export const FoodEstimateInput = z.object({ text: trimmed(300) });
+/** Log several foods to one meal at once (what "Describe it" produced, after you've checked it). */
+export const FoodLogBatchInput = z.object({
+  date: IsoDate,
+  meal: z.enum(['breakfast', 'lunch', 'dinner', 'snack']),
+  items: z
+    .array(
+      z
+        .object({ servings: z.number().min(0.25).max(20).default(1), foodId: Uuid.optional(), food: FoodInput.optional() })
+        .refine((v) => Boolean(v.foodId) !== Boolean(v.food), { message: 'Each item needs a saved food or a new one' }),
+    )
+    .min(1)
+    .max(20),
+  save: z.boolean().default(true),
+});
 /** Log a saved food (foodId), or a new one (food), which is also saved to your foods unless save is false. */
 export const FoodLogInput = z
   .object({
