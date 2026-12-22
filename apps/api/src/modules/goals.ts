@@ -35,9 +35,9 @@ route('goalsCreate', ['POST'], 'goals', async (ctx) => {
   const input = await ctx.body(GoalInput);
   const data = await ctx.db(async (db) => {
     const row = await db.one<{ id: string }>(
-      `INSERT INTO goals (user_id, title, description, category, target_date, status, achieved_at)
-       VALUES ($1,$2,$3,$4,$5,$6, CASE WHEN $6 = 'achieved' THEN now() END) RETURNING id`,
-      [ctx.user.id, input.title, input.description ?? null, input.category, input.targetDate ?? null, input.status],
+      `INSERT INTO goals (user_id, title, description, category, target_date, status, achieved_at, future_note)
+       VALUES ($1,$2,$3,$4,$5,$6, CASE WHEN $6 = 'achieved' THEN now() END, $7) RETURNING id`,
+      [ctx.user.id, input.title, input.description ?? null, input.category, input.targetDate ?? null, input.status, input.futureNote ?? null],
     );
     return one(db, row!.id);
   });
@@ -48,7 +48,7 @@ route('goalsUpdate', ['PUT'], 'goals/{id}', async (ctx) => {
   const id = uuidParam(ctx);
   const input = await ctx.body(GoalPatch);
   const data = await ctx.db(async (db) => {
-    const { sql, values } = buildUpdate(input, { title: 'title', description: 'description', category: 'category', targetDate: 'target_date', status: 'status' }, 2);
+    const { sql, values } = buildUpdate(input, { title: 'title', description: 'description', category: 'category', targetDate: 'target_date', status: 'status', futureNote: 'future_note' }, 2);
     const extra = input.status === 'achieved' ? ', achieved_at = coalesce(achieved_at, now())' : input.status ? ', achieved_at = NULL' : '';
     if (sql && !(await db.query(`UPDATE goals SET ${sql}${extra} WHERE id = $1 RETURNING id`, [id, ...values])).length) throw notFound('Goal');
     return one(db, id);

@@ -14,6 +14,7 @@ import { cn } from '@/lib/cn';
 import { useDebounced } from '../calendar/utils';
 import { RemindersSection } from '../reminders/RemindersPage';
 import { TaskDialog } from './TaskDialog';
+import { DoneGarden, FrogHero, FrogHint } from './TaskVisuals';
 
 export function TaskRow({ task, onOpen, compact }: { task: Task; onOpen: () => void; compact?: boolean }) {
   const tz = useTimeZone();
@@ -165,7 +166,8 @@ export default function TasksPage() {
           </Card>
         ) : (
           <>
-            <Group title="Must do" hint={`${groups.must.length} of ${MAX_MUST_DO}`} tasks={groups.must} onOpen={open} />
+            {groups.must[0] ? <FrogHero key={groups.must[0].id} task={groups.must[0]} others={groups.must.length - 1} onOpen={() => open(groups.must[0]!)} /> : !q && <FrogHint />}
+            <Group title="Then" hint={`must-dos ${groups.must.length} of ${MAX_MUST_DO}`} tasks={groups.must.slice(1)} onOpen={open} />
             <Group title="Coming up" tasks={groups.dated} onOpen={open} />
             <Group title="Someday" hint="no date" tasks={groups.someday} onOpen={open} />
           </>
@@ -184,7 +186,8 @@ export default function TasksPage() {
           )}
         </div>
       </div>
-      <div>
+      <div className="space-y-5">
+        <DoneGarden />
         <RemindersSection />
       </div>
       <TaskDialog open={dialog.open} task={dialog.task} onClose={() => setDialog({ open: false, task: null })} />

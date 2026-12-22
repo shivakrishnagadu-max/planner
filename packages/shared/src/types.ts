@@ -202,6 +202,8 @@ export interface Goal {
   targetDate: string | null;
   status: 'active' | 'achieved' | 'paused';
   achievedAt: string | null;
+  /** A note from "future me", opened like a letter when the goal is achieved. */
+  futureNote: string | null;
   milestones: Milestone[];
   progress: number;
   createdAt: string;

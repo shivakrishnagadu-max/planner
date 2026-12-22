@@ -12,6 +12,7 @@ import { CATEGORIES, addMonths, categoryColor, groupByDate, slotToLocal, useDebo
 import { AgendaView, DayAgenda, MonthView, TimeGridView, YearView, weekDays } from './Views';
 import { EventDialog } from './EventDialog';
 import { EventDetail } from './EventDetail';
+import { WeekSkyline } from './WeekSkyline';
 
 type View = 'agenda' | 'day' | 'week' | 'month' | 'year';
 const VIEW_KEY = 'lp-cal-view-v2';
@@ -206,6 +207,19 @@ export default function CalendarPage() {
         <p className="mb-3 text-sm text-muted">
           {events.data.length} match{events.data.length === 1 ? '' : 'es'} for “{q}” in this {view}.
         </p>
+      )}
+
+      {(view === 'agenda' || view === 'month') && !searching && (
+        <WeekSkyline
+          focus={focus}
+          today={today}
+          tz={tz}
+          onShift={(n) => setFocus(addDays(focus, n))}
+          onOpenDay={(d) => {
+            setFocus(d);
+            setView('day');
+          }}
+        />
       )}
 
       {/* Swipe left/right to move to the next/previous day, week, month or year. */}

@@ -98,7 +98,15 @@ Functions host on every PR.
     the diary's one-line summary;
   - mood is one tap;
   - a task is a title, an optional time, an optional "must do today" star (at most 3) and an
-    optional "remind me"; a goal is a title, a why, and one next step;
+    optional "remind me"; a goal is a title, a why, one next step and an optional note from
+    future me;
+  - Plan is drawn, not listed: the calendar opens with a **week skyline** (each day is a building
+    as tall as its booked hours, one lit window per event, all-day plans as roof flags; tap one to
+    open the day); the top must-do is **today's frog** in a big card at the top of Tasks, and every
+    task finished today plants a flower in the **done-today garden**, which starts fresh each
+    morning; each goal is a **mountain trail**, with a flag for every step done and a climber at
+    the next one. The climber reaches the summit only when you mark the goal achieved, and that
+    opens the **note from future me** like a letter;
   - the diary timeline keeps memorable things (events, finished tasks, photos, your entries,
     goals) and sums up the rest in one line, e.g. "Spent ₹1,250 · slept well · 2 of 3 habits".
 

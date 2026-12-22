@@ -434,6 +434,18 @@ describe.skipIf(!up)('API integration', () => {
     expect((await dan('GET', '/tasks?status=completed')).body.data.some((t: any) => t.id === taskId)).toBe(true);
   });
 
+  it('goals keep a note from future me, and editing other fields leaves it alone', async () => {
+    const erin = await signIn(`erin-${run}@example.test`);
+    const g = await erin('POST', '/goals', { title: `Half marathon ${run}`, futureNote: 'You did it — remember the first 2 km?' });
+    expect(g.status).toBe(201);
+    expect(g.body.data.futureNote).toBe('You did it — remember the first 2 km?');
+    const renamed = await erin('PUT', `/goals/${g.body.data.id}`, { title: `Half marathon ${run}!` });
+    expect(renamed.body.data.futureNote).toBe('You did it — remember the first 2 km?');
+    const cleared = await erin('PUT', `/goals/${g.body.data.id}`, { futureNote: null });
+    expect(cleared.body.data.futureNote).toBeNull();
+    expect((await erin('POST', '/goals', { title: 'x', futureNote: 'a'.repeat(1001) })).status).toBe(400);
+  });
+
   it('tasks: remind me, at most 3 must-dos, and partial updates keep other fields', async () => {
     const carol = await signIn(`carol-${run}@example.test`);
     const due = new Date(Date.now() + 2 * 3600_000).toISOString();

@@ -10,6 +10,7 @@ import { qk, useInvalidate } from '@/hooks/useMe';
 import { fmtDate, useTimeZone, useToday } from '@/lib/dates';
 import { Button, Card, EmptyState, ErrorNote, Field, Input, Modal, Skeleton, Textarea } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { FutureNote, GoalTrail, LetterModal } from './GoalVisuals';
 
 /**
  * A goal is a title, a "why" and one next step. Steps are stored as milestones; only the first
@@ -19,7 +20,7 @@ function nextStep(g: Goal) {
   return g.milestones.find((m) => !m.done) ?? null;
 }
 
-function GoalCard({ goal, onEdit }: { goal: Goal; onEdit: () => void }) {
+function GoalCard({ goal, onEdit, onAchieved }: { goal: Goal; onEdit: () => void; onAchieved: (g: Goal) => void }) {
   const invalidate = useInvalidate();
   const [draft, setDraft] = useState('');
   const tz = useTimeZone();
@@ -58,7 +59,10 @@ function GoalCard({ goal, onEdit }: { goal: Goal; onEdit: () => void }) {
     mutationFn: (s: Goal['status']) => api.put(`/goals/${goal.id}`, { status: s }),
     onSuccess: (_d, s) => {
       refresh();
-      if (s === 'achieved') toast.success(`🏆 ${goal.title} — achieved!`);
+      if (s === 'achieved') {
+        if (goal.futureNote) onAchieved(goal);
+        else toast.success(`🏆 ${goal.title} — achieved!`);
+      }
     },
     onError: onErr,
   });
@@ -77,6 +81,9 @@ function GoalCard({ goal, onEdit }: { goal: Goal; onEdit: () => void }) {
           <Pencil className="h-4 w-4" />
         </Button>
       </div>
+
+      <GoalTrail goal={goal} />
+      {goal.futureNote && <FutureNote note={goal.futureNote} open={goal.status === 'achieved'} />}
 
       {goal.status === 'active' &&
         (step ? (
@@ -173,6 +180,7 @@ function GoalDialog({ open, goal, onClose }: { open: boolean; goal: Goal | null;
   const [title, setTitle] = useState('');
   const [why, setWhy] = useState('');
   const [step, setStep] = useState('');
+  const [note, setNote] = useState('');
   const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -181,6 +189,7 @@ function GoalDialog({ open, goal, onClose }: { open: boolean; goal: Goal | null;
     setTitle(goal?.title ?? '');
     setWhy(goal?.description ?? '');
     setStep('');
+    setNote(goal?.futureNote ?? '');
     setError(null);
     setConfirmDelete(false);
   }, [open, goal]);
@@ -190,7 +199,7 @@ function GoalDialog({ open, goal, onClose }: { open: boolean; goal: Goal | null;
     setSaving(true);
     setError(null);
     try {
-      const body = { title: title.trim(), description: why.trim() || null };
+      const body = { title: title.trim(), description: why.trim() || null, futureNote: note.trim() || null };
       const g = goal ? await api.put<Goal>(`/goals/${goal.id}`, body) : await api.post<Goal>('/goals', body);
       if (!goal && step.trim()) await api.post(`/goals/${g.id}/milestones`, { title: step.trim() });
       invalidate(qk.goals);
@@ -251,6 +260,9 @@ function GoalDialog({ open, goal, onClose }: { open: boolean; goal: Goal | null;
         <Field label="Why it matters" hint="Optional — a line to come back to">
           {(id) => <Textarea id={id} rows={2} maxLength={4000} placeholder="To feel strong and keep up with my kids" value={why} onChange={(e) => setWhy(e.target.value)} />}
         </Field>
+        <Field label="Note from future me" hint="Optional — write as if you've already done it. It opens like a letter when you mark the goal achieved.">
+          {(id) => <Textarea id={id} rows={3} maxLength={1000} placeholder="Hey, you did it! Remember how hard the first 2 km felt?" value={note} onChange={(e) => setNote(e.target.value)} />}
+        </Field>
         {!goal && <Field label="First small step" hint="Optional">{(id) => <Input id={id} maxLength={200} placeholder="Buy running shoes" value={step} onChange={(e) => setStep(e.target.value)} />}</Field>}
         <ErrorNote error={error} />
         <button type="submit" hidden />
@@ -263,6 +275,7 @@ export default function GoalsPage() {
   const goals = useQuery({ queryKey: qk.goals, queryFn: () => api.get<Goal[]>('/goals') });
   const [dialog, setDialog] = useState<{ open: boolean; goal: Goal | null }>({ open: false, goal: null });
   const [showOther, setShowOther] = useState(false);
+  const [letter, setLetter] = useState<Goal | null>(null);
   const all = goals.data ?? [];
   const active = all.filter((g) => g.status === 'active');
   const other = all.filter((g) => g.status !== 'active');
@@ -298,7 +311,7 @@ export default function GoalsPage() {
         <ul className="grid gap-4 md:grid-cols-2">
           <AnimatePresence>
             {active.map((g) => (
-              <GoalCard key={g.id} goal={g} onEdit={() => setDialog({ open: true, goal: g })} />
+              <GoalCard key={g.id} goal={g} onEdit={() => setDialog({ open: true, goal: g })} onAchieved={setLetter} />
             ))}
           </AnimatePresence>
         </ul>
@@ -311,13 +324,14 @@ export default function GoalsPage() {
           {showOther && (
             <ul className="mt-3 grid gap-4 md:grid-cols-2">
               {other.map((g) => (
-                <GoalCard key={g.id} goal={g} onEdit={() => setDialog({ open: true, goal: g })} />
+                <GoalCard key={g.id} goal={g} onEdit={() => setDialog({ open: true, goal: g })} onAchieved={setLetter} />
               ))}
             </ul>
           )}
         </div>
       )}
       <GoalDialog open={dialog.open} goal={dialog.goal} onClose={() => setDialog({ open: false, goal: null })} />
+      <LetterModal goal={letter} onClose={() => setLetter(null)} />
     </div>
   );
 }

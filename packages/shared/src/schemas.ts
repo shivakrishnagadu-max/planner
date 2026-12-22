@@ -252,6 +252,8 @@ export const GoalInput = z.object({
   category: z.enum(['personal', 'health', 'career', 'family', 'finance', 'learning', 'travel', 'other']).default('personal'),
   targetDate: IsoDate.optional().nullable(),
   status: z.enum(['active', 'achieved', 'paused']).default('active'),
+  /** A note from "future me", opened when the goal is achieved. */
+  futureNote: optionalText(1000),
 });
 export const GoalPatch = patchOf(GoalInput);
 export const MilestoneInput = z.object({
