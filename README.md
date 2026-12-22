@@ -118,6 +118,11 @@ Functions host on every PR.
     timestamps, keeps running while you use the rest of the app (a small pill shows the time
     left), and survives a reload. A session is saved once it ends, with only the focus minutes
     actually spent; the API refuses more minutes than have passed;
+  - the Journal's Day view reads top to bottom: a **day thread** (a string of beads from sunrise
+    to night, one bead per recorded moment, coloured by kind and placed at its time, with a "now"
+    marker today; tap a bead to see or correct it, or switch to the list); the day's photos as a
+    **polaroid wall**, only if there are any; then your own writing, with a gentle **prompt** for
+    the entry type (shuffle or ignore it) and an **ink well** that fills as you write that day;
   - the diary timeline keeps memorable things (events, finished tasks, photos, your entries,
     goals) and sums up the rest in one line, e.g. "Spent ₹1,250 · slept well · 2 of 3 habits".
 

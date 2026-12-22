@@ -1,12 +1,12 @@
 /**
- * Habits & hobbies as big, friendly tiles. Ticking a day pops the habit's emoji into that day's
- * bubble; the week reads as a row of little emoji. Hobby ideas add a new hobby in one tap.
+ * Habits & hobbies as a compact list: one row per habit. Ticking a day pops the habit's emoji
+ * into that day's circle; the week reads as a row of little emoji. Hobby ideas add a new hobby in one tap.
  * No streak counters or percentages — just whether you showed up.
  */
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Archive, ArchiveRestore, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, Check, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { isScheduledOn, type Habit } from '@lp/shared';
 import { api, qs } from '@/lib/api';
@@ -48,10 +48,10 @@ function Burst({ color }: { color: string }) {
         return (
           <motion.span
             key={i}
-            className="absolute left-1/2 top-1/2 h-2 w-2 rounded-full"
+            className="absolute left-1/2 top-1/2 -ml-1 -mt-1 h-2 w-2 rounded-full"
             style={{ background: color }}
             initial={{ x: 0, y: 0, opacity: 1, scale: 1 }}
-            animate={{ x: Math.cos(a) * 44, y: Math.sin(a) * 44, opacity: 0, scale: 0.4 }}
+            animate={{ x: Math.cos(a) * 30, y: Math.sin(a) * 30, opacity: 0, scale: 0.4 }}
             transition={{ duration: 0.6, ease: 'easeOut' }}
           />
         );
@@ -60,7 +60,8 @@ function Burst({ color }: { color: string }) {
   );
 }
 
-function HabitTile({ habit, date, today, onToggle, onEdit, onArchive, onDelete }: { habit: Habit; date: string; today: string; onToggle: (day: string, done: boolean) => void; onEdit: () => void; onArchive: () => void; onDelete: () => void }) {
+/** One habit as a list row: emoji · name · the last 7 days · a round tick button. */
+function HabitRow({ habit, date, today, onToggle, onEdit, onArchive, onDelete }: { habit: Habit; date: string; today: string; onToggle: (day: string, done: boolean) => void; onEdit: () => void; onArchive: () => void; onDelete: () => void }) {
   const done = new Set(habit.doneDates);
   const color = habit.color ?? '#6366f1';
   const emoji = habit.icon || '✨';
@@ -71,34 +72,26 @@ function HabitTile({ habit, date, today, onToggle, onEdit, onArchive, onDelete }
   const weekDone = days.filter((d) => done.has(d)).length;
 
   return (
-    <motion.li layout className={cn('relative flex flex-col overflow-hidden rounded-3xl border border-border p-4 shadow-sm', habit.archived && 'opacity-60')} style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${color} 22%, var(--surface)), var(--surface) 70%)` }}>
-      <div className="flex items-start gap-3">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-2xl shadow-sm" style={{ background: `color-mix(in srgb, ${color} 28%, var(--surface))` }} aria-hidden>
-          {emoji}
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 font-display text-lg font-bold leading-tight">{habit.name}</p>
-          <p className="text-xs text-muted">{nudge ? <span className="font-semibold text-primary">Back at it today?</span> : `${describeHabit(habit)} · ${weekDone} this week`}</p>
-        </div>
-        <div className="flex shrink-0">
-          {!habit.archived && (
-            <button onClick={onEdit} aria-label={`Edit ${habit.name}`} className="cursor-pointer rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text">
-              <Pencil className="h-3.5 w-3.5" />
-            </button>
-          )}
-          <button onClick={onArchive} aria-label={habit.archived ? `Restore ${habit.name}` : `Archive ${habit.name}`} className="cursor-pointer rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text">
-            {habit.archived ? <ArchiveRestore className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
-          </button>
-          {habit.archived && (
-            <button onClick={onDelete} aria-label={`Delete ${habit.name}`} className="cursor-pointer rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-danger">
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
+    <motion.li
+      layout
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, height: 0 }}
+      className={cn('relative flex flex-wrap items-center gap-x-3 gap-y-2 py-3 pl-4 pr-3 transition-colors sm:flex-nowrap sm:pr-4', habit.archived && 'opacity-60')}
+      style={doneOnDate ? { background: `color-mix(in srgb, ${color} 10%, transparent)` } : undefined}
+    >
+      {/* colour edge */}
+      <span aria-hidden className="absolute inset-y-2 left-0 w-1 rounded-r-full" style={{ background: color }} />
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-xl" style={{ background: `color-mix(in srgb, ${color} 24%, var(--surface))` }} aria-hidden>
+        {emoji}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-semibold leading-tight">{habit.name}</p>
+        <p className="truncate text-xs text-muted">{nudge ? <span className="font-semibold text-primary">Back at it today?</span> : `${describeHabit(habit)} · ${weekDone} this week`}</p>
       </div>
 
-      {/* the week: done days show the habit's emoji */}
-      <div className="mt-4 grid grid-cols-7 gap-1.5" role="group" aria-label={`${habit.name}, last 7 days`}>
+      {/* the week: done days show the habit's emoji (below the name on phones) */}
+      <div className="order-last flex w-full justify-between gap-1 pl-[3.25rem] sm:order-none sm:w-auto sm:justify-start sm:pl-0" role="group" aria-label={`${habit.name}, last 7 days`}>
         {days.map((d) => {
           const isDone = done.has(d);
           const scheduled = isScheduledOn(habit, d) && habit.createdAt.slice(0, 10) <= d;
@@ -114,7 +107,7 @@ function HabitTile({ habit, date, today, onToggle, onEdit, onArchive, onDelete }
               aria-label={label}
               title={label}
               className={cn(
-                'flex aspect-square cursor-pointer flex-col items-center justify-center rounded-xl border text-[11px] font-bold transition hover:scale-105 disabled:cursor-default disabled:hover:scale-100',
+                'grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full border text-[10px] font-bold transition hover:scale-110 disabled:cursor-default disabled:hover:scale-100',
                 isDone ? 'border-transparent' : 'border-dashed border-border bg-surface/60 text-muted',
                 !scheduled && !isDone && 'opacity-40',
                 d === date && !isDone && 'border-solid border-primary',
@@ -123,7 +116,7 @@ function HabitTile({ habit, date, today, onToggle, onEdit, onArchive, onDelete }
             >
               <AnimatePresence mode="popLayout">
                 {isDone ? (
-                  <motion.span key="e" className="text-lg leading-none" initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0 }} transition={{ type: 'spring', damping: 10, stiffness: 300 }}>
+                  <motion.span key="e" className="text-sm leading-none" initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0 }} transition={{ type: 'spring', damping: 10, stiffness: 300 }}>
                     {emoji}
                   </motion.span>
                 ) : (
@@ -139,23 +132,39 @@ function HabitTile({ habit, date, today, onToggle, onEdit, onArchive, onDelete }
 
       {!habit.archived && (
         <motion.button
-          whileTap={{ scale: 0.95 }}
+          whileTap={{ scale: 0.9 }}
           onClick={() => {
             if (!doneOnDate) setBurst((b) => b + 1);
             onToggle(date, !doneOnDate);
           }}
           aria-pressed={doneOnDate}
           aria-label={doneOnDate ? `Undo ${habit.name}` : `Done: ${habit.name}`}
-          className={cn('relative mt-4 flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl text-sm font-bold transition', doneOnDate ? 'text-white shadow' : 'border-2 border-dashed bg-surface/50')}
-          style={doneOnDate ? { background: color } : { borderColor: `color-mix(in srgb, ${color} 55%, transparent)`, color }}
+          title={doneOnDate ? 'Done — tap to undo' : date === today ? 'Tick it off' : 'Mark done'}
+          className={cn('relative grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full transition', doneOnDate ? 'text-white shadow' : 'border-2 border-dashed bg-surface/50')}
+          style={doneOnDate ? { background: color } : { borderColor: `color-mix(in srgb, ${color} 60%, transparent)`, color }}
         >
           {burst > 0 && <Burst key={burst} color={color} />}
-          <motion.span key={String(doneOnDate)} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ type: 'spring', damping: 9, stiffness: 320 }} className="text-xl leading-none">
-            {doneOnDate ? emoji : '○'}
+          <motion.span key={String(doneOnDate)} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ type: 'spring', damping: 9, stiffness: 320 }} className="grid place-items-center text-lg leading-none">
+            {doneOnDate ? emoji : <Check className="h-5 w-5" strokeWidth={2.5} />}
           </motion.span>
-          {doneOnDate ? (date === today ? 'Done today!' : 'Done') : date === today ? 'Tick it off' : 'Mark done'}
         </motion.button>
       )}
+
+      <div className="flex shrink-0">
+        {!habit.archived && (
+          <button onClick={onEdit} aria-label={`Edit ${habit.name}`} className="cursor-pointer rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text">
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
+        )}
+        <button onClick={onArchive} aria-label={habit.archived ? `Restore ${habit.name}` : `Archive ${habit.name}`} className="cursor-pointer rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text">
+          {habit.archived ? <ArchiveRestore className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
+        </button>
+        {habit.archived && (
+          <button onClick={onDelete} aria-label={`Delete ${habit.name}`} className="cursor-pointer rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-danger">
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
     </motion.li>
   );
 }
@@ -214,16 +223,18 @@ export function HabitGarden({ date }: { date: string }) {
       </div>
 
       {habits.isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="card divide-y divide-border overflow-hidden p-0">
           {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-56 rounded-3xl" />
+            <div key={i} className="p-3">
+              <Skeleton className="h-10" />
+            </div>
           ))}
         </div>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <AnimatePresence>
+        <ul className="card divide-y divide-border overflow-hidden p-0">
+          <AnimatePresence initial={false}>
             {list.map((h) => (
-              <HabitTile
+              <HabitRow
                 key={h.id}
                 habit={h}
                 date={date}
@@ -239,28 +250,30 @@ export function HabitGarden({ date }: { date: string }) {
             ))}
           </AnimatePresence>
           {!archived && (
-            <li className="flex min-h-56 flex-col gap-3 rounded-3xl border-2 border-dashed border-border p-4">
+            <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 pl-4 pr-3 sm:pr-4">
               <button
                 onClick={() => {
                   setEditing(null);
                   setDialogOpen(true);
                 }}
-                className="flex flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl text-center hover:bg-surface-2"
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl py-0.5 text-left hover:text-primary"
               >
-                <span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary-soft text-primary">
-                  <Plus className="h-6 w-6" />
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border-2 border-dashed border-border text-primary">
+                  <Plus className="h-5 w-5" />
                 </span>
-                <span className="font-display text-lg font-bold">New habit or hobby</span>
-                <span className="text-xs text-muted">Anything you'd like to do more often</span>
+                <span className="min-w-0">
+                  <span className="block font-semibold">New habit or hobby</span>
+                  <span className="block truncate text-xs text-muted">Anything you'd like to do more often</span>
+                </span>
               </button>
               {ideas.length > 0 && (
-                <button onClick={() => setShowIdeas((s) => !s)} className="flex cursor-pointer items-center justify-center gap-1 text-xs font-semibold text-primary">
-                  <Sparkles className="h-3.5 w-3.5" /> {showIdeas ? 'Hide hobby ideas' : 'Need an idea?'}
+                <button onClick={() => setShowIdeas((s) => !s)} className="flex cursor-pointer items-center gap-1 text-xs font-semibold text-primary">
+                  <Sparkles className="h-3.5 w-3.5" /> {showIdeas ? 'Hide ideas' : 'Need an idea?'}
                 </button>
               )}
             </li>
           )}
-          {list.length === 0 && archived && <li className="text-sm text-muted">No archived habits.</li>}
+          {list.length === 0 && archived && <li className="px-4 py-3 text-sm text-muted">No archived habits.</li>}
         </ul>
       )}
 
