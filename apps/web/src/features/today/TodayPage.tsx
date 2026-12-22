@@ -2,15 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence } from 'framer-motion';
-import { Bell, CalendarDays, Clock, HeartPulse, ListChecks, Plus, Repeat, Sparkles, Wallet } from 'lucide-react';
+import { Bell, CalendarDays, Clock, HeartPulse, ListChecks, Pill, Plus, Repeat, Sparkles, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
-import { dayRangeUtc, formatMoney, toWallClock, type DashboardData, type EventOccurrence, type Reminder, type Task } from '@lp/shared';
+import { dayRangeUtc, formatMoney, toWallClock, type DashboardData, type EventOccurrence, type MedicineDose, type Reminder, type Task } from '@lp/shared';
 import { api, qs } from '@/lib/api';
 import { qk, useInvalidate, useMe } from '@/hooks/useMe';
 import { atLocalTime, fmtDate, fmtTime, greeting, useTimeZone, useToday } from '@/lib/dates';
 import { Button, Card, CardHeader, Input, ProgressBar, Skeleton } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { TodayCheckins, TodayHabits } from '@/features/track';
+import { TodayCheckins } from '@/features/track';
+import { DiyaRow, EveningCard, LiveSky, SteppingStones, TrainLine, modeFor, type DayMode } from './TodayVisuals';
 import { TaskRow } from '@/features/tasks/TasksPage';
 import { TaskDialog } from '@/features/tasks/TaskDialog';
 import { PlanDialog } from './PlanDialog';
@@ -33,7 +34,6 @@ function TodayTasks({ date }: { date: string }) {
   const tasks = useQuery({ queryKey: qk.tasks({ date, status: 'pending', scope: 'today' }), queryFn: () => api.get<Task[]>(`/tasks${qs({ date, status: 'pending' })}`) });
   const must = useQuery({ queryKey: qk.tasks({ status: 'pending', scope: 'must-do' }), queryFn: async () => (await api.get<Task[]>('/tasks?status=pending&pageSize=200')).filter((t) => t.isTopPriority) });
 
-  const mustDo = must.data ?? [];
   const rest = (tasks.data ?? []).filter((t) => !t.isTopPriority);
 
   const add = async () => {
@@ -61,21 +61,11 @@ function TodayTasks({ date }: { date: string }) {
         <Skeleton className="h-32" />
       ) : (
         <div className="space-y-4">
-          {mustDo.length > 0 && (
-            <div>
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">Must do</p>
-              <ul className="space-y-2">
-                <AnimatePresence initial={false}>
-                  {mustDo.map((t) => (
-                    <TaskRow key={t.id} task={t} onOpen={() => setOpen(t)} compact />
-                  ))}
-                </AnimatePresence>
-              </ul>
-            </div>
-          )}
+          {/* Must-dos are stepping stones across a stream. */}
+          <SteppingStones date={date} onOpen={setOpen} />
           {rest.length > 0 && (
             <div>
-              {mustDo.length > 0 && <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">Also today</p>}
+              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">Also today</p>
               <ul className="space-y-2">
                 <AnimatePresence initial={false}>
                   {rest.map((t) => (
@@ -85,7 +75,7 @@ function TodayTasks({ date }: { date: string }) {
               </ul>
             </div>
           )}
-          {!mustDo.length && !rest.length && <p className="text-sm text-muted">Nothing due today. Star up to three tasks as must-dos to see them here.</p>}
+          {!(must.data ?? []).length && !rest.length && <p className="text-sm text-muted">Nothing else due today.</p>}
           <form
             className="flex gap-2"
             onSubmit={(e) => {
@@ -156,6 +146,7 @@ function Schedule({ date, onPlan }: { date: string; onPlan: () => void }) {
               ))}
             </div>
           )}
+          <TrainLine stops={items.map((i) => ({ key: i.key, at: i.at, end: i.end, title: i.title }))} tz={tz} />
           {items.length ? (
             <ol className="space-y-1.5">
               {items.map((i) => (
@@ -210,6 +201,24 @@ function MoneyToday({ m }: { m: DashboardData['money'] | undefined }) {
   );
 }
 
+/** Check in, slimmed by time of day. In the evening it's just "Medicines", and it hides when there are none. */
+function CheckInCard({ date, view }: { date: string; view: DayMode }) {
+  const trackWater = useMe().data?.preferences.trackWater ?? false;
+  const doses = useQuery({ queryKey: qk.doses(date), queryFn: () => api.get<MedicineDose[]>(`/medicines/doses${qs({ date })}`) });
+  if (view === 'evening' && !trackWater && (doses.isLoading || !doses.data?.length)) return null;
+  const evening = view === 'evening';
+  return (
+    <Card>
+      <CardHeader
+        title={evening ? (trackWater ? 'Medicines & water' : 'Medicines') : 'Check in'}
+        icon={evening ? <Pill className="h-4 w-4" /> : <HeartPulse className="h-4 w-4" />}
+        action={<Link to="/track" className="text-xs font-semibold text-primary">Track</Link>}
+      />
+      <TodayCheckins date={date} view={view} />
+    </Card>
+  );
+}
+
 export default function TodayPage() {
   const tz = useTimeZone();
   const today = useToday();
@@ -239,34 +248,38 @@ export default function TodayPage() {
           .join(' · ')
       : '';
 
+  // The page reorders through the day: mornings lead with sleep and today's three, evenings with
+  // "How was today?". ?mode=morning|day|evening overrides it (handy for a quick look).
+  const forced = params.get('mode');
+  const mode: DayMode = forced === 'morning' || forced === 'day' || forced === 'evening' ? forced : modeFor(hour);
+  const checkIn = <CheckInCard key="checkin" date={today} view={mode} />;
+  const habits = (
+    <Card key="habits">
+      <CardHeader title="Habits" icon={<Repeat className="h-4 w-4" />} action={<Link to="/track" className="text-xs font-semibold text-primary">Manage</Link>} />
+      <DiyaRow date={today} />
+    </Card>
+  );
+  const tasksCard = <TodayTasks key="tasks" date={today} />;
+  const schedule = <Schedule key="schedule" date={today} onPlan={() => setPlanDate(today)} />;
+  const money = <MoneyToday key="money" m={d?.money} />;
+  const [leftCol, rightCol] =
+    mode === 'morning' ? [[checkIn, tasksCard], [schedule, habits, money]] : mode === 'evening' ? [[tasksCard, schedule], [habits, checkIn, money]] : [[tasksCard, schedule], [checkIn, habits, money]];
+
   return (
     <div className="space-y-5">
-      <div className="card hero-gradient relative overflow-hidden px-6 py-5 text-white">
-        <div className="[text-shadow:0_1px_3px_rgba(0,0,0,.25)]">
-          <p className="text-sm font-semibold opacity-95">{fmtDate(today)}</p>
-          <h1 className="mt-0.5 text-2xl font-extrabold sm:text-3xl">
-            {greeting(hour)}, {me.data?.profile.displayName?.split(' ')[0] ?? 'friend'}
-          </h1>
-          {facts && <p className="mt-1 text-sm opacity-95">{facts}</p>}
-        </div>
-      </div>
+      <LiveSky tz={tz} mode={mode}>
+        <p className="text-sm font-semibold opacity-95">{fmtDate(today)}</p>
+        <h1 className="mt-0.5 text-2xl font-extrabold sm:text-3xl">
+          {greeting(hour)}, {me.data?.profile.displayName?.split(' ')[0] ?? 'friend'}
+        </h1>
+        {facts && <p className="mt-1 text-sm opacity-95">{facts}</p>}
+      </LiveSky>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-4">
-          <TodayTasks date={today} />
-          <Schedule date={today} onPlan={() => setPlanDate(today)} />
-        </div>
-        <div className="min-w-0 space-y-4">
-          <Card>
-            <CardHeader title="Check in" icon={<HeartPulse className="h-4 w-4" />} action={<Link to="/track" className="text-xs font-semibold text-primary">Track</Link>} />
-            <TodayCheckins date={today} />
-          </Card>
-          <Card>
-            <CardHeader title="Habits" icon={<Repeat className="h-4 w-4" />} action={<Link to="/track" className="text-xs font-semibold text-primary">Manage</Link>} />
-            <TodayHabits date={today} />
-          </Card>
-          <MoneyToday m={d?.money} />
-        </div>
+      {mode === 'evening' && <EveningCard date={today} />}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-4">{leftCol}</div>
+        <div className="min-w-0 space-y-4">{rightCol}</div>
       </div>
 
       <PlanDialog date={planDate ?? today} open={planDate !== null} onClose={() => setPlanDate(null)} />

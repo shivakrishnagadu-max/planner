@@ -15,7 +15,12 @@ test.describe.configure({ mode: 'serial' });
 test('sign in and land on Today', async ({ page }) => {
   await signIn(page);
   await expect(page.getByRole('heading', { name: 'To do today' })).toBeVisible();
+  // Check in shows in the morning and day views (the evening view keeps only medicines).
+  await page.goto('/?mode=day');
   await expect(page.getByRole('heading', { name: 'Check in' })).toBeVisible();
+  await page.goto('/?mode=evening');
+  await expect(page.getByRole('heading', { name: 'How was today?' })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'How did you sleep?' })).toHaveCount(0);
   // The simplified planner has five sections (plus the focus zone) and no streak counters.
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Today', 'Plan', 'Focus zone', 'Track', 'Money', 'Journal', 'Settings']);
   await expect(page.getByText(/🔥|streak/i)).toHaveCount(0);
@@ -73,6 +78,8 @@ test('old links still work', async ({ page }) => {
 
 test('one-tap sleep check-in shows in the journal summary', async ({ page }) => {
   await signIn(page);
+  // The sleep question is part of the morning view; pin it so the test passes at any hour.
+  await page.goto('/?mode=morning');
   await page.getByRole('radiogroup', { name: 'How did you sleep?' }).getByRole('radio', { name: 'Great' }).click();
   await expect(page.getByRole('radiogroup', { name: 'How did you sleep?' }).getByRole('radio', { name: 'Great' })).toHaveAttribute('aria-checked', 'true');
   await page.goto('/journal');

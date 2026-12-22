@@ -107,6 +107,17 @@ Functions host on every PR.
     morning; each goal is a **mountain trail**, with a flag for every step done and a climber at
     the next one. The climber reaches the summit only when you mark the goal achieved, and that
     opens the **note from future me** like a letter;
+  - **Today** follows the real clock:
+    - the banner is a **live sky** (dawn, day, dusk, night) with the sun or moon on an arc at
+      the current time;
+    - the schedule has a **train line**: timed plans are stations, the train sits at "now", and
+      there's a countdown to the next stop;
+    - must-dos are **stepping stones** across a stream, and a figure hops onto each one you
+      finish;
+    - habits are **diyas** that light when done;
+    - the page has **morning, day and evening views**. Mornings lead with sleep and must-dos.
+      Evenings open with "How was today?": mood, what got done (real counts only) and one line
+      that **Close the day** saves to your journal. `/?mode=morning|day|evening` previews a view;
   - Track → **Body & food**: height, weight (one weigh-in a day, with a small trend) and BMI
     (optional, with a note that it's a rough measure). Daily targets are suggested from your
     body and can each be overridden: calories (Mifflin–St Jeor × activity, −500 to lose but

@@ -59,7 +59,12 @@ function TapRow({ label, options, value, onPick, busy }: { label: string; option
   );
 }
 
-export function TodayCheckins({ date }: { date: string }) {
+/**
+ * Sleep, mood, today's medicine doses and water. `view` slims it by time of day:
+ * morning = everything; day = mood and medicines (sleep only until it's answered);
+ * evening = medicines only (mood is in "How was today?", sleep belongs to the morning).
+ */
+export function TodayCheckins({ date, view }: { date: string; view?: 'morning' | 'day' | 'evening' }) {
   const tz = useTimeZone();
   const today = useToday();
   const me = useMe();
@@ -101,23 +106,30 @@ export function TodayCheckins({ date }: { date: string }) {
   const moodNow = mood.data?.length ? mood.data[mood.data.length - 1]!.mood : null;
   const lastWater = water.data?.logs[water.data.logs.length - 1];
 
+  const showSleep = !view || view === 'morning' || (view === 'day' && !checkin.isLoading && !checkin.data?.sleep);
+  const showMood = view !== 'evening';
+
   return (
     <div className="space-y-4">
-      <TapRow label="How did you sleep?" options={SLEEP_OPTIONS} value={checkin.data?.sleep ?? null} onPick={(v) => setSleep.mutate(v)} busy={setSleep.isPending} />
-      <TapRow label="How are you feeling?" options={MOODS} value={moodNow} onPick={(v) => setMood.mutate(v)} busy={setMood.isPending} />
+      {showSleep && <TapRow label="How did you sleep?" options={SLEEP_OPTIONS} value={checkin.data?.sleep ?? null} onPick={(v) => setSleep.mutate(v)} busy={setSleep.isPending} />}
+      {showMood && <TapRow label="How are you feeling?" options={MOODS} value={moodNow} onPick={(v) => setMood.mutate(v)} busy={setMood.isPending} />}
 
       {doses.data && doses.data.length > 0 && (
         <div>
-          <p className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold">
-            <Pill className="h-4 w-4" /> Medicines
-          </p>
+          {view !== 'evening' && (
+            <p className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold">
+              <Pill className="h-4 w-4" /> Medicines
+            </p>
+          )}
           <ul className="space-y-1.5">
             {doses.data.map((d) => (
               <li key={`${d.medicineId}-${d.scheduledFor}`} className="flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-2">
-                <span className="w-16 shrink-0 text-xs text-muted">{fmtTime(d.scheduledFor, tz)}</span>
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                  {d.name}
-                  {d.dosage && <span className="font-normal text-muted"> · {d.dosage}</span>}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{d.name}</span>
+                  <span className="block truncate text-xs text-muted">
+                    {fmtTime(d.scheduledFor, tz)}
+                    {d.dosage && ` · ${d.dosage}`}
+                  </span>
                 </span>
                 {d.status === 'taken' || d.status === 'skipped' ? (
                   <span className={cn('text-xs font-semibold', d.status === 'taken' ? 'text-success' : 'text-muted')}>{d.status === 'taken' ? 'Taken' : 'Skipped'}</span>
