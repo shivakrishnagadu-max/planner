@@ -265,6 +265,18 @@ export const MilestoneInput = z.object({
 export const StepTaskInput = z.object({ when: z.enum(['today', 'someday']) });
 export const MilestonePatch = patchOf(MilestoneInput);
 
+// ---------- focus zone ----------
+export const FOCUS_TECHNIQUES = ['pomodoro', 'candle', 'hourglass', 'plant', 'sunset'] as const;
+/** A finished (or ended-early) focus session. Saved once, when it ends. */
+export const FocusSessionInput = z.object({
+  taskId: Uuid.optional().nullable(),
+  technique: z.enum(FOCUS_TECHNIQUES),
+  plannedMinutes: z.number().int().min(1).max(600),
+  focusedMinutes: z.number().int().min(0).max(600),
+  completed: z.boolean(),
+  startedAt: IsoDateTime,
+});
+
 // ---------- photos ----------
 export const PhotoCategory = z.enum([
   'family',

@@ -107,6 +107,17 @@ Functions host on every PR.
     morning; each goal is a **mountain trail**, with a flag for every step done and a climber at
     the next one. The climber reaches the summit only when you mark the goal achieved, and that
     opens the **note from future me** like a letter;
+  - the **Focus zone** (`/focus`, or the 🎯 button on any task) runs one task with one technique:
+    **Pomodoro** (25/5 × 4 with a long break, or 50/10 × 2; a bell at every switch), **Candle**
+    (calm: it burns down, with one singing bowl at the start and end), **Hourglass** (one block,
+    flip it again; optional soft tick), **Plant** (grows from seed to flower; stopping early wilts
+    it; a week of pots for the habit) and **Sunset** (60–90 min of deep work while the sun sets,
+    a gong at halfway, a bell 10 minutes before the end, then 20 minutes of rest). Sounds are
+    synthesised with Web Audio, so there are no audio files. Alerts show on screen, and as system
+    notifications when the tab is in the background (if allowed). The timer is computed from
+    timestamps, keeps running while you use the rest of the app (a small pill shows the time
+    left), and survives a reload. A session is saved once it ends, with only the focus minutes
+    actually spent; the API refuses more minutes than have passed;
   - the diary timeline keeps memorable things (events, finished tasks, photos, your entries,
     goals) and sums up the rest in one line, e.g. "Spent ₹1,250 · slept well · 2 of 3 habits".
 

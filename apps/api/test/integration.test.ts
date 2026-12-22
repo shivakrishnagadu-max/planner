@@ -434,6 +434,29 @@ describe.skipIf(!up)('API integration', () => {
     expect((await dan('GET', '/tasks?status=completed')).body.data.some((t: any) => t.id === taskId)).toBe(true);
   });
 
+  it('focus sessions are saved per task, counted per day, and cannot claim time that did not pass', async () => {
+    const fay = await signIn(`fay-${run}@example.test`);
+    const other = await signIn(`gus-${run}@example.test`);
+    const task = (await fay('POST', '/tasks', { title: `Write essay ${run}` })).body.data;
+    const startedAt = new Date(Date.now() - 26 * 60_000).toISOString();
+    const saved = await fay('POST', '/focus/sessions', { taskId: task.id, technique: 'pomodoro', plannedMinutes: 25, focusedMinutes: 25, completed: true, startedAt });
+    expect(saved.status).toBe(201);
+    expect(saved.body.data).toMatchObject({ taskId: task.id, taskTitle: `Write essay ${run}`, technique: 'pomodoro', focusedMinutes: 25, completed: true });
+    await fay('POST', '/focus/sessions', { technique: 'plant', plannedMinutes: 20, focusedMinutes: 7, completed: false, startedAt: new Date(Date.now() - 8 * 60_000).toISOString() });
+    const d = (await fay('GET', `/focus?date=${today}`)).body.data;
+    expect(d).toMatchObject({ date: today, focusedMinutes: 32, completed: 1 });
+    expect(d.sessions).toHaveLength(2);
+    // The week view counts only plants grown to the end (the one above was stopped early).
+    expect((await fay('GET', `/focus/days?from=${today}&to=${today}`)).body.data).toEqual([{ date: today, focusedMinutes: 32, sessions: 2, completed: 1, plants: 0 }]);
+    // Guards: more focus than elapsed time, a future start, another user's task, an unknown technique.
+    expect((await fay('POST', '/focus/sessions', { technique: 'candle', plannedMinutes: 30, focusedMinutes: 30, completed: true, startedAt: new Date(Date.now() - 5 * 60_000).toISOString() })).status).toBe(400);
+    expect((await fay('POST', '/focus/sessions', { technique: 'candle', plannedMinutes: 30, focusedMinutes: 0, completed: false, startedAt: new Date(Date.now() + 3600_000).toISOString() })).status).toBe(400);
+    expect((await other('POST', '/focus/sessions', { taskId: task.id, technique: 'candle', plannedMinutes: 30, focusedMinutes: 0, completed: false, startedAt })).status).toBe(404);
+    expect((await fay('POST', '/focus/sessions', { technique: 'juggling', plannedMinutes: 30, focusedMinutes: 0, completed: false, startedAt })).status).toBe(400);
+    // Other people never see your sessions.
+    expect((await other('GET', `/focus?date=${today}`)).body.data.sessions).toHaveLength(0);
+  });
+
   it('goals keep a note from future me, and editing other fields leaves it alone', async () => {
     const erin = await signIn(`erin-${run}@example.test`);
     const g = await erin('POST', '/goals', { title: `Half marathon ${run}`, futureNote: 'You did it — remember the first 2 km?' });

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bell, CheckCircle2, CheckSquare, Circle, Plus, Search, Star } from 'lucide-react';
+import { Bell, CheckCircle2, CheckSquare, Circle, Plus, Search, Star, Target } from 'lucide-react';
 import { toast } from 'sonner';
 import { MAX_MUST_DO, type Task } from '@lp/shared';
 import { api, qs } from '@/lib/api';
@@ -51,6 +51,16 @@ export function TaskRow({ task, onOpen, compact }: { task: Task; onOpen: () => v
           </p>
         )}
       </button>
+      {!done && (
+        <Link
+          to={`/focus?task=${task.id}`}
+          aria-label={`Focus on “${task.title}”`}
+          title="Focus on this"
+          className="shrink-0 cursor-pointer rounded-lg p-1 text-muted hover:text-primary"
+        >
+          <Target className="h-5 w-5" />
+        </Link>
+      )}
       {!done && (
         <button
           onClick={() => put({ isTopPriority: !task.isTopPriority })}

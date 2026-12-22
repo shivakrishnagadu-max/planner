@@ -208,6 +208,36 @@ export interface Goal {
   progress: number;
   createdAt: string;
 }
+export type FocusTechnique = 'pomodoro' | 'candle' | 'hourglass' | 'plant' | 'sunset';
+export interface FocusSession {
+  id: string;
+  taskId: string | null;
+  /** The task's current title (null if it was deleted or the session had no task). */
+  taskTitle: string | null;
+  technique: FocusTechnique;
+  plannedMinutes: number;
+  focusedMinutes: number;
+  completed: boolean;
+  startedAt: string;
+  endedAt: string;
+}
+/** Focus sessions on one local date. */
+export interface FocusDay {
+  date: string;
+  sessions: FocusSession[];
+  focusedMinutes: number;
+  completed: number;
+}
+/** Focus totals for one local date (days with no sessions are left out). */
+export interface FocusDaySummary {
+  date: string;
+  focusedMinutes: number;
+  sessions: number;
+  completed: number;
+  /** Plant sessions grown to the end. */
+  plants: number;
+}
+
 export interface Milestone {
   id: string;
   goalId: string;

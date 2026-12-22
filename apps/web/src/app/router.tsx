@@ -49,6 +49,7 @@ const Diary = lazy(() => import('@/features/diary/DiaryPage'));
 const Memories = lazy(() => import('@/features/memories/MemoriesPage'));
 const YearReview = lazy(() => import('@/features/diary/YearReviewPage'));
 const Settings = lazy(() => import('@/features/settings/SettingsPage'));
+const Focus = lazy(() => import('@/features/focus/FocusPage'));
 
 export const router = createBrowserRouter([
   {
@@ -66,6 +67,7 @@ export const router = createBrowserRouter([
           { path: 'goals', element: <Goals /> },
         ],
       },
+      { path: 'focus', element: <Focus /> },
       { path: 'track', element: <Track /> },
       { path: 'money', element: <Money /> },
       {

@@ -17,5 +17,6 @@ import './modules/photos';
 import './modules/diary';
 import './modules/money';
 import './modules/rituals';
+import './modules/focus';
 import './assistant/assistant';
 import './jobs/jobs';

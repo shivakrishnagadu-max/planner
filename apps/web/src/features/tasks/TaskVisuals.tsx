@@ -7,7 +7,8 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Bell, Check, Star } from 'lucide-react';
+import { Link } from 'react-router';
+import { Bell, Check, Star, Target } from 'lucide-react';
 import { toast } from 'sonner';
 import { localDate, type Task } from '@lp/shared';
 import { api, qs } from '@/lib/api';
@@ -97,6 +98,16 @@ export function FrogHero({ task, others, onOpen }: { task: Task; others: number;
             {task.dueAt ? `${overdue ? 'Overdue · ' : ''}${fmtDue(task.dueAt, tz, today, dayEnd)}` : 'The one thing that makes today a good day'}
             {others > 0 && <span className="text-muted">· then {others} more must-do{others === 1 ? '' : 's'}</span>}
           </p>
+          {!hop && (
+            <Link
+              to={`/focus?task=${task.id}`}
+              aria-label={`Focus on “${task.title}”`}
+              className="mt-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-white shadow-sm hover:brightness-110"
+              style={{ background: '#2f8a3d' }}
+            >
+              <Target className="h-3.5 w-3.5" /> Focus on it
+            </Link>
+          )}
         </div>
         <div className="flex shrink-0 flex-col items-center gap-1">
           <motion.button

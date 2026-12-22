@@ -1,4 +1,4 @@
-import { BookHeart, CalendarDays, HeartPulse, Settings, Sun, Wallet, type LucideIcon } from 'lucide-react';
+import { BookHeart, CalendarDays, HeartPulse, Settings, Sun, Target, Wallet, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
   to: string;
@@ -12,6 +12,8 @@ export interface NavItem {
 export const NAV: NavItem[] = [
   { to: '/', label: 'Today', icon: Sun, short: 'Today' },
   { to: '/plan', label: 'Plan', icon: CalendarDays, short: 'Plan' },
+  // In the sidebar and the mobile menu (not the bottom bar); tasks have a Focus button too.
+  { to: '/focus', label: 'Focus zone', icon: Target },
   { to: '/track', label: 'Track', icon: HeartPulse, short: 'Track' },
   { to: '/money', label: 'Money', icon: Wallet, short: 'Money' },
   { to: '/journal', label: 'Journal', icon: BookHeart, short: 'Journal' },

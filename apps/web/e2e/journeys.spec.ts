@@ -16,8 +16,8 @@ test('sign in and land on Today', async ({ page }) => {
   await signIn(page);
   await expect(page.getByRole('heading', { name: 'To do today' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Check in' })).toBeVisible();
-  // The simplified planner has five sections and no streak counters.
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Today', 'Plan', 'Track', 'Money', 'Journal', 'Settings']);
+  // The simplified planner has five sections (plus the focus zone) and no streak counters.
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Today', 'Plan', 'Focus zone', 'Track', 'Money', 'Journal', 'Settings']);
   await expect(page.getByText(/🔥|streak/i)).toHaveCount(0);
 });
 
@@ -30,6 +30,34 @@ test('add a task for today from Today, and see it persist in Plan', async ({ pag
   await expect(page.getByText(`Plan trip ${run}`).first()).toBeVisible();
   await page.reload();
   await expect(page.getByText(`Plan trip ${run}`).first()).toBeVisible();
+});
+
+test('focus on a task: pick a technique, pause, resume and end', async ({ page }) => {
+  await signIn(page);
+  await page.getByLabel('New task for today').fill(`Revise notes ${run}`);
+  await page.getByRole('button', { name: 'Add task for today' }).click();
+  await page.goto('/plan/tasks');
+  await page.getByRole('link', { name: `Focus on “Revise notes ${run}”` }).first().click();
+  await expect(page).toHaveURL(/\/focus\?task=/);
+  await expect(page.getByRole('radio', { name: new RegExp(`Revise notes ${run}`) })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('radio', { name: /Hourglass/ }).click();
+  await page.getByRole('radio', { name: '15 min' }).click();
+  await page.getByRole('button', { name: /Start hourglass/ }).click();
+  await expect(page.getByText(/Hourglass · Focus/i)).toBeVisible();
+  await expect(page.getByText(/^14:5\d$/)).toBeVisible();
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await expect(page.getByText(/Paused/)).toBeVisible();
+  // The session keeps going while you use the rest of the app.
+  await page.goto('/plan');
+  await expect(page.getByRole('link', { name: /Back to the focus zone/ })).toBeVisible();
+  await page.getByRole('link', { name: /Back to the focus zone/ }).click();
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await page.getByRole('button', { name: 'End' }).click();
+  await page.getByRole('button', { name: 'End', exact: true }).last().click();
+  await expect(page.getByText('Stopped within the first minute.')).toBeVisible();
+  await expect(page.getByText('Under a minute, so nothing was saved.')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the focus zone' }).click();
+  await expect(page.getByRole('heading', { name: '1 · Pick a task' })).toBeVisible();
 });
 
 test('old links still work', async ({ page }) => {

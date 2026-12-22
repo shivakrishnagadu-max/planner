@@ -15,6 +15,7 @@ import { GlobalSearch } from './GlobalSearch';
 import { NotificationsBell } from './Notifications';
 import { AssistantPanel } from '@/features/assistant/AssistantPanel';
 import { ErrorBoundary } from './ErrorBoundary';
+import { FocusPill, FocusProvider } from '@/features/focus/FocusProvider';
 
 function Logo() {
   return (
@@ -165,6 +166,7 @@ export function AppShell() {
   }, [me.data, qc]);
 
   return (
+    <FocusProvider>
     <div className="min-h-dvh lg:pl-64">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[100] focus:rounded-lg focus:bg-primary focus:px-3 focus:py-2 focus:text-on-primary">
         Skip to content
@@ -264,8 +266,10 @@ export function AppShell() {
         <Sparkles className="relative h-7 w-7" />
       </motion.button>
 
+      <FocusPill />
       <GlobalSearch />
       <AssistantPanel />
     </div>
+    </FocusProvider>
   );
 }
