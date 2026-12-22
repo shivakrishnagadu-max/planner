@@ -1,366 +1,323 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Calendar, Check, Mountain, Pencil, Plus, Trash2, Trophy } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, ListChecks, Mountain, Pause, Pencil, Play, Plus, Sun, Trash2, Trophy } from 'lucide-react';
 import { toast } from 'sonner';
-import type { Goal, Milestone } from '@lp/shared';
+import { localDate, type Goal } from '@lp/shared';
 import { api } from '@/lib/api';
 import { qk, useInvalidate } from '@/hooks/useMe';
-import { fmtDate, useToday } from '@/lib/dates';
-import { Badge, Button, EmptyState, ErrorNote, Field, Input, Modal, PageHeader, ProgressBar, Select, Skeleton, Tabs, Textarea } from '@/components/ui';
+import { fmtDate, useTimeZone, useToday } from '@/lib/dates';
+import { Button, Card, EmptyState, ErrorNote, Field, Input, Modal, Skeleton, Textarea } from '@/components/ui';
 import { cn } from '@/lib/cn';
 
-const CATEGORIES: { value: string; label: string; emoji: string; color: string }[] = [
-  { value: 'personal', label: 'Personal', emoji: '🌟', color: 'var(--c1)' },
-  { value: 'health', label: 'Health', emoji: '💪', color: 'var(--c4)' },
-  { value: 'career', label: 'Career', emoji: '🚀', color: 'var(--c2)' },
-  { value: 'family', label: 'Family', emoji: '🏡', color: 'var(--c3)' },
-  { value: 'finance', label: 'Finance', emoji: '💰', color: 'var(--c6)' },
-  { value: 'learning', label: 'Learning', emoji: '📚', color: 'var(--c5)' },
-  { value: 'travel', label: 'Travel', emoji: '✈️', color: 'var(--c1)' },
-  { value: 'other', label: 'Other', emoji: '🎯', color: 'var(--c2)' },
-];
-const cat = (v: string) => CATEGORIES.find((c) => c.value === v) ?? CATEGORIES[CATEGORIES.length - 1]!;
-
-interface GoalForm {
-  id?: string;
-  title: string;
-  description: string;
-  category: string;
-  targetDate: string;
-  status: Goal['status'];
+/**
+ * A goal is a title, a "why" and one next step. Steps are stored as milestones; only the first
+ * unfinished one is shown, and finishing it asks for the next. No categories, no percentages.
+ */
+function nextStep(g: Goal) {
+  return g.milestones.find((m) => !m.done) ?? null;
 }
 
-function daysBetween(a: string, b: string) {
-  return Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
-}
-
-function Confetti({ onDone }: { onDone: () => void }) {
-  const pieces = Array.from({ length: 28 }, (_, i) => i);
-  return (
-    <div className="pointer-events-none fixed inset-0 z-[70] overflow-hidden" aria-hidden>
-      {pieces.map((i) => {
-        const angle = (i / pieces.length) * Math.PI * 2;
-        const dist = 140 + (i % 5) * 40;
-        return (
-          <motion.span
-            key={i}
-            className="absolute left-1/2 top-1/2 h-3 w-2 rounded-sm"
-            style={{ background: `var(--c${(i % 6) + 1})` }}
-            initial={{ x: 0, y: 0, opacity: 1, rotate: 0 }}
-            animate={{ x: Math.cos(angle) * dist, y: Math.sin(angle) * dist + 120, opacity: 0, rotate: 360 + i * 20 }}
-            transition={{ duration: 1.4, ease: 'easeOut' }}
-            onAnimationComplete={i === 0 ? onDone : undefined}
-          />
-        );
-      })}
-      <motion.div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-6xl" initial={{ scale: 0 }} animate={{ scale: [0, 1.3, 1], opacity: [1, 1, 0] }} transition={{ duration: 1.5 }}>
-        🏆
-      </motion.div>
-    </div>
-  );
-}
-
-function MilestoneRow({ m, onToggle, onRename, onDelete }: { m: Milestone; onToggle: () => void; onRename: (t: string) => void; onDelete: () => void }) {
-  const [editing, setEditing] = useState(false);
-  const [title, setTitle] = useState(m.title);
-  return (
-    <li className="group flex items-center gap-2 py-1">
-      <button
-        onClick={onToggle}
-        aria-pressed={m.done}
-        aria-label={`${m.done ? 'Mark not done' : 'Mark done'}: ${m.title}`}
-        className={cn('grid h-5 w-5 shrink-0 cursor-pointer place-items-center rounded-md border-2 transition', m.done ? 'border-success bg-success text-white' : 'border-border')}
-      >
-        {m.done && <Check className="h-3 w-3" />}
-      </button>
-      {editing ? (
-        <form
-          className="flex-1"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (title.trim() && title !== m.title) onRename(title.trim());
-            setEditing(false);
-          }}
-        >
-          <Input autoFocus className="h-8" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} onBlur={() => setEditing(false)} aria-label="Milestone title" />
-        </form>
-      ) : (
-        <span className={cn('min-w-0 flex-1 truncate text-sm', m.done && 'text-muted line-through')}>{m.title}</span>
-      )}
-      {m.dueDate && !editing && <span className="text-[11px] text-muted">{fmtDate(m.dueDate, { day: 'numeric', month: 'short' })}</span>}
-      <span className="flex opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-        <Button variant="ghost" size="iconSm" aria-label={`Rename ${m.title}`} onClick={() => setEditing(true)}>
-          <Pencil className="h-3.5 w-3.5" />
-        </Button>
-        <Button variant="ghost" size="iconSm" aria-label={`Delete ${m.title}`} onClick={onDelete}>
-          <Trash2 className="h-3.5 w-3.5" />
-        </Button>
-      </span>
-    </li>
-  );
-}
-
-function GoalCard({ goal, today, onEdit, onStatus, onDelete }: { goal: Goal; today: string; onEdit: () => void; onStatus: (s: Goal['status']) => void; onDelete: () => void }) {
+function GoalCard({ goal, onEdit }: { goal: Goal; onEdit: () => void }) {
   const invalidate = useInvalidate();
-  const [newMs, setNewMs] = useState('');
-  const c = cat(goal.category);
-  const left = goal.targetDate ? daysBetween(today, goal.targetDate) : null;
+  const [draft, setDraft] = useState('');
+  const tz = useTimeZone();
+  const today = useToday();
+  const [showDone, setShowDone] = useState(false);
+  const step = nextStep(goal);
+  const doneSteps = goal.milestones.filter((m) => m.done).sort((a, b) => (b.doneAt ?? '').localeCompare(a.doneAt ?? ''));
+  const stepsDone = doneSteps.length;
+  const plan = useMutation({
+    mutationFn: (v: { id: string; when: 'today' | 'someday' }) => api.post(`/milestones/${v.id}/task`, { when: v.when }),
+    onSuccess: (_d, v) => {
+      invalidate(qk.goals, ['tasks']);
+      toast.success(v.when === 'today' ? "Added to today's tasks" : 'Added to your tasks for someday');
+    },
+    onError: (e) => toast.error((e as Error).message),
+  });
   const refresh = () => invalidate(qk.goals);
   const onErr = (e: unknown) => toast.error((e as Error).message);
-
-  const addMs = useMutation({ mutationFn: (title: string) => api.post(`/goals/${goal.id}/milestones`, { title }), onSuccess: () => { refresh(); setNewMs(''); }, onError: onErr });
-  const updMs = useMutation({ mutationFn: (v: { id: string; body: Record<string, unknown> }) => api.put(`/milestones/${v.id}`, v.body), onSuccess: refresh, onError: onErr });
-  const delMs = useMutation({ mutationFn: (id: string) => api.del(`/milestones/${id}`), onSuccess: refresh, onError: onErr });
+  const finish = useMutation({
+    mutationFn: (id: string) => api.put(`/milestones/${id}`, { done: true }),
+    onSuccess: () => {
+      invalidate(qk.goals, ['tasks'], ['reminders']);
+      toast.success('Step done — what comes next?');
+    },
+    onError: onErr,
+  });
+  const add = useMutation({
+    mutationFn: (title: string) => api.post(`/goals/${goal.id}/milestones`, { title }),
+    onSuccess: () => {
+      setDraft('');
+      refresh();
+    },
+    onError: onErr,
+  });
+  const status = useMutation({
+    mutationFn: (s: Goal['status']) => api.put(`/goals/${goal.id}`, { status: s }),
+    onSuccess: (_d, s) => {
+      refresh();
+      if (s === 'achieved') toast.success(`🏆 ${goal.title} — achieved!`);
+    },
+    onError: onErr,
+  });
 
   return (
-    <motion.li layout initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} className="card relative flex flex-col overflow-hidden p-0">
-      <div className="h-2" style={{ background: c.color }} />
-      <div className="flex flex-1 flex-col gap-3 p-5">
-        <div className="flex items-start gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-2xl" style={{ background: `color-mix(in srgb, ${c.color} 18%, transparent)` }} aria-hidden>
-            {c.emoji}
-          </span>
-          <div className="min-w-0 flex-1">
-            <h3 className="font-display text-lg font-bold leading-snug">{goal.title}</h3>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              <Badge>{c.label}</Badge>
-              {goal.status === 'achieved' && <Badge tone="success">🏆 Achieved</Badge>}
-              {goal.status === 'paused' && <Badge tone="warning">Paused</Badge>}
+    <motion.li layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="card flex flex-col gap-3 p-5">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <h3 className="font-display text-lg font-bold leading-snug">
+            {goal.status === 'achieved' && '🏆 '}
+            {goal.title}
+          </h3>
+          {goal.description && <p className="mt-0.5 text-sm text-muted">Why: {goal.description}</p>}
+        </div>
+        <Button variant="ghost" size="iconSm" aria-label={`Edit ${goal.title}`} onClick={onEdit}>
+          <Pencil className="h-4 w-4" />
+        </Button>
+      </div>
+
+      {goal.status === 'active' &&
+        (step ? (
+          <div className="flex items-start gap-3 rounded-xl bg-primary-soft px-3 py-2.5">
+            <button
+              onClick={() => finish.mutate(step.id)}
+              aria-label={`Done: ${step.title}`}
+              className="mt-1 grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-md border-2 border-primary text-primary hover:bg-primary hover:text-on-primary"
+            >
+              <Check className="h-3.5 w-3.5" />
+            </button>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">Next step</p>
+              <p className="truncate text-sm font-semibold">{step.title}</p>
+              {step.task ? (
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted">
+                  <ListChecks className="h-3 w-3" />
+                  <Link to="/plan/tasks" className="font-semibold text-primary hover:underline">
+                    {step.task.dueAt && localDate(new Date(step.task.dueAt), tz) === today ? "In today's tasks" : step.task.dueAt ? 'In your tasks' : 'In your tasks · someday'}
+                  </Link>
+                  {!(step.task.dueAt && localDate(new Date(step.task.dueAt), tz) === today) && (
+                    <button onClick={() => plan.mutate({ id: step.id, when: 'today' })} className="cursor-pointer font-semibold text-primary hover:underline">
+                      Do it today
+                    </button>
+                  )}
+                </p>
+              ) : (
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  <Button size="sm" variant="outline" className="h-7 px-2 text-xs" loading={plan.isPending && plan.variables?.when === 'today'} onClick={() => plan.mutate({ id: step.id, when: 'today' })}>
+                    <Sun className="h-3 w-3" /> Do it today
+                  </Button>
+                  <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" loading={plan.isPending && plan.variables?.when === 'someday'} onClick={() => plan.mutate({ id: step.id, when: 'someday' })}>
+                    <ListChecks className="h-3 w-3" /> Add to tasks · someday
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
-          <Button variant="ghost" size="iconSm" aria-label={`Edit ${goal.title}`} onClick={onEdit}>
-            <Pencil className="h-4 w-4" />
-          </Button>
-        </div>
-        {goal.description && <p className="text-sm text-muted">{goal.description}</p>}
-
-        <div>
-          <div className="mb-1 flex justify-between text-xs">
-            <span className="font-semibold">{Math.round(goal.progress * 100)}% complete</span>
-            {goal.targetDate && (
-              <span className={cn('inline-flex items-center gap-1', left !== null && left < 0 && goal.status !== 'achieved' ? 'text-danger' : 'text-muted')}>
-                <Calendar className="h-3 w-3" />
-                {goal.status === 'achieved' ? fmtDate(goal.targetDate, { day: 'numeric', month: 'short', year: 'numeric' }) : left === 0 ? 'Due today' : left! > 0 ? `${left} days left` : `${-left!} days overdue`}
-              </span>
-            )}
-          </div>
-          <ProgressBar value={goal.progress} color={c.color} />
-        </div>
-
-        <div>
-          <p className="mb-1 text-xs font-semibold text-muted">Milestones</p>
-          {goal.milestones.length === 0 && <p className="text-xs text-muted">Break your goal into small steps.</p>}
-          <ul>
-            {goal.milestones.map((m) => (
-              <MilestoneRow
-                key={m.id}
-                m={m}
-                onToggle={() => updMs.mutate({ id: m.id, body: { done: !m.done } })}
-                onRename={(title) => updMs.mutate({ id: m.id, body: { title } })}
-                onDelete={() => delMs.mutate(m.id)}
-              />
-            ))}
-          </ul>
+        ) : (
           <form
-            className="mt-2 flex gap-2"
+            className="flex gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              if (newMs.trim()) addMs.mutate(newMs.trim());
+              if (draft.trim()) add.mutate(draft.trim());
             }}
           >
-            <Input className="h-8" maxLength={200} placeholder="Add a milestone…" value={newMs} onChange={(e) => setNewMs(e.target.value)} aria-label={`New milestone for ${goal.title}`} />
-            <Button size="sm" variant="soft" type="submit" loading={addMs.isPending} aria-label="Add milestone">
-              <Plus className="h-4 w-4" />
+            <Input value={draft} maxLength={200} onChange={(e) => setDraft(e.target.value)} placeholder="What's the next small step?" aria-label={`Next step for ${goal.title}`} className="h-9" />
+            <Button size="sm" type="submit" loading={add.isPending} aria-label="Save next step">
+              <ArrowRight className="h-4 w-4" />
             </Button>
           </form>
-        </div>
+        ))}
 
-        <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-3">
-          {goal.status !== 'achieved' ? (
-            <Button size="sm" variant="gradient" onClick={() => onStatus('achieved')}>
-              <Trophy className="h-4 w-4" /> Mark achieved
+      {showDone && doneSteps.length > 0 && (
+        <ul className="space-y-1 rounded-xl bg-surface-2 px-3 py-2" aria-label={`Steps done for ${goal.title}`}>
+          {doneSteps.map((m) => (
+            <li key={m.id} className="flex items-center gap-2 text-sm">
+              <Check className="h-3.5 w-3.5 shrink-0 text-success" />
+              <span className="min-w-0 flex-1 truncate text-muted line-through">{m.title}</span>
+              {m.doneAt && <span className="shrink-0 text-[11px] text-muted">{fmtDate(localDate(new Date(m.doneAt), tz), { day: 'numeric', month: 'short' })}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+        {stepsDone > 0 && (
+          <button onClick={() => setShowDone((s) => !s)} aria-expanded={showDone} className="inline-flex cursor-pointer items-center gap-1 font-semibold text-primary hover:underline">
+            {stepsDone} step{stepsDone === 1 ? '' : 's'} done <ChevronDown className={cn('h-3.5 w-3.5 transition', showDone && 'rotate-180')} />
+          </button>
+        )}
+        <span className="flex-1" />
+        {goal.status === 'active' ? (
+          <>
+            <Button size="sm" variant="ghost" onClick={() => status.mutate('paused')}>
+              <Pause className="h-3.5 w-3.5" /> Pause
             </Button>
-          ) : (
-            <Button size="sm" variant="outline" onClick={() => onStatus('active')}>
-              Reopen
+            <Button size="sm" variant="soft" onClick={() => status.mutate('achieved')}>
+              <Trophy className="h-3.5 w-3.5" /> Achieved
             </Button>
-          )}
-          {goal.status === 'active' && (
-            <Button size="sm" variant="ghost" onClick={() => onStatus('paused')}>
-              Pause
-            </Button>
-          )}
-          {goal.status === 'paused' && (
-            <Button size="sm" variant="ghost" onClick={() => onStatus('active')}>
-              Resume
-            </Button>
-          )}
-          <Button size="iconSm" variant="ghost" className="ml-auto" aria-label={`Delete ${goal.title}`} onClick={onDelete}>
-            <Trash2 className="h-4 w-4" />
+          </>
+        ) : (
+          <Button size="sm" variant="ghost" onClick={() => status.mutate('active')}>
+            <Play className="h-3.5 w-3.5" /> Make active
           </Button>
-        </div>
+        )}
       </div>
     </motion.li>
   );
 }
 
-export default function GoalsPage() {
-  const today = useToday();
+function GoalDialog({ open, goal, onClose }: { open: boolean; goal: Goal | null; onClose: () => void }) {
   const invalidate = useInvalidate();
-  const [filter, setFilter] = useState<'active' | 'achieved' | 'all'>('active');
-  const [form, setForm] = useState<GoalForm | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [celebrate, setCelebrate] = useState(false);
-
-  const goals = useQuery({ queryKey: qk.goals, queryFn: () => api.get<Goal[]>('/goals') });
-  const refresh = () => invalidate(qk.goals);
-
-  const save = useMutation({
-    mutationFn: (f: GoalForm) => {
-      const body = { title: f.title, description: f.description || null, category: f.category, targetDate: f.targetDate || null, status: f.status };
-      return f.id ? api.put(`/goals/${f.id}`, body) : api.post('/goals', body);
-    },
-    onSuccess: (_d, f) => {
-      refresh();
-      setForm(null);
-      toast.success(f.id ? 'Goal updated' : 'New goal set — dream big! ✨');
-    },
-    onError: (e) => setError((e as Error).message),
-  });
-  const status = useMutation({
-    mutationFn: (v: { id: string; status: Goal['status'] }) => api.put(`/goals/${v.id}`, { status: v.status }),
-    onSuccess: (_d, v) => {
-      refresh();
-      if (v.status === 'achieved') {
-        setCelebrate(true);
-        toast.success('Goal achieved! So proud of you 🎉');
-      }
-    },
-    onError: (e) => toast.error((e as Error).message),
-  });
-  const remove = useMutation({
-    mutationFn: (id: string) => api.del(`/goals/${id}`),
-    onSuccess: () => {
-      refresh();
-      toast.success('Goal deleted');
-    },
-    onError: (e) => toast.error((e as Error).message),
-  });
-
-  const list = (goals.data ?? []).filter((g) => (filter === 'all' ? true : filter === 'achieved' ? g.status === 'achieved' : g.status !== 'achieved'));
-  const achieved = (goals.data ?? []).filter((g) => g.status === 'achieved').length;
-  const open = (f: GoalForm) => {
+  const [title, setTitle] = useState('');
+  const [why, setWhy] = useState('');
+  const [step, setStep] = useState('');
+  const [error, setError] = useState<unknown>(null);
+  const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    setTitle(goal?.title ?? '');
+    setWhy(goal?.description ?? '');
+    setStep('');
     setError(null);
-    setForm(f);
+    setConfirmDelete(false);
+  }, [open, goal]);
+
+  const save = async () => {
+    if (!title.trim()) return setError(new Error('Name your goal'));
+    setSaving(true);
+    setError(null);
+    try {
+      const body = { title: title.trim(), description: why.trim() || null };
+      const g = goal ? await api.put<Goal>(`/goals/${goal.id}`, body) : await api.post<Goal>('/goals', body);
+      if (!goal && step.trim()) await api.post(`/goals/${g.id}/milestones`, { title: step.trim() });
+      invalidate(qk.goals);
+      toast.success(goal ? 'Goal updated' : 'Goal added');
+      onClose();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setSaving(false);
+    }
   };
-  const blank = (): GoalForm => ({ title: '', description: '', category: 'personal', targetDate: '', status: 'active' });
+  const remove = async () => {
+    if (!goal) return;
+    setSaving(true);
+    try {
+      await api.del(`/goals/${goal.id}`);
+      invalidate(qk.goals);
+      toast.success('Goal deleted');
+      onClose();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
-    <div>
-      <PageHeader
-        title="Goals"
-        subtitle={goals.data?.length ? `${achieved} of ${goals.data.length} goals achieved — keep climbing!` : 'Your vision board for the life you’re building.'}
-        icon={<Mountain className="h-6 w-6" />}
-        actions={
-          <>
-            <Tabs
-              value={filter}
-              onChange={setFilter}
-              options={[
-                { value: 'active', label: 'Active' },
-                { value: 'achieved', label: 'Achieved' },
-                { value: 'all', label: 'All' },
-              ]}
-            />
-            <Button onClick={() => open(blank())}>
-              <Plus className="h-4 w-4" /> New goal
-            </Button>
-          </>
-        }
-      />
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={goal ? 'Edit goal' : 'New goal'}
+      footer={
+        <>
+          {goal &&
+            (confirmDelete ? (
+              <Button variant="danger" className="mr-auto" loading={saving} onClick={remove}>
+                Delete goal and its steps
+              </Button>
+            ) : (
+              <Button variant="ghost" className="mr-auto" onClick={() => setConfirmDelete(true)} aria-label="Delete goal">
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            ))}
+          <Button loading={saving} onClick={save}>
+            <Check className="h-4 w-4" /> Save
+          </Button>
+        </>
+      }
+    >
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <Field label="Goal">{(id) => <Input id={id} maxLength={200} placeholder="Run a 10K" value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
+        <Field label="Why it matters" hint="Optional — a line to come back to">
+          {(id) => <Textarea id={id} rows={2} maxLength={4000} placeholder="To feel strong and keep up with my kids" value={why} onChange={(e) => setWhy(e.target.value)} />}
+        </Field>
+        {!goal && <Field label="First small step" hint="Optional">{(id) => <Input id={id} maxLength={200} placeholder="Buy running shoes" value={step} onChange={(e) => setStep(e.target.value)} />}</Field>}
+        <ErrorNote error={error} />
+        <button type="submit" hidden />
+      </form>
+    </Modal>
+  );
+}
 
-      {goals.isLoading && (
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-72" />
+export default function GoalsPage() {
+  const goals = useQuery({ queryKey: qk.goals, queryFn: () => api.get<Goal[]>('/goals') });
+  const [dialog, setDialog] = useState<{ open: boolean; goal: Goal | null }>({ open: false, goal: null });
+  const [showOther, setShowOther] = useState(false);
+  const all = goals.data ?? [];
+  const active = all.filter((g) => g.status === 'active');
+  const other = all.filter((g) => g.status !== 'active');
+
+  return (
+    <div className="space-y-5">
+      <div className="flex justify-end">
+        <Button onClick={() => setDialog({ open: true, goal: null })}>
+          <Plus className="h-4 w-4" /> New goal
+        </Button>
+      </div>
+      <ErrorNote error={goals.error} />
+      {goals.isLoading ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          {[0, 1].map((i) => (
+            <Skeleton key={i} className="h-40" />
           ))}
         </div>
-      )}
-      <ErrorNote error={goals.error} />
-      {goals.data && list.length === 0 && (
-        <div className="card">
+      ) : !all.length ? (
+        <Card>
           <EmptyState
             icon={<Mountain className="h-6 w-6" />}
-            title={filter === 'achieved' ? 'No achieved goals yet' : 'No goals here yet'}
-            text={filter === 'achieved' ? 'Your trophies will shine here. You’re on your way!' : 'What would make this year amazing? Write it down as your first goal.'}
-            action={filter !== 'achieved' ? <Button onClick={() => open(blank())}>Set a goal</Button> : undefined}
+            title="What do you want to work towards?"
+            text="A goal here is just a title, why it matters, and the next small step."
+            action={
+              <Button onClick={() => setDialog({ open: true, goal: null })}>
+                <Plus className="h-4 w-4" /> Add a goal
+              </Button>
+            }
           />
+        </Card>
+      ) : (
+        <ul className="grid gap-4 md:grid-cols-2">
+          <AnimatePresence>
+            {active.map((g) => (
+              <GoalCard key={g.id} goal={g} onEdit={() => setDialog({ open: true, goal: g })} />
+            ))}
+          </AnimatePresence>
+        </ul>
+      )}
+      {other.length > 0 && (
+        <div>
+          <button onClick={() => setShowOther((s) => !s)} className="cursor-pointer text-sm font-semibold text-primary">
+            {showOther ? 'Hide' : 'Show'} achieved & paused ({other.length})
+          </button>
+          {showOther && (
+            <ul className="mt-3 grid gap-4 md:grid-cols-2">
+              {other.map((g) => (
+                <GoalCard key={g.id} goal={g} onEdit={() => setDialog({ open: true, goal: g })} />
+              ))}
+            </ul>
+          )}
         </div>
       )}
-      <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-        <AnimatePresence>
-          {list.map((g) => (
-            <GoalCard
-              key={g.id}
-              goal={g}
-              today={today}
-              onEdit={() => open({ id: g.id, title: g.title, description: g.description ?? '', category: g.category, targetDate: g.targetDate ?? '', status: g.status })}
-              onStatus={(s) => status.mutate({ id: g.id, status: s })}
-              onDelete={() => confirm(`Delete “${g.title}” and its milestones?`) && remove.mutate(g.id)}
-            />
-          ))}
-        </AnimatePresence>
-      </ul>
-
-      {celebrate && <Confetti onDone={() => setCelebrate(false)} />}
-
-      <Modal
-        open={!!form}
-        onClose={() => setForm(null)}
-        title={form?.id ? 'Edit goal' : 'New goal'}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setForm(null)}>
-              Cancel
-            </Button>
-            <Button loading={save.isPending} onClick={() => (form?.title.trim() ? save.mutate(form) : setError('Give your goal a title'))}>
-              Save
-            </Button>
-          </>
-        }
-      >
-        {form && (
-          <div className="grid gap-4">
-            <Field label="Goal">{(id) => <Input id={id} maxLength={200} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Run a half marathon" />}</Field>
-            <Field label="Why it matters (optional)">{(id) => <Textarea id={id} maxLength={4000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />}</Field>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="Category">
-                {(id) => (
-                  <Select id={id} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
-                    {CATEGORIES.map((c) => (
-                      <option key={c.value} value={c.value}>
-                        {c.emoji} {c.label}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              <Field label="Target date">{(id) => <Input id={id} type="date" value={form.targetDate} onChange={(e) => setForm({ ...form, targetDate: e.target.value })} />}</Field>
-              <Field label="Status">
-                {(id) => (
-                  <Select id={id} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as Goal['status'] })}>
-                    <option value="active">Active</option>
-                    <option value="paused">Paused</option>
-                    <option value="achieved">Achieved</option>
-                  </Select>
-                )}
-              </Field>
-            </div>
-            <ErrorNote error={error ? new Error(error) : null} />
-          </div>
-        )}
-      </Modal>
+      <GoalDialog open={dialog.open} goal={dialog.goal} onClose={() => setDialog({ open: false, goal: null })} />
     </div>
   );
 }

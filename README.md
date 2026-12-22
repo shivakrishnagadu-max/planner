@@ -1,7 +1,7 @@
 # My Life Planner 🎈
 
 A colourful, intelligent personal life companion: calendar, tasks, reminders, health & habit
-tracking, photo memories, goals, and a **Daily Auto Diary** that writes itself from what you
+tracking, a money tracker, photo memories, goals, and a **Daily Auto Diary** that writes itself from what you
 actually record — with a voice/text AI assistant on every screen. Built on **Microsoft Azure**.
 
 | Layer | Technology |
@@ -76,7 +76,7 @@ the browser's speech recognition where available. Add `AZURE_OPENAI_*` / `AZURE_
 |---|---|---|
 | Shared unit | `npm test --workspace packages/shared` | DST-safe recurrence, timezone day ranges, streaks, planner, schemas |
 | Assistant parser | `npx vitest run test/rules.test.ts --root apps/api` | every example command, clarifying questions |
-| API integration | `$env:API_URL="http://localhost:7071/api"; npx vitest run test/integration.test.ts --root apps/api` | live HTTP: auth, events + conflicts, recurring reminders, water/sleep, habits, photo upload + content validation, diary + corrections + regeneration, historical diary, assistant confirm/replay/duplicates, Plan My Day, **user isolation**, server-side reminder firing |
+| API integration | `$env:API_URL="http://localhost:7071/api"; npx vitest run test/integration.test.ts --root apps/api` | live HTTP: auth, events + conflicts, recurring reminders, water/sleep, habits, photo upload + content validation, diary + corrections + regeneration, historical diary, assistant confirm/replay/duplicates, Plan My Day, money (tags, budgets, bills, summary, CSV, assistant), **user isolation** incl. cross-user tag ids, server-side reminder firing |
 | Web components | `npm test --workspace apps/web` | themes, UI primitives, API client, date helpers |
 | End-to-end | `npm run test:e2e` (backend running) | sign in → dashboard, task persistence, water → diary, assistant reminder, theme persistence, isolation, mobile layout |
 
@@ -85,9 +85,37 @@ Functions host on every PR.
 
 ## Key behaviours
 
+- **Five sections, kept simple on purpose.** *Today* (to-dos, schedule, check-ins, money),
+  *Plan* (calendar, tasks with their reminders, goals), *Track* (habits and one-tap check-ins),
+  *Money* and *Journal* (diary, photos, Year in Review). Settings holds themes and preferences.
+  The app only asks for data you'll act on or want to remember:
+  - no streak counters or completion percentages — habits show the last 7 days as dots, with a
+    gentle "Back at it today?" after a miss;
+  - Track opens with five hands-on cards: pour a glass into the glass, breathe along with a
+    4-in/6-out flower (the minutes count as meditation), drag the moon to last night's hours
+    (a week's pattern appears underneath), tap the plate when you eat (within 45 minutes of
+    your usual time is "on time"), and walk the trail to your daily movement goal. It all feeds
+    the diary's one-line summary;
+  - mood is one tap;
+  - a task is a title, an optional time, an optional "must do today" star (at most 3) and an
+    optional "remind me"; a goal is a title, a why, and one next step;
+  - the diary timeline keeps memorable things (events, finished tasks, photos, your entries,
+    goals) and sums up the rest in one line, e.g. "Spent ₹1,250 · slept well · 2 of 3 habits".
+
+  Hidden features keep their data, and old URLs (`/calendar`, `/tasks`, `/diary`, …) redirect
+  into the new sections.
+- **New events fill themselves in from the title** — "Dentist tomorrow 5pm", "Mom's birthday",
+  "Team standup 10am" set the type, category, all-day, repeat, date and time. It's plain keyword
+  rules plus the same date/time parser the assistant uses (`packages/shared/src/eventSuggest.ts`,
+  `nlp.ts`): no AI, works offline. Anything you change by hand is left alone, and "Tidy title"
+  takes the date/time words out.
+- **Calendar:** a swipeable day strip in Day/Week view; tap a time to add an event, or drag (with a
+  mouse) to pick a range; tap a day in Month view to see its agenda (beside the grid on wide
+  screens), double-click to add; swipe or ←/→ to move, T for today, N for new, D/W/M/Y for views.
+  It remembers your last view and opens at the current time.
+
 - **Diary is derived, never duplicated.** The timeline is computed from source records at read time
-  and labelled *Auto-recorded*; journal entries are *Your entry*; summaries are *AI summary* or
-  *Auto summary*. Hiding or relabelling an item stores a correction, not a copy. Deleting a record
+  and labelled *Auto-recorded*; journal entries are *Your entry*. Hiding or relabelling an item stores a correction, not a copy. Deleting a record
   removes it from the diary. Summaries know when they are out of date.
 - **AI can't write to the database directly.** It may only pick one of a fixed set of intents.
   Parameters are validated with Zod, important actions need your confirmation via a signed one-time
@@ -96,6 +124,31 @@ Functions host on every PR.
   until you approve, and the plan is re-validated against your calendar at save time.
 - **Reminders run on the server** (timer Function, every minute, idempotent), so they don't depend on
   an open tab.
+- **Money tracker** (`/money`). Log an expense with an amount, a description and any number of
+  your own tags (name, colour, emoji; rename, archive or delete them anytime — deleting a tag keeps
+  its expenses). Typing a description you've used before offers last time's tags, amount and
+  payment method. On top of that:
+  - monthly **budgets**, overall and per tag, with "left this month" / "over budget";
+  - **bills & subscriptions** (weekly → yearly) with a reminder N days before; "Pay" logs the
+    expense and rolls the due date (a bill due on the 31st stays on month-end, it never drifts);
+  - an **overview** built to feel encouraging: the monthly budget is a **money jar** (spending
+    takes coins out; a past month that ended with coins left glows), spending by tag is a
+    **bubble map** (tap a bubble to see its expenses; a ring shows the tag's budget), and
+    **small wins** appear only when a real comparison qualifies (less on a tag than by this day
+    last month, inside a budget, bills paid with nothing overdue);
+  - one **Tags & budgets** tab: the monthly budget, every tag with this month's spend and an
+    optional budget, and a "New tag" button;
+  - under "More": day by day, 6-month trend, biggest expenses, payment methods, and plain-language
+    insights computed only from your own records; the projection extrapolates day-to-day
+    spending and adds known bills;
+  - filters (tag, untagged, payment method, dates, text), **CSV export** (formula-injection safe),
+    a dashboard widget, spending in the Daily Diary and global search;
+  - the assistant understands "I spent 250 on groceries via UPI", "yesterday I spent 200 on lunch
+    and 300 on the cab, tag it food" (with confirmation) and "how much did I spend on food this
+    month?". It only uses tags that already exist — it never creates them on its own.
+
+  Amounts are stored in your chosen currency (picked once, changeable in Settings). Changing the
+  currency relabels amounts; it does not convert them.
 
 ## Notification limitations (please read)
 

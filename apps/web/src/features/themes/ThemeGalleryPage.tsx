@@ -1,11 +1,10 @@
 import { motion } from 'framer-motion';
-import { Check, Palette } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { toast } from 'sonner';
 import type { ThemeId } from '@lp/shared';
 import { THEMES } from '@/themes/themes';
 import { ThemeArt } from '@/themes/ThemeArt';
 import { useMe, useUpdatePreferences } from '@/hooks/useMe';
-import { PageHeader } from '@/components/ui';
 import { cn } from '@/lib/cn';
 
 /** Each preview renders inside its own data-theme scope, so all six show their real tokens at once. */
@@ -36,14 +35,14 @@ function Preview({ id }: { id: ThemeId }) {
   );
 }
 
-export default function ThemeGalleryPage() {
+/** The six themes, shown as a section in Settings. Switches instantly and is saved to the account. */
+export function ThemePicker() {
   const me = useMe();
   const update = useUpdatePreferences();
   const current = me.data?.preferences.theme;
   return (
     <div>
-      <PageHeader title="Theme Gallery" icon={<Palette className="h-6 w-6" />} subtitle="Pick a look that feels like you. It switches instantly and is saved to your account." />
-      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         {THEMES.map((t, i) => (
           <motion.button
             key={t.id}

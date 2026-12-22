@@ -49,6 +49,13 @@ export function addMonths(date: string, n: number): string {
   return `${ny}-${String(nm).padStart(2, '0')}-01`;
 }
 
+/** A local date + minutes from midnight → `YYYY-MM-DDTHH:mm` (rolls into the next day at 24:00). */
+export function slotToLocal(date: string, minutes: number): string {
+  const day = addDays(date, Math.floor(minutes / 1440));
+  const m = ((minutes % 1440) + 1440) % 1440;
+  return `${day}T${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
 export const minutesOf = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number);
   return (h ?? 0) * 60 + (m ?? 0);

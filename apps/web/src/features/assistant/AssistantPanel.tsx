@@ -20,7 +20,7 @@ interface Msg {
   skipped?: number[];
 }
 
-const EXAMPLES = ['Remind me to take my tablet at 9 PM', 'I drank 250 ml water', 'I slept at 11 PM and woke up at 7 AM', 'Plan my day tomorrow', 'What did I do last Monday?', 'Show me my pending tasks'];
+const EXAMPLES = ['Remind me to take my tablet at 9 PM', 'I spent 250 on groceries', 'How much did I spend this month?','I slept at 11 PM and woke up at 7 AM', 'Plan my day tomorrow', 'What did I do last Monday?', 'Show me my pending tasks'];
 
 let nextId = 1;
 
@@ -46,7 +46,7 @@ export function AssistantPanel() {
   }, [assistantOpen, listening]);
 
   const push = (m: Omit<Msg, 'id'>) => setMsgs((xs) => [...xs, { ...m, id: nextId++ }]);
-  const refreshAll = () => invalidate(['tasks'], ['reminders'], ['events'], ['water'], ['sleep'], ['notifications']);
+  const refreshAll = () => invalidate(['tasks'], ['reminders'], ['events'], ['water'], ['sleep'], ['notifications'], ['money']);
 
   const handle = (res: AssistantResponse) => {
     push({ from: 'bot', text: res.message, res, state: res.kind === 'confirm' ? 'pending' : undefined });
@@ -186,7 +186,7 @@ export function AssistantPanel() {
                                   <span className={cn('block font-semibold', !on && 'line-through')}>{name}</span>
                                   <span className="mt-0.5 block text-xs text-muted">
                                     {it.title}
-                                    {it.fields.slice(1).filter((f) => f.value !== 'No due date' && f.value !== 'medium' && f.value !== 'Does not repeat').map((f) => ` · ${f.value}`).join('')}
+                                    {it.fields.slice(1).filter((f) => f.value !== 'No due date' && f.value !== 'medium' && f.value !== 'Does not repeat' && f.value !== 'None').map((f) => ` · ${f.value}`).join('')}
                                   </span>
                                   {it.warnings.map((w) => (
                                     <span key={w} className="mt-1 flex items-start gap-1 text-xs font-medium text-warning">

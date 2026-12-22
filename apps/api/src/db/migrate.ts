@@ -43,7 +43,8 @@ async function main() {
   const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
   for (const file of files) {
     const sql = readFileSync(join(dir, file), 'utf8');
-    const checksum = createHash('sha256').update(sql).digest('hex');
+    // Hash with LF line endings so a Windows checkout (core.autocrlf) matches what was applied.
+    const checksum = createHash('sha256').update(sql.replace(/\r\n/g, '\n')).digest('hex');
     if (applied.has(file)) {
       if (applied.get(file) !== checksum) throw new Error(`Migration ${file} was modified after being applied`);
       continue;

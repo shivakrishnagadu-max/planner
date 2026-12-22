@@ -1,5 +1,19 @@
 import { z } from 'zod';
-import { IsoDate, MoodInput, SleepInput, WaterInput, dayRangeUtc, localDate, rangeUtc, type SleepLog, type WaterDay, type WaterLog } from '@lp/shared';
+import {
+  CheckinInput,
+  IsoDate,
+  MoodInput,
+  SleepInput,
+  WaterInput,
+  atLocalTime,
+  dayRangeUtc,
+  localDate,
+  rangeUtc,
+  type DailyCheckin,
+  type SleepLog,
+  type WaterDay,
+  type WaterLog,
+} from '@lp/shared';
 import { route, uuidParam } from '../core/http';
 import { camel, camelAll, type Db } from '../core/db';
 import { badRequest, notFound } from '../core/errors';
@@ -150,4 +164,49 @@ route('moodDelete', ['DELETE'], 'health/mood/{id}', async (ctx) => {
   await ctx.db(async (db) => {
     if (!(await db.query('DELETE FROM mood_entries WHERE id = $1 RETURNING id', [id])).length) throw notFound('Mood entry');
   });
+});
+
+/**
+ * One-tap daily mood: replaces any mood already logged on that local date, so the day has exactly
+ * one. Today's entry is stamped now; a past day's at local noon. `mood: null` clears the day.
+ */
+const MoodDayInput = z.object({ date: IsoDate, mood: z.number().int().min(1).max(5).nullable() });
+route('moodDay', ['PUT'], 'health/mood/day', async (ctx) => {
+  const input = await ctx.body(MoodDayInput);
+  const tz = ctx.user.timezone;
+  const today = localDate(new Date(), tz);
+  if (input.date > today) throw badRequest("You can't check in for a future day");
+  const data = await ctx.db(async (db) => {
+    const { start, end } = dayRangeUtc(input.date, tz);
+    await db.query('DELETE FROM mood_entries WHERE logged_at >= $1 AND logged_at < $2', [start, end]);
+    if (input.mood === null) return null;
+    const at = input.date === today ? new Date() : atLocalTime(input.date, '12:00', tz);
+    return camel((await db.one('INSERT INTO mood_entries (user_id, mood, logged_at) VALUES ($1,$2,$3) RETURNING *', [ctx.user.id, input.mood, at]))!);
+  });
+  return { data };
+});
+
+// ---------- daily check-ins (morning sleep tap) ----------
+export async function getCheckin(db: Db, date: string): Promise<DailyCheckin> {
+  const row = await db.one<{ sleep: number | null }>('SELECT sleep FROM daily_checkins WHERE checkin_date = $1', [date]);
+  return { date, sleep: row?.sleep ?? null };
+}
+
+route('checkinGet', ['GET'], 'checkins', async (ctx) => {
+  const date = IsoDate.parse(ctx.query.get('date') ?? localDate(new Date(), ctx.user.timezone));
+  return { data: await ctx.db((db) => getCheckin(db, date)) };
+});
+
+route('checkinPut', ['PUT'], 'checkins', async (ctx) => {
+  const input = await ctx.body(CheckinInput);
+  if (input.date > localDate(new Date(), ctx.user.timezone)) throw badRequest("You can't check in for a future day");
+  const data = await ctx.db(async (db) => {
+    await db.query(
+      `INSERT INTO daily_checkins (user_id, checkin_date, sleep) VALUES ($1,$2,$3)
+       ON CONFLICT (user_id, checkin_date) DO UPDATE SET sleep = EXCLUDED.sleep`,
+      [ctx.user.id, input.date, input.sleep],
+    );
+    return getCheckin(db, input.date);
+  });
+  return { data };
 });

@@ -41,6 +41,20 @@ route('notificationsReadAll', ['POST'], 'notifications/read-all', async (ctx) =>
   await ctx.db((db) => db.query('UPDATE notifications SET read_at = now() WHERE read_at IS NULL'));
 });
 
+/** Dismiss one notification. The reminder itself (and the diary, which reads fire history) is untouched. */
+route('notificationsDelete', ['DELETE'], 'notifications/{id}', async (ctx) => {
+  const id = uuidParam(ctx);
+  await ctx.db(async (db) => {
+    if (!(await db.query('DELETE FROM notifications WHERE id = $1 RETURNING id', [id])).length) throw notFound('Notification');
+  });
+});
+
+/** Clear the inbox. */
+route('notificationsClear', ['POST'], 'notifications/clear', async (ctx) => {
+  const n = await ctx.db((db) => db.query('DELETE FROM notifications RETURNING id'));
+  return { data: { cleared: n.length } };
+});
+
 interface DueRow {
   id: string;
   user_id: string;

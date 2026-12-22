@@ -1,8 +1,9 @@
 import { z } from 'zod';
-import { IsoDate, TaskInput, TaskPatch, dayRangeUtc, atLocalTime, freeSlots, type Task } from '@lp/shared';
+import { IsoDate, MAX_MUST_DO, ReminderInput, TaskInput, TaskPatch, dayRangeUtc, atLocalTime, freeSlots, type Task } from '@lp/shared';
 import { route, uuidParam } from '../core/http';
 import { buildUpdate, camel, camelAll, type Db } from '../core/db';
-import { notFound } from '../core/errors';
+import { badRequest, conflict, notFound } from '../core/errors';
+import { createReminder } from './reminders';
 import { eventOccurrences } from './calendar';
 import { getPreferences } from './me';
 
@@ -18,13 +19,51 @@ const COLS = {
   status: 'status',
 };
 
-export async function createTask(db: Db, userId: string, input: TaskInput): Promise<Task> {
+/** Attach `remind` (does a "remind me" reminder exist?) to task rows. */
+export async function withRemind(db: Db, rows: Record<string, unknown>[]): Promise<Task[]> {
+  const tasks = camelAll<Task>(rows);
+  if (!tasks.length) return tasks;
+  const linked = new Set(
+    (await db.query<{ task_id: string }>('SELECT task_id FROM reminders WHERE task_id = ANY($1::uuid[])', [tasks.map((t) => t.id)])).map((r) => r.task_id),
+  );
+  return tasks.map((t) => ({ ...t, remind: linked.has(t.id) }));
+}
+
+/** At most MAX_MUST_DO pending "must do today" tasks. */
+async function assertMustDoRoom(db: Db, exceptId: string | null) {
+  const n = (await db.one<{ n: number }>("SELECT count(*)::int AS n FROM tasks WHERE status = 'pending' AND is_top_priority AND ($1::uuid IS NULL OR id <> $1)", [exceptId]))!.n;
+  if (n >= MAX_MUST_DO) throw conflict(`You already have ${MAX_MUST_DO} must-dos — finish or unstar one first.`);
+}
+
+/**
+ * Keep a task's own reminder in step with it: one reminder at the due time while the task is
+ * pending and due in the future. `want` undefined keeps whatever the task had.
+ */
+async function syncTaskReminder(db: Db, userId: string, tz: string, task: Task, want: boolean | undefined) {
+  const had = !!(await db.one('SELECT 1 FROM reminders WHERE task_id = $1 LIMIT 1', [task.id]));
+  const desired = want ?? had;
+  if (want === true && !task.dueAt) throw badRequest('Pick a due date and time so I know when to remind you.');
+  await db.query('DELETE FROM reminders WHERE task_id = $1', [task.id]);
+  if (!desired || task.status !== 'pending' || !task.dueAt) return;
+  const at = new Date(task.dueAt);
+  if (at.getTime() <= Date.now()) {
+    if (want === true) throw badRequest('That due time has passed — pick a later time to be reminded.');
+    return;
+  }
+  const r = await createReminder(db, userId, tz, ReminderInput.parse({ title: task.title, startAt: at.toISOString(), rrule: null, priority: task.priority }));
+  await db.query('UPDATE reminders SET task_id = $2 WHERE id = $1', [r.id, task.id]);
+}
+
+export async function createTask(db: Db, userId: string, input: TaskInput, tz = 'UTC'): Promise<Task> {
+  if (input.isTopPriority && input.status !== 'completed') await assertMustDoRoom(db, null);
   const row = await db.one(
     `INSERT INTO tasks (user_id, title, description, priority, category, due_at, estimate_minutes, scheduled_start, is_top_priority, status, completed_at)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, CASE WHEN $10 = 'completed' THEN now() END) RETURNING *`,
     [userId, input.title, input.description ?? null, input.priority, input.category, input.dueAt ?? null, input.estimateMinutes ?? null, input.scheduledStart ?? null, input.isTopPriority, input.status],
   );
-  return camel<Task>(row!);
+  const task = camel<Task>(row!);
+  if (input.remind) await syncTaskReminder(db, userId, tz, task, true);
+  return (await withRemind(db, [row!]))[0]!;
 }
 
 export async function findDuplicateTask(db: Db, title: string) {
@@ -87,20 +126,24 @@ route('tasksList', ['GET'], 'tasks', async (ctx) => {
        LIMIT ${q.pageSize} OFFSET ${(q.page - 1) * q.pageSize}`,
       params,
     );
-    return { total, items: camelAll<Task>(rows) };
+    return { total, items: await withRemind(db, rows) };
   });
   return { data: result.items, meta: { page: q.page, pageSize: q.pageSize, total: result.total } };
 });
 
 route('tasksCreate', ['POST'], 'tasks', async (ctx) => {
   const input = await ctx.body(TaskInput);
-  return { status: 201, data: await ctx.db((db) => createTask(db, ctx.user.id, input)) };
+  return { status: 201, data: await ctx.db((db) => createTask(db, ctx.user.id, input, ctx.user.timezone)) };
 });
 
 route('tasksUpdate', ['PUT'], 'tasks/{id}', async (ctx) => {
   const id = uuidParam(ctx);
   const input = await ctx.body(TaskPatch);
   const data = await ctx.db(async (db) => {
+    if (input.isTopPriority === true) {
+      const cur = await db.one<{ is_top_priority: boolean; status: string }>('SELECT is_top_priority, status FROM tasks WHERE id = $1', [id]);
+      if (cur && !cur.is_top_priority && cur.status === 'pending' && input.status !== 'completed') await assertMustDoRoom(db, id);
+    }
     const { sql, values } = buildUpdate(input, COLS, 2);
     const extra =
       input.status === 'completed'
@@ -112,7 +155,12 @@ route('tasksUpdate', ['PUT'], 'tasks/{id}', async (ctx) => {
       ? await db.one(`UPDATE tasks SET ${sql}${extra} WHERE id = $1 RETURNING *`, [id, ...values])
       : await db.one('SELECT * FROM tasks WHERE id = $1', [id]);
     if (!row) throw notFound('Task');
-    return camel<Task>(row);
+    // A task planned from a goal step finishes (or reopens) that step.
+    const milestoneId = (row as { milestone_id?: string | null }).milestone_id;
+    if (milestoneId && input.status === 'completed') await db.query('UPDATE goal_milestones SET done = true, done_at = coalesce(done_at, now()) WHERE id = $1', [milestoneId]);
+    if (milestoneId && input.status === 'pending') await db.query('UPDATE goal_milestones SET done = false, done_at = NULL WHERE id = $1', [milestoneId]);
+    await syncTaskReminder(db, ctx.user.id, ctx.user.timezone, camel<Task>(row), input.remind);
+    return (await withRemind(db, [row]))[0]!;
   });
   return { data };
 });

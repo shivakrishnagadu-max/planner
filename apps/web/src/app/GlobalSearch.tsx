@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { BookHeart, Bell, CalendarDays, CheckSquare, Images, Mountain, Repeat, Search } from 'lucide-react';
+import { BookHeart, Bell, CalendarDays, CheckSquare, Images, Mountain, Repeat, Search, Wallet } from 'lucide-react';
 import { api, qs } from '@/lib/api';
 import { useUi } from '@/lib/store';
 import { Modal, Spinner } from '@/components/ui';
@@ -13,7 +13,7 @@ interface Hit {
   subtitle: string;
   href: string;
 }
-const ICONS: Record<string, React.ElementType> = { event: CalendarDays, task: CheckSquare, reminder: Bell, diary: BookHeart, photo: Images, goal: Mountain, habit: Repeat };
+const ICONS: Record<string, React.ElementType> = { event: CalendarDays, task: CheckSquare, reminder: Bell, diary: BookHeart, photo: Images, goal: Mountain, habit: Repeat, expense: Wallet };
 
 export function useDebounced<T>(value: T, ms = 300) {
   const [v, setV] = useState(value);

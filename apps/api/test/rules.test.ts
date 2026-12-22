@@ -85,6 +85,18 @@ describe('assistant rule parser', () => {
     expect(p('Add task buy groceries')).toMatchObject({ intent: 'create_task', title: 'Buy groceries' });
   });
 
+  it('understands "in/after N minutes" reminders and keeps the title clean', () => {
+    const r = p('Remind me to play songs after 10 minutes');
+    expect(r).toMatchObject({ intent: 'create_reminder', title: 'Play songs', rrule: null });
+    if (r.intent !== 'create_reminder') throw new Error('expected reminder');
+    expect(new Date(r.at).getTime() - now.getTime()).toBe(10 * 60_000);
+    const h = p('remind me in half an hour to call Sam');
+    expect(h).toMatchObject({ intent: 'create_reminder', title: 'Call Sam' });
+    if (h.intent === 'create_reminder') expect(new Date(h.at).getTime() - now.getTime()).toBe(30 * 60_000);
+    // A clarifying answer that repeats the phrase doesn't end up in the title twice.
+    expect(p('Remind me to play songs after 10 minutes after 10 minutes')).toMatchObject({ title: 'Play songs' });
+  });
+
   it('returns unknown for gibberish', () => {
     expect(p('purple elephants dance').intent).toBe('unknown');
   });
@@ -130,5 +142,51 @@ describe('multi-task messages', () => {
     const r = pm('tomorrow I have to finish the report, plan it');
     expect(titles('tomorrow I have to finish the report, plan it')).toEqual(['Finish the report']);
     expect(r.planDate).toBe('2026-12-18');
+  });
+});
+
+describe('spending', () => {
+  const expense = (t: string) => {
+    const i = p(t);
+    if (i.intent !== 'log_expense') throw new Error(`expected log_expense, got ${JSON.stringify(i)}`);
+    return i;
+  };
+
+  it('logs common spending phrases', () => {
+    expect(expense('I spent 250 on groceries')).toMatchObject({ amount: 250, description: 'Groceries' });
+    expect(expense('paid ₹1,200 for the electricity bill')).toMatchObject({ amount: 1200, description: 'Electricity bill' });
+    expect(expense('bought milk for 60')).toMatchObject({ amount: 60, description: 'Milk' });
+    expect(expense('lunch cost 349.50')).toMatchObject({ amount: 349.5, description: 'Lunch' });
+    expect(expense('spent 1.5k on shoes')).toMatchObject({ amount: 1500, description: 'Shoes' });
+  });
+
+  it('picks up payment method, tags and past dates', () => {
+    const e = expense('yesterday I paid 300 for a cab via UPI, tag it travel');
+    expect(e).toMatchObject({ amount: 300, description: 'Cab', paymentMethod: 'upi', tags: ['travel'] });
+    expect(localDate(new Date(e.spentAt!), tz)).toBe('2026-12-16');
+    expect(expense('spent 120 on coffee #treats').tags).toEqual(['treats']);
+  });
+
+  it('does not log future or imperative payments as spending', () => {
+    expect(p('pay rent at 9 AM tomorrow').intent).toBe('create_reminder');
+    expect(p('I need to pay 500 for school fees').intent).toBe('create_task');
+  });
+
+  it('splits several expenses in one message', () => {
+    const r = parseCommands('yesterday I spent 200 on lunch and 300 on the cab', { now, timeZone: tz });
+    expect(r.intents.map((i) => (i.intent === 'log_expense' ? [i.description, i.amount] : i.intent))).toEqual([
+      ['Lunch', 200],
+      ['Cab', 300],
+    ]);
+    const tagged = parseCommands('yesterday I spent 200 on lunch and 300 on the cab, tag it food', { now, timeZone: tz });
+    expect(tagged.intents.map((i) => (i.intent === 'log_expense' ? [i.description, i.tags, localDate(new Date(i.spentAt!), tz)] : i.intent))).toEqual([
+      ['Lunch', ['food'], '2026-12-16'],
+      ['Cab', ['food'], '2026-12-16'],
+    ]);
+  });
+
+  it('answers spending questions', () => {
+    expect(p('How much did I spend this month?')).toMatchObject({ intent: 'query_spending', period: 'month', tag: null });
+    expect(p('how much did I spend on food last month')).toMatchObject({ intent: 'query_spending', period: 'last_month', tag: 'food' });
   });
 });

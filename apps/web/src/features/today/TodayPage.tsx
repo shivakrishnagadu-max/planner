@@ -1,0 +1,275 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { AnimatePresence } from 'framer-motion';
+import { Bell, CalendarDays, Clock, HeartPulse, ListChecks, Plus, Repeat, Sparkles, Wallet } from 'lucide-react';
+import { toast } from 'sonner';
+import { dayRangeUtc, formatMoney, toWallClock, type DashboardData, type EventOccurrence, type Reminder, type Task } from '@lp/shared';
+import { api, qs } from '@/lib/api';
+import { qk, useInvalidate, useMe } from '@/hooks/useMe';
+import { atLocalTime, fmtDate, fmtTime, greeting, useTimeZone, useToday } from '@/lib/dates';
+import { Button, Card, CardHeader, Input, ProgressBar, Skeleton } from '@/components/ui';
+import { cn } from '@/lib/cn';
+import { TodayCheckins, TodayHabits } from '@/features/track';
+import { TaskRow } from '@/features/tasks/TasksPage';
+import { TaskDialog } from '@/features/tasks/TaskDialog';
+import { PlanDialog } from './PlanDialog';
+
+interface ScheduleItem {
+  key: string;
+  at: Date;
+  end?: Date;
+  title: string;
+  kind: 'event' | 'task' | 'reminder';
+}
+
+function TodayTasks({ date }: { date: string }) {
+  const tz = useTimeZone();
+  const invalidate = useInvalidate();
+  const me = useMe();
+  const [title, setTitle] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [open, setOpen] = useState<Task | null>(null);
+  const tasks = useQuery({ queryKey: qk.tasks({ date, status: 'pending', scope: 'today' }), queryFn: () => api.get<Task[]>(`/tasks${qs({ date, status: 'pending' })}`) });
+  const must = useQuery({ queryKey: qk.tasks({ status: 'pending', scope: 'must-do' }), queryFn: async () => (await api.get<Task[]>('/tasks?status=pending&pageSize=200')).filter((t) => t.isTopPriority) });
+
+  const mustDo = must.data ?? [];
+  const rest = (tasks.data ?? []).filter((t) => !t.isTopPriority);
+
+  const add = async () => {
+    if (!title.trim()) return;
+    setAdding(true);
+    try {
+      // "For today": due at the end of the user's day (or the end of the day if that has passed).
+      const end = me.data?.preferences.dayEnd ?? '22:00';
+      let due = atLocalTime(date, end, tz);
+      if (due.getTime() <= Date.now()) due = atLocalTime(date, '23:59', tz);
+      await api.post('/tasks', { title: title.trim(), dueAt: due.toISOString() });
+      setTitle('');
+      invalidate(['tasks']);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader title="To do today" icon={<ListChecks className="h-4 w-4" />} action={<Link to="/plan/tasks" className="text-xs font-semibold text-primary">All tasks</Link>} />
+      {tasks.isLoading || must.isLoading ? (
+        <Skeleton className="h-32" />
+      ) : (
+        <div className="space-y-4">
+          {mustDo.length > 0 && (
+            <div>
+              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">Must do</p>
+              <ul className="space-y-2">
+                <AnimatePresence initial={false}>
+                  {mustDo.map((t) => (
+                    <TaskRow key={t.id} task={t} onOpen={() => setOpen(t)} compact />
+                  ))}
+                </AnimatePresence>
+              </ul>
+            </div>
+          )}
+          {rest.length > 0 && (
+            <div>
+              {mustDo.length > 0 && <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">Also today</p>}
+              <ul className="space-y-2">
+                <AnimatePresence initial={false}>
+                  {rest.map((t) => (
+                    <TaskRow key={t.id} task={t} onOpen={() => setOpen(t)} compact />
+                  ))}
+                </AnimatePresence>
+              </ul>
+            </div>
+          )}
+          {!mustDo.length && !rest.length && <p className="text-sm text-muted">Nothing due today. Star up to three tasks as must-dos to see them here.</p>}
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void add();
+            }}
+          >
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Add something for today…" maxLength={200} aria-label="New task for today" className="h-10" />
+            <Button type="submit" size="icon" loading={adding} aria-label="Add task for today" disabled={!title.trim()}>
+              <Plus className="h-4 w-4" />
+            </Button>
+          </form>
+        </div>
+      )}
+      <TaskDialog open={!!open} task={open} onClose={() => setOpen(null)} />
+    </Card>
+  );
+}
+
+function Schedule({ date, onPlan }: { date: string; onPlan: () => void }) {
+  const tz = useTimeZone();
+  const events = useQuery({ queryKey: qk.events(date, date), queryFn: () => api.get<EventOccurrence[]>(`/calendar/events${qs({ from: date, to: date })}`) });
+  const tasks = useQuery({ queryKey: qk.tasks({ date, status: 'pending', scope: 'today' }), queryFn: () => api.get<Task[]>(`/tasks${qs({ date, status: 'pending' })}`) });
+  const reminders = useQuery({ queryKey: qk.reminders, queryFn: () => api.get<Reminder[]>('/reminders?status=active') });
+  const { start, end } = dayRangeUtc(date, tz);
+
+  const items = useMemo(() => {
+    const out: ScheduleItem[] = [];
+    for (const e of events.data ?? []) if (!e.allDay) out.push({ key: `e${e.id}${e.occurrenceStart}`, at: new Date(e.occurrenceStart), end: new Date(e.occurrenceEnd), title: e.title, kind: 'event' });
+    for (const t of tasks.data ?? []) {
+      if (!t.scheduledStart) continue;
+      const s = new Date(t.scheduledStart);
+      if (s >= start && s < end) out.push({ key: `t${t.id}`, at: s, end: new Date(s.getTime() + (t.estimateMinutes ?? 30) * 60_000), title: t.title, kind: 'task' });
+    }
+    for (const r of reminders.data ?? []) {
+      const at = r.snoozedUntil ?? r.nextFireAt;
+      // A task's own reminder is shown with the task; medicine doses are in Check in.
+      const x = r as Reminder & { taskId?: string | null; medicineId?: string | null };
+      if (at && !x.taskId && !x.medicineId && new Date(at) >= start && new Date(at) < end) out.push({ key: `r${r.id}`, at: new Date(at), title: r.title, kind: 'reminder' });
+    }
+    return out.sort((a, b) => a.at.getTime() - b.at.getTime());
+  }, [events.data, tasks.data, reminders.data, start, end]);
+  const allDay = (events.data ?? []).filter((e) => e.allDay);
+  const now = Date.now();
+
+  return (
+    <Card>
+      <CardHeader
+        title="Schedule"
+        icon={<CalendarDays className="h-4 w-4" />}
+        action={
+          <Button size="sm" variant="soft" onClick={onPlan}>
+            <Sparkles className="h-3.5 w-3.5" /> Plan my day
+          </Button>
+        }
+      />
+      {events.isLoading ? (
+        <Skeleton className="h-24" />
+      ) : (
+        <>
+          {allDay.length > 0 && (
+            <div className="mb-3 flex flex-wrap gap-1.5">
+              {allDay.map((e) => (
+                <span key={e.id} className="rounded-full bg-accent/15 px-2.5 py-1 text-xs font-semibold">
+                  {e.kind === 'birthday' ? '🎂 ' : e.kind === 'anniversary' ? '💝 ' : ''}
+                  {e.title}
+                </span>
+              ))}
+            </div>
+          )}
+          {items.length ? (
+            <ol className="space-y-1.5">
+              {items.map((i) => (
+                <li key={i.key} className={cn('flex items-center gap-3 rounded-xl px-3 py-2', i.kind === 'task' ? 'bg-primary-soft' : 'bg-surface-2', (i.end ?? i.at).getTime() < now && 'opacity-50')}>
+                  <span className="stat w-16 shrink-0 text-xs font-semibold text-muted">{fmtTime(i.at, tz)}</span>
+                  {i.kind === 'event' ? <CalendarDays className="h-3.5 w-3.5 shrink-0" /> : i.kind === 'task' ? <Clock className="h-3.5 w-3.5 shrink-0 text-primary" /> : <Bell className="h-3.5 w-3.5 shrink-0" />}
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{i.title}</span>
+                  {i.end && <span className="shrink-0 text-[11px] text-muted">until {fmtTime(i.end, tz)}</span>}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="text-sm text-muted">{allDay.length ? 'No timed plans.' : 'Nothing scheduled — the day is yours.'}</p>
+          )}
+        </>
+      )}
+    </Card>
+  );
+}
+
+function MoneyToday({ m }: { m: DashboardData['money'] | undefined }) {
+  const navigate = useNavigate();
+  if (!m) return <Skeleton className="h-28" />;
+  const fmt = (n: number) => (m.currency ? formatMoney(n, m.currency) : n.toLocaleString(undefined, { maximumFractionDigits: 2 }));
+  const pct = m.monthBudget ? m.month / m.monthBudget : null;
+  return (
+    <Card>
+      <CardHeader
+        title="Money"
+        icon={<Wallet className="h-4 w-4" />}
+        action={
+          <Button size="sm" variant="soft" onClick={() => navigate('/money?add=1')}>
+            <Plus className="h-3.5 w-3.5" /> Expense
+          </Button>
+        }
+      />
+      <Link to="/money" className="block">
+        <p className="text-sm">
+          <span className="font-bold">{fmt(m.today)}</span> <span className="text-muted">today · </span>
+          <span className="font-bold">{fmt(m.month)}</span> <span className="text-muted">this month</span>
+        </p>
+        {pct !== null && (
+          <>
+            <ProgressBar className="mt-2" value={Math.min(1, pct)} color={pct > 1 ? 'var(--danger)' : pct > 0.8 ? 'var(--warning)' : 'var(--success)'} />
+            <p className={cn('mt-1 text-xs', pct > 1 ? 'font-semibold text-danger' : 'text-muted')}>
+              {pct > 1 ? `${fmt(m.month - m.monthBudget!)} over budget` : `${fmt(m.monthBudget! - m.month)} left this month`}
+            </p>
+          </>
+        )}
+      </Link>
+    </Card>
+  );
+}
+
+export default function TodayPage() {
+  const tz = useTimeZone();
+  const today = useToday();
+  const me = useMe();
+  const [params, setParams] = useSearchParams();
+  const [planDate, setPlanDate] = useState<string | null>(null);
+  const dash = useQuery({ queryKey: qk.dashboard(today), queryFn: () => api.get<DashboardData>(`/dashboard${qs({ date: today })}`), enabled: Boolean(me.data) });
+
+  // Deep link from the assistant: /?date=YYYY-MM-DD&plan=1 opens Plan My Day for that date.
+  useEffect(() => {
+    if (params.get('plan') === '1') {
+      setPlanDate(params.get('date') ?? today);
+      setParams({}, { replace: true });
+    }
+  }, [params, setParams, today]);
+
+  // Same queries as the "To do today" card (shared cache), so the banner and the list always agree.
+  const todays = useQuery({ queryKey: qk.tasks({ date: today, status: 'pending', scope: 'today' }), queryFn: () => api.get<Task[]>(`/tasks${qs({ date: today, status: 'pending' })}`) });
+  const must = useQuery({ queryKey: qk.tasks({ status: 'pending', scope: 'must-do' }), queryFn: async () => (await api.get<Task[]>('/tasks?status=pending&pageSize=200')).filter((t) => t.isTopPriority) });
+  const hour = toWallClock(new Date(), tz).hour;
+  const d = dash.data;
+  const left = todays.data && must.data ? new Set([...todays.data, ...must.data].map((t) => t.id)).size : null;
+  const facts =
+    d && left !== null
+      ? [left ? `${left} thing${left === 1 ? '' : 's'} to do today` : 'Nothing left to do today', d.events.length ? `${d.events.length} event${d.events.length === 1 ? '' : 's'}` : null]
+          .filter(Boolean)
+          .join(' · ')
+      : '';
+
+  return (
+    <div className="space-y-5">
+      <div className="card hero-gradient relative overflow-hidden px-6 py-5 text-white">
+        <div className="[text-shadow:0_1px_3px_rgba(0,0,0,.25)]">
+          <p className="text-sm font-semibold opacity-95">{fmtDate(today)}</p>
+          <h1 className="mt-0.5 text-2xl font-extrabold sm:text-3xl">
+            {greeting(hour)}, {me.data?.profile.displayName?.split(' ')[0] ?? 'friend'}
+          </h1>
+          {facts && <p className="mt-1 text-sm opacity-95">{facts}</p>}
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-4">
+          <TodayTasks date={today} />
+          <Schedule date={today} onPlan={() => setPlanDate(today)} />
+        </div>
+        <div className="min-w-0 space-y-4">
+          <Card>
+            <CardHeader title="Check in" icon={<HeartPulse className="h-4 w-4" />} action={<Link to="/track" className="text-xs font-semibold text-primary">Track</Link>} />
+            <TodayCheckins date={today} />
+          </Card>
+          <Card>
+            <CardHeader title="Habits" icon={<Repeat className="h-4 w-4" />} action={<Link to="/track" className="text-xs font-semibold text-primary">Manage</Link>} />
+            <TodayHabits date={today} />
+          </Card>
+          <MoneyToday m={d?.money} />
+        </div>
+      </div>
+
+      <PlanDialog date={planDate ?? today} open={planDate !== null} onClose={() => setPlanDate(null)} />
+    </div>
+  );
+}

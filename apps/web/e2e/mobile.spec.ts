@@ -7,8 +7,9 @@ test('mobile layout uses bottom navigation', async ({ page }) => {
   await page.getByRole('button', { name: 'Start planning' }).click();
   const nav = page.getByRole('navigation', { name: 'Primary' });
   await expect(nav).toBeVisible();
-  await nav.getByRole('link', { name: 'Diary' }).click();
-  await expect(page).toHaveURL(/\/diary/);
+  await expect(nav.getByRole('link')).toHaveText(['Today', 'Plan', 'Track', 'Money', 'Journal']);
+  await nav.getByRole('link', { name: 'Journal' }).click();
+  await expect(page).toHaveURL(/\/journal/);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(overflow).toBe(false);
 });

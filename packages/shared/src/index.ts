@@ -5,3 +5,6 @@ export * from './recurrence';
 export * from './habits';
 export * from './planner';
 export * from './quotes';
+export * from './money';
+export * from './nlp';
+export * from './eventSuggest';

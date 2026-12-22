@@ -11,7 +11,11 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import {
   AssistantCommandInput,
+  ExpenseInput,
   IsoDate,
+  formatMoney,
+  monthBounds,
+  shiftMonth,
   PlanDayApplyInput,
   PlanDayInput,
   ReminderInput,
@@ -42,6 +46,7 @@ import { createTask, findDuplicateTask, pendingTasks } from '../modules/tasks';
 import { createEvent, eventOccurrences, findDuplicateEvent, findEventConflicts } from '../modules/calendar';
 import { logSleep, logWater, waterDay } from '../modules/health';
 import { addDiaryEntry, loadDay } from '../modules/diary';
+import { createExpense, findDuplicateExpense, getCurrency } from '../modules/money';
 import { getPreferences } from '../modules/me';
 
 // ---------- formatting ----------
@@ -91,6 +96,9 @@ Allowed intents (exact field names):
 - {"intent":"log_water","amountMl":int}
 - {"intent":"log_sleep","bedtime":iso,"wakeTime":iso,"quality":1-5|null}
 - {"intent":"add_diary_entry","date":"YYYY-MM-DD","content":str,"kind":"journal|gratitude|note"}
+- {"intent":"log_expense","amount":number,"description":str,"spentAt":iso|null,"paymentMethod":"cash|card|upi|bank|wallet|other"|null,"tags":[str]}
+    ← only for money already spent ("I spent 250 on groceries", "paid 1200 for electricity"). "tags" only when the user names them.
+- {"intent":"query_spending","period":"today|week|month|last_month|year","tag":str|null}   ← "how much did I spend on food this month?"
 - {"intent":"plan_day","date":"YYYY-MM-DD"}
 - {"intent":"query_pending_tasks"} | {"intent":"query_water","date":"YYYY-MM-DD"} | {"intent":"query_day","date":"YYYY-MM-DD"} | {"intent":"query_events","date":"YYYY-MM-DD"}
 - {"intent":"attach_photo","date":"YYYY-MM-DD"}
@@ -127,6 +135,46 @@ async function extractIntents(text: string, now: Date, tz: string): Promise<Extr
   }
   return { ...parseCommands(text, { now, timeZone: tz }), parser: 'rules' };
 }
+
+// ---------- money helpers ----------
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Tags for a spoken expense: tags the user named (only existing ones — never created implicitly),
+ * else the tags used last time for the same description, else tags whose name appears in it.
+ */
+async function resolveExpenseTags(db: Db, description: string, named: string[] | undefined) {
+  const all = await db.query<{ id: string; name: string }>('SELECT id, name FROM expense_tags WHERE NOT archived');
+  if (named?.length) {
+    const ids: string[] = [];
+    const names: string[] = [];
+    const unknown: string[] = [];
+    for (const n of named) {
+      const t = all.find((x) => x.name.toLowerCase() === n.toLowerCase());
+      if (t) {
+        ids.push(t.id);
+        names.push(t.name);
+      } else unknown.push(n);
+    }
+    return { ids, names, unknown, how: 'named' as const };
+  }
+  const prev = await db.query<{ id: string; name: string }>(
+    `SELECT t.id, t.name FROM expense_tag_links l JOIN expense_tags t ON t.id = l.tag_id
+     WHERE l.expense_id = (SELECT id FROM expenses WHERE lower(description) = lower($1) ORDER BY spent_at DESC LIMIT 1) AND NOT t.archived`,
+    [description],
+  );
+  if (prev.length) return { ids: prev.map((t) => t.id), names: prev.map((t) => t.name), unknown: [], how: 'previous' as const };
+  const d = description.toLowerCase();
+  const hits = all.filter((t) => {
+    const n = t.name.toLowerCase();
+    const stem = n.replace(/(ies|es|s)$/, '');
+    return new RegExp(`\\b${escapeRe(n)}\\b`).test(d) || (stem.length >= 3 && new RegExp(`\\b${escapeRe(stem)}`).test(d));
+  });
+  return { ids: hits.map((t) => t.id), names: hits.map((t) => t.name), unknown: [], how: 'matched' as const };
+}
+
+const METHOD_LABEL: Record<string, string> = { cash: 'Cash', card: 'Card', upi: 'UPI', bank: 'Bank transfer', wallet: 'Wallet', other: 'Other' };
+const money = (n: number, currency: string | null) => (currency ? formatMoney(n, currency) : n.toFixed(2));
 
 // ---------- previews & duplicate checks ----------
 interface Preview {
@@ -198,6 +246,27 @@ async function preview(db: Db, intent: Intent, tz: string): Promise<Preview> {
         warnings: [],
       };
     }
+    case 'log_expense': {
+      const currency = await getCurrency(db);
+      const tags = await resolveExpenseTags(db, intent.description, intent.tags);
+      const when = intent.spentAt ?? new Date().toISOString();
+      const warnings: string[] = [];
+      if (!currency) warnings.push('Pick your currency on the Money page so amounts show correctly.');
+      if (tags.unknown.length) warnings.push(`No tag called ${tags.unknown.map((t) => `“${t}”`).join(', ')} — create it on the Money page first, or save without it.`);
+      const dup = await findDuplicateExpense(db, intent.description, intent.amount, localDate(new Date(when), tz));
+      if (dup) warnings.push(`You already logged “${dup.description}” for this amount on that day.`);
+      return {
+        title: 'Log expense',
+        fields: [
+          { label: 'For', value: intent.description },
+          { label: 'Amount', value: money(intent.amount, currency) },
+          { label: 'Tags', value: tags.names.length ? `${tags.names.join(', ')}${tags.how === 'previous' ? ' (as last time)' : ''}` : 'None' },
+          { label: 'When', value: fmt(when, tz) },
+          ...(intent.paymentMethod ? [{ label: 'Paid by', value: METHOD_LABEL[intent.paymentMethod]! }] : []),
+        ],
+        warnings,
+      };
+    }
     case 'log_water':
       return { title: 'Log water', fields: [{ label: 'Amount', value: `${intent.amountMl} ml` }], warnings: [] };
     case 'add_diary_entry':
@@ -231,6 +300,27 @@ async function execute(db: Db, userId: string, tz: string, intent: Intent): Prom
     case 'log_sleep': {
       const s = await logSleep(db, userId, tz, SleepInput.parse({ bedtime: intent.bedtime, wakeTime: intent.wakeTime }));
       return { message: `Logged ${Math.floor(s.durationMinutes / 60)}h ${s.durationMinutes % 60}m of sleep. Sweet dreams paid off! 😴`, ref: `sleep:${s.id}`, navigateTo: '/health' };
+    }
+    case 'log_expense': {
+      const tags = await resolveExpenseTags(db, intent.description, intent.tags);
+      const e = await createExpense(
+        db,
+        userId,
+        tz,
+        ExpenseInput.parse({
+          amount: intent.amount,
+          description: intent.description,
+          spentAt: intent.spentAt ?? new Date().toISOString(),
+          paymentMethod: intent.paymentMethod ?? null,
+          tagIds: tags.ids,
+        }),
+      );
+      const currency = await getCurrency(db);
+      return {
+        message: `Logged ${money(e.amount, currency)} for “${e.description}”${e.tags.length ? ` · ${e.tags.map((t) => t.name).join(', ')}` : ''}.`,
+        ref: `expense:${e.id}`,
+        navigateTo: '/money?tab=expenses',
+      };
     }
     case 'add_diary_entry': {
       const d = await addDiaryEntry(db, userId, { entryDate: intent.date, content: intent.content, kind: intent.kind, occurredAt: null });
@@ -291,6 +381,57 @@ async function answer(db: Db, userId: string, tz: string, intent: Intent): Promi
         navigateTo: `/calendar?date=${intent.date}`,
       };
     }
+    case 'query_spending': {
+      const today = localDate(new Date(), tz);
+      const month = today.slice(0, 7);
+      const [from, to, label] =
+        intent.period === 'today'
+          ? [today, today, 'today']
+          : intent.period === 'week'
+            ? [addDays(today, -6), today, 'in the last 7 days']
+            : intent.period === 'last_month'
+              ? [monthBounds(shiftMonth(month, -1)).first, monthBounds(shiftMonth(month, -1)).last, 'last month']
+              : intent.period === 'year'
+                ? [`${today.slice(0, 4)}-01-01`, today, 'this year']
+                : [monthBounds(month).first, today, 'this month'];
+      const currency = await getCurrency(db);
+      let tagWhere = '';
+      const params: unknown[] = [from, to];
+      let tagName: string | null = null;
+      if (intent.tag) {
+        const t = await db.one<{ id: string; name: string }>('SELECT id, name FROM expense_tags WHERE lower(name) = lower($1)', [intent.tag]);
+        if (t) {
+          params.push(t.id);
+          tagWhere = 'AND EXISTS (SELECT 1 FROM expense_tag_links x WHERE x.expense_id = e.id AND x.tag_id = $3)';
+          tagName = t.name;
+        } else {
+          // No such tag: fall back to matching the description.
+          params.push(`%${intent.tag}%`);
+          tagWhere = 'AND e.description ILIKE $3';
+          tagName = intent.tag;
+        }
+      }
+      const r = (await db.one<{ total: number; count: number }>(
+        `SELECT coalesce(sum(amount),0) AS total, count(*)::int AS count FROM expenses e WHERE spent_date BETWEEN $1 AND $2 ${tagWhere}`,
+        params,
+      ))!;
+      const top = tagName
+        ? []
+        : await db.query<{ name: string; total: number }>(
+            `SELECT t.name, sum(e.amount) AS total FROM expenses e JOIN expense_tag_links l ON l.expense_id = e.id JOIN expense_tags t ON t.id = l.tag_id
+             WHERE e.spent_date BETWEEN $1 AND $2 GROUP BY t.id ORDER BY total DESC LIMIT 3`,
+            [from, to],
+          );
+      const what = tagName ? ` on ${tagName}` : '';
+      return {
+        kind: 'answer',
+        message: r.count
+          ? `You spent ${money(r.total, currency)}${what} ${label} across ${r.count} expense${r.count > 1 ? 's' : ''}.${top.length ? `\nTop tags: ${top.map((t) => `${t.name} ${money(t.total, currency)}`).join(' · ')}` : ''}`
+          : `No spending${what} recorded ${label}.`,
+        parser: 'rules',
+        navigateTo: '/money',
+      };
+    }
     case 'plan_day':
       return { kind: 'navigate', message: `Let's plan ${fmtDate(intent.date)}. I'll suggest a schedule for you to review.`, navigateTo: `/my-day?date=${intent.date}&plan=1`, parser: 'rules' };
     case 'attach_photo':
@@ -321,7 +462,8 @@ async function confirmBatch(db: Db, userId: string, tz: string, writes: Intent[]
     items.push({ title: p.title || 'Save', fields: p.fields, warnings: p.warnings });
   }
   const token = sign({ u: userId, n: randomUUID(), e: Date.now() + 10 * 60_000, i: unique, ...(planDate ? { p: planDate } : {}) });
-  const what = unique.every((i) => i.intent === 'create_task') ? `${unique.length} task${unique.length > 1 ? 's' : ''}` : `${unique.length} item${unique.length > 1 ? 's' : ''}`;
+  const noun = unique.every((i) => i.intent === 'create_task') ? 'task' : unique.every((i) => i.intent === 'log_expense') ? 'expense' : 'item';
+  const what = `${unique.length} ${noun}${unique.length > 1 ? 's' : ''}`;
   const plan = planDate ? ` Then I'll open Plan My Day for ${fmtDate(planDate)} so you can review a schedule.` : '';
   return {
     kind: 'confirm',
@@ -415,10 +557,13 @@ route(
           ? results[0]!.message
           : chosen.every((i) => i.intent === 'create_task')
             ? `Added ${results.length} tasks:\n${chosen.map((i) => `• ${'title' in i ? i.title : ''}`).join('\n')}`
-            : `Saved ${results.length} items:\n${results.map((r) => `• ${r.message}`).join('\n')}`;
+            : chosen.every((i) => i.intent === 'log_expense')
+              ? `Logged ${results.length} expenses:\n${results.map((r) => `• ${r.message.replace(/^Logged /, '')}`).join('\n')}`
+              : `Saved ${results.length} items:\n${results.map((r) => `• ${r.message}`).join('\n')}`;
       if (payload.p)
         return { kind: 'navigate', message: `${message}\n\nOpening Plan My Day for ${fmtDate(payload.p)} — review the suggested schedule before saving it.`, navigateTo: `/my-day?date=${payload.p}&plan=1`, parser: 'rules' };
-      const navigateTo = results.length === 1 ? results[0]!.navigateTo : chosen.every((i) => i.intent === 'create_task') ? '/tasks' : undefined;
+      const navigateTo =
+        results.length === 1 ? results[0]!.navigateTo : chosen.every((i) => i.intent === 'create_task') ? '/tasks' : chosen.every((i) => i.intent === 'log_expense') ? '/money?tab=expenses' : undefined;
       return { kind: 'done', message, navigateTo, parser: 'rules' };
     });
     return { data };

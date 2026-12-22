@@ -19,6 +19,7 @@ import {
   dayRangeUtc,
   eachDate,
   expandOccurrences,
+  formatMoney,
   isScheduledOn,
   localDate,
   localTime,
@@ -77,41 +78,10 @@ async function rawTimeline(db: Db, date: string, tz: string, photos: Photo[]): P
   for (const t of await q('SELECT id, title, completed_at, category FROM tasks WHERE completed_at >= $1 AND completed_at < $2')) {
     items.push({ sourceType: 'task', sourceId: t.id, at: t.completed_at, label: `Completed “${t.title}”`, detail: t.category, origin: 'auto' });
   }
-  for (const r of await q(
-    `SELECT j.id, r.title, j.scheduled_for FROM notification_jobs j JOIN reminders r ON r.id = j.reminder_id
-     WHERE j.scheduled_for >= $1 AND j.scheduled_for < $2 AND r.medicine_id IS NULL`,
-  )) {
-    items.push({ sourceType: 'reminder', sourceId: r.id, at: r.scheduled_for, label: `Reminder: ${r.title}`, detail: null, origin: 'auto' });
-  }
-  for (const w of await q('SELECT id, amount_ml, logged_at FROM water_logs WHERE logged_at >= $1 AND logged_at < $2')) {
-    items.push({ sourceType: 'water', sourceId: w.id, at: w.logged_at, label: `Drank ${w.amount_ml} ml of water`, detail: null, origin: 'auto' });
-  }
-  for (const s of await q('SELECT id, bedtime, wake_time, quality FROM sleep_logs WHERE (wake_time >= $1 AND wake_time < $2) OR (bedtime >= $1 AND bedtime < $2)')) {
-    const mins = Math.round((s.wake_time.getTime() - s.bedtime.getTime()) / 60_000);
-    if (s.wake_time >= start && s.wake_time < end)
-      items.push({
-        sourceType: 'sleep_wake',
-        sourceId: s.id,
-        at: s.wake_time,
-        label: 'Woke up',
-        detail: `Slept ${Math.floor(mins / 60)}h ${mins % 60}m${s.quality ? ` · quality ${s.quality}/5` : ''}`,
-        origin: 'auto',
-      });
-    if (s.bedtime >= start && s.bedtime < end) items.push({ sourceType: 'sleep_bed', sourceId: s.id, at: s.bedtime, label: 'Went to bed', detail: null, origin: 'auto' });
-  }
-  for (const m of await q(
-    'SELECT l.id, l.status, l.logged_at, m.name, m.dosage FROM medicine_logs l JOIN medicines m ON m.id = l.medicine_id WHERE l.logged_at >= $1 AND l.logged_at < $2',
-  )) {
-    items.push({ sourceType: 'medicine', sourceId: m.id, at: m.logged_at, label: `${m.status === 'taken' ? 'Took' : 'Skipped'} ${m.name}`, detail: m.dosage, origin: 'auto' });
-  }
-  for (const h of await db.query<Record<string, any>>('SELECT l.id, l.created_at, h.name FROM habit_logs l JOIN habits h ON h.id = l.habit_id WHERE l.log_date = $1', [date])) {
-    items.push({ sourceType: 'habit', sourceId: h.id, at: sameDay(h.created_at), label: `Kept habit: ${h.name}`, detail: null, origin: 'auto' });
-  }
+  // Quiet diary: only memorable items get a line. Water, sleep, medicines, habits, mood, reminders
+  // and spending are summarised from `dayStats` in one line instead of one entry per log.
   for (const p of photos) {
     items.push({ sourceType: 'photo', sourceId: p.id, at: sameDay(new Date(p.createdAt)), label: p.caption ? `Photo: ${p.caption}` : 'Added a photo', detail: p.category, origin: 'auto', thumbUrl: p.thumbUrl });
-  }
-  for (const m of await q('SELECT id, mood, note, logged_at FROM mood_entries WHERE logged_at >= $1 AND logged_at < $2')) {
-    items.push({ sourceType: 'mood', sourceId: m.id, at: m.logged_at, label: `Feeling ${MOOD[m.mood]?.toLowerCase()} (${m.mood}/5)`, detail: m.note, origin: 'auto' });
   }
   for (const g of await q('SELECT id, title, achieved_at FROM goals WHERE achieved_at >= $1 AND achieved_at < $2')) {
     items.push({ sourceType: 'goal', sourceId: g.id, at: g.achieved_at, label: `🏆 Achieved goal: ${g.title}`, detail: null, origin: 'auto' });
@@ -173,7 +143,13 @@ export async function dayStats(db: Db, userId: string, date: string, tz: string)
       (SELECT count(*) FROM medicine_logs WHERE logged_at >= $1 AND logged_at < $2 AND status = 'taken')::int AS med_taken,
       (SELECT count(*) FROM medicine_logs WHERE logged_at >= $1 AND logged_at < $2 AND status = 'skipped')::int AS med_skipped,
       (SELECT count(*) FROM photos WHERE taken_on = $3)::int AS photos,
-      (SELECT round(avg(mood)) FROM mood_entries WHERE logged_at >= $1 AND logged_at < $2)::int AS mood`,
+      (SELECT round(avg(mood)) FROM mood_entries WHERE logged_at >= $1 AND logged_at < $2)::int AS mood,
+      (SELECT sleep FROM daily_checkins WHERE checkin_date = $3)::int AS sleep_rating,
+      (SELECT sleep_minutes FROM daily_checkins WHERE checkin_date = $3)::int AS sleep_hours_minutes,
+      (SELECT coalesce(sum(minutes), 0) FROM activity_logs WHERE log_date = $3 AND kind = 'meditation')::int AS meditation,
+      (SELECT coalesce(sum(minutes), 0) FROM activity_logs WHERE log_date = $3 AND kind IN ('walk', 'exercise'))::int AS active,
+      (SELECT count(*) FROM meal_logs WHERE log_date = $3)::int AS meals,
+      (SELECT coalesce(sum(amount), 0) FROM expenses WHERE spent_date = $3) AS spent`,
     [start, end, date],
   ))!;
   const habits = await db.query<{ frequency: 'daily' | 'weekly' | 'custom'; days_of_week: number[] | null; created_at: Date }>(
@@ -183,7 +159,11 @@ export async function dayStats(db: Db, userId: string, date: string, tz: string)
   return {
     waterMl: r.water ?? 0,
     waterGoalMl: prefs.waterGoalMl,
-    sleepMinutes: r.sleep ?? null,
+    // Exact bed/wake times win; otherwise the hours set with the moon on the Track page.
+    sleepMinutes: r.sleep ?? r.sleep_hours_minutes ?? null,
+    meditationMinutes: r.meditation ?? 0,
+    activeMinutes: r.active ?? 0,
+    meals: r.meals ?? 0,
     sleepQuality: r.sleep_quality ?? null,
     tasksCompleted: r.tasks_done ?? 0,
     tasksPending: r.tasks_pending ?? 0,
@@ -193,6 +173,9 @@ export async function dayStats(db: Db, userId: string, date: string, tz: string)
     medicinesSkipped: r.med_skipped ?? 0,
     photos: r.photos ?? 0,
     mood: r.mood ?? null,
+    sleepRating: r.sleep_rating ?? null,
+    spent: Math.round(Number(r.spent ?? 0) * 100) / 100,
+    currency: prefs.currency,
   };
 }
 
@@ -223,15 +206,17 @@ export async function loadDay(db: Db, userId: string, date: string, tz: string):
 function templateSummary(day: DiaryDay, tz: string): string {
   const s = day.stats;
   const visible = day.timeline.filter((t) => !t.hidden);
-  if (!visible.length && !day.entries.length) return 'Nothing was recorded for this day yet. Add a journal note, a photo or log your water and sleep, and your diary will fill in.';
+  if (!visible.length && !day.entries.length) return 'Nothing was recorded for this day yet. Add a journal note or a photo, and your diary will fill in.';
   const parts: string[] = [];
   const events = visible.filter((t) => t.sourceType === 'event');
   const tasks = visible.filter((t) => t.sourceType === 'task');
-  if (s.sleepMinutes) parts.push(`You slept ${Math.floor(s.sleepMinutes / 60)}h ${s.sleepMinutes % 60}m${s.sleepQuality ? ` (quality ${s.sleepQuality}/5)` : ''}.`);
+  if (s.sleepRating) parts.push(`You slept ${['', 'roughly', 'okay', 'well'][s.sleepRating]}.`);
+  else if (s.sleepMinutes) parts.push(`You slept ${Math.floor(s.sleepMinutes / 60)}h ${s.sleepMinutes % 60}m.`);
   if (events.length) parts.push(`On your calendar: ${events.map((e) => (e.at ? `${e.label} at ${localTime(new Date(e.at), tz)}` : e.label)).join('; ')}.`);
   if (tasks.length) parts.push(`You completed ${tasks.length} task${tasks.length > 1 ? 's' : ''}: ${tasks.map((t) => t.label.replace(/^Completed /, '')).join(', ')}.`);
   if (s.tasksPending) parts.push(`${s.tasksPending} task${s.tasksPending > 1 ? 's are' : ' is'} still pending.`);
-  if (s.waterMl) parts.push(`You drank ${s.waterMl} ml of water (${Math.round((s.waterMl / s.waterGoalMl) * 100)}% of your goal).`);
+  if (s.waterMl) parts.push(`You drank ${s.waterMl} ml of water.`);
+  if (s.spent) parts.push(`You spent ${formatMoney(s.spent, s.currency)}.`);
   if (s.habitsDone) parts.push(`You kept ${s.habitsDone} habit${s.habitsDone > 1 ? 's' : ''}${s.habitsScheduled ? ` of ${s.habitsScheduled} scheduled` : ''}.`);
   if (s.medicinesTaken || s.medicinesSkipped) parts.push(`Medicines: ${s.medicinesTaken} taken${s.medicinesSkipped ? `, ${s.medicinesSkipped} skipped` : ''}.`);
   if (s.photos) parts.push(`You saved ${s.photos} photo${s.photos > 1 ? 's' : ''} to your memories.`);
@@ -449,7 +434,7 @@ route('diaryYear', ['GET'], 'diary/year/{year}', async (ctx) => {
     const goals = (await loadGoals(db)).filter((g) => g.achievedAt && localDate(new Date(g.achievedAt), tz).startsWith(String(year)));
     const milestones = camelAll(await db.query("SELECT m.title, m.done_at, g.title AS goal_title FROM goal_milestones m JOIN goals g ON g.id = m.goal_id WHERE m.done_at >= $1 AND m.done_at < $2 ORDER BY m.done_at", [start, end]));
     const habitTo = to < today ? to : today;
-    const habits = (await habitsWithProgress(db, habitTo, from, habitTo)).map((h) => ({ name: h.name, color: h.color, daysDone: h.doneDates.length, bestStreak: h.streak.best, unit: h.streak.unit }));
+    const habits = (await habitsWithProgress(db, habitTo, from, habitTo)).map((h) => ({ name: h.name, color: h.color, daysDone: h.doneDates.length }));
     const memorable = camelAll<DiaryEntry>(
       await db.query("SELECT * FROM diary_entries WHERE entry_date BETWEEN $1 AND $2 AND kind IN ('journal','gratitude') ORDER BY length(content) DESC LIMIT 8", [from, to]),
     );

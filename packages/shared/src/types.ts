@@ -18,6 +18,32 @@ export interface Preferences {
   dayEnd: string;
   browserNotifications: boolean;
   inAppNotifications: boolean;
+  /** ISO 4217 code for the money tracker; null until the user picks one. */
+  currency: string | null;
+  /** Water tracking is opt-in. */
+  trackWater: boolean;
+}
+
+/** Everything the Track ritual cards show for one day. */
+export interface RitualsDay {
+  date: string;
+  water: { glasses: number; goalGlasses: number; glassMl: number; totalMl: number };
+  meditation: { minutes: number; sessions: number };
+  /** The night ending on `date`; bed/wake are local HH:mm when exact times were logged. */
+  sleep: {
+    minutes: number | null;
+    bed: string | null;
+    wake: string | null;
+    week: { date: string; minutes: number | null; bed: string | null; wake: string | null }[];
+  };
+  meals: { meal: 'breakfast' | 'lunch' | 'dinner'; target: string; eatenAt: string | null; onTime: boolean | null }[];
+  move: { walk: number; exercise: number; goal: number };
+}
+
+export interface DailyCheckin {
+  date: string;
+  /** 1 rough · 2 okay · 3 great */
+  sleep: number | null;
 }
 
 export interface Me {
@@ -70,6 +96,8 @@ export interface Task {
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Has a "remind me" reminder at its due time. */
+  remind?: boolean;
 }
 
 export interface Reminder {
@@ -186,6 +214,8 @@ export interface Milestone {
   done: boolean;
   doneAt: string | null;
   position: number;
+  /** A pending task planned for this step, if any (finishing either finishes both). */
+  task: { id: string; dueAt: string | null } | null;
 }
 
 export interface Photo {
@@ -217,6 +247,7 @@ export type TimelineSource =
   | 'mood'
   | 'goal'
   | 'milestone'
+  | 'expense'
   | 'diary';
 
 export interface TimelineItem {
@@ -267,6 +298,15 @@ export interface DayStats {
   medicinesSkipped: number;
   photos: number;
   mood: number | null;
+  /** Morning check-in: 1 rough · 2 okay · 3 great. */
+  sleepRating: number | null;
+  /** Breathing/meditation minutes, walk + exercise minutes, meals ticked off (Track cards). */
+  meditationMinutes: number;
+  activeMinutes: number;
+  meals: number;
+  /** Money spent that day. */
+  spent: number;
+  currency: string | null;
 }
 
 export interface DiaryDay {
@@ -276,6 +316,94 @@ export interface DiaryDay {
   summary: DailySummary | null;
   stats: DayStats;
   photos: Photo[];
+}
+
+// ---------- money ----------
+export type PaymentMethodId = 'cash' | 'card' | 'upi' | 'bank' | 'wallet' | 'other';
+
+export interface ExpenseTag {
+  id: string;
+  name: string;
+  color: string;
+  emoji: string | null;
+  archived: boolean;
+  /** Number of expenses ever tagged with it. */
+  usage: number;
+  createdAt: string;
+}
+
+export interface Expense {
+  id: string;
+  amount: number;
+  description: string;
+  note: string | null;
+  spentAt: string;
+  spentDate: string;
+  paymentMethod: PaymentMethodId | null;
+  billId: string | null;
+  tags: { id: string; name: string; color: string; emoji: string | null }[];
+  createdAt: string;
+}
+
+export interface Budget {
+  id: string;
+  /** null = overall monthly budget. */
+  tagId: string | null;
+  monthlyLimit: number;
+}
+
+export interface Bill {
+  id: string;
+  name: string;
+  amount: number;
+  frequency: 'weekly' | 'monthly' | 'quarterly' | 'yearly';
+  nextDue: string;
+  tagId: string | null;
+  paymentMethod: PaymentMethodId | null;
+  remindDaysBefore: number | null;
+  active: boolean;
+  /** Paid in the current period (an expense is linked to it since the previous due date). */
+  lastPaidAt: string | null;
+}
+
+export interface MoneyTagStat {
+  tagId: string | null;
+  name: string;
+  color: string;
+  emoji: string | null;
+  total: number;
+  count: number;
+  previousTotal: number;
+  /** Same month-to-date window last month (equals previousTotal for past months). */
+  previousToDate: number;
+  budget: number | null;
+}
+
+export interface MoneySummary {
+  month: string;
+  currency: string | null;
+  isCurrentMonth: boolean;
+  total: number;
+  count: number;
+  /** Same month-to-date window last month, for a fair comparison. */
+  previousToDate: number;
+  previousTotal: number;
+  dailyAverage: number;
+  /** Straight-line estimate for the full month; null for past months. */
+  projected: number | null;
+  today: number;
+  /** Tags can overlap (an expense may carry several), so these may add up to more than `total`. */
+  byTag: MoneyTagStat[];
+  byDay: { date: string; total: number }[];
+  byPaymentMethod: { method: PaymentMethodId | 'unspecified'; total: number }[];
+  months: { month: string; total: number }[];
+  largest: Expense[];
+  overallBudget: { id: string; limit: number; spent: number } | null;
+  upcomingBills: Bill[];
+  /** Bill payments logged in this month. */
+  billsPaid: number;
+  /** Active bills whose due date has already passed (only meaningful for the current month). */
+  billsOverdue: number;
 }
 
 export interface AssistantPreviewField {
@@ -323,4 +451,13 @@ export interface DashboardData {
   habits: { id: string; name: string; color: string | null; icon: string | null; doneToday: boolean; scheduledToday: boolean; streak: number }[];
   pinnedPhotos: Photo[];
   recentDiary: DiaryEntry[];
+  money: {
+    currency: string | null;
+    today: number;
+    month: number;
+    monthBudget: number | null;
+    /** Biggest tag this month. */
+    topTag: { name: string; emoji: string | null; color: string; total: number } | null;
+    nextBill: { id: string; name: string; amount: number; nextDue: string } | null;
+  };
 }

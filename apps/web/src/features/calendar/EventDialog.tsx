@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, Check, ImagePlus, Repeat } from 'lucide-react';
+import { AlertTriangle, Check, ImagePlus, Repeat, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
-import { CalendarEventInput, RRuleString, atLocalTime, type CalendarEvent, type Photo } from '@lp/shared';
+import { CalendarEventInput, RRuleString, addDays, atLocalTime, suggestEvent, type CalendarEvent, type EventSuggestion, type Photo } from '@lp/shared';
 import { api } from '@/lib/api';
-import { fmtDateTime, fromLocalInput, toLocalInput, useTimeZone } from '@/lib/dates';
+import { fmtDate, fmtDateTime, fromLocalInput, toLocalInput, useTimeZone } from '@/lib/dates';
 import { qk, useInvalidate } from '@/hooks/useMe';
 import { Button, ErrorNote, Field, Input, Modal, Select, Switch, Textarea } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -37,7 +37,30 @@ interface Conflict {
   end: string;
 }
 
-export function EventDialog({ open, onClose, event, defaultDate }: { open: boolean; onClose: () => void; event?: CalendarEvent | null; defaultDate: string }) {
+/** `YYYY-MM-DDTHH:mm` + minutes, in wall-clock terms (no time-zone maths needed for a form). */
+function plusMinutes(date: string, hhmm: string, minutes: number) {
+  const total = Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5)) + minutes;
+  const day = addDays(date, Math.floor(total / 1440));
+  const m = ((total % 1440) + 1440) % 1440;
+  return `${day}T${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+type Suggestible = 'kind' | 'category' | 'when' | 'repeat';
+
+export function EventDialog({
+  open,
+  onClose,
+  event,
+  defaultDate,
+  defaults,
+}: {
+  open: boolean;
+  onClose: () => void;
+  event?: CalendarEvent | null;
+  defaultDate: string;
+  /** Pre-selected slot from the calendar grid (`YYYY-MM-DDTHH:mm`, or a date when allDay). */
+  defaults?: { start: string; end: string; allDay?: boolean } | null;
+}) {
   const tz = useTimeZone();
   const invalidate = useInvalidate();
   const [photoIds, setPhotoIds] = useState<string[]>([]);
@@ -45,17 +68,72 @@ export function EventDialog({ open, onClose, event, defaultDate }: { open: boole
   const [conflicts, setConflicts] = useState<Conflict[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  // Fields the user set by hand are never overwritten by title suggestions.
+  const touched = useRef<Set<Suggestible>>(new Set());
+  const base = useRef<FormValues | null>(null);
+  const [suggestion, setSuggestion] = useState<EventSuggestion>({});
 
   const form = useForm<FormValues>({ resolver: zodResolver(FormSchema) });
-  const { register, handleSubmit, reset, watch, setValue, formState } = form;
+  const { register, handleSubmit, reset, watch, setValue, getValues, formState } = form;
   const allDay = watch('allDay');
   const repeat = watch('repeat');
+  const title = watch('title');
+  const touch = (f: Suggestible) => () => touched.current.add(f);
+  const lastStart = useRef<string | null>(null);
+  /**
+   * Switching all-day changes the inputs between `date` and `datetime-local`; the browser clears a
+   * value that doesn't fit the new type. The inputs are keyed on all-day so they remount, and the
+   * form library then writes the stored value into the fresh input.
+   */
+  const setWhen = (isAllDay: boolean, start: string, end: string) => {
+    setValue('allDay', isAllDay);
+    setValue('start', start);
+    setValue('end', end);
+  };
+
+  // Title → suggestions (new events only). Re-applied from the original defaults each time, so
+  // deleting a word like "birthday" also undoes what it filled in.
+  useEffect(() => {
+    if (!open || event || !base.current) return;
+    const t = setTimeout(() => {
+      const sug = suggestEvent(title ?? '', { now: new Date(), timeZone: tz });
+      setSuggestion(sug);
+      const b = base.current!;
+      if (!touched.current.has('kind')) setValue('kind', (sug.kind ?? b.kind) as FormValues['kind']);
+      if (!touched.current.has('category')) setValue('category', (sug.category ?? b.category) as FormValues['category']);
+      if (!touched.current.has('repeat')) {
+        const rule = sug.rrule === undefined ? (b.repeat === 'custom' ? b.customRule : b.repeat) || null : sug.rrule;
+        const preset = presetFor(rule);
+        setValue('repeat', preset);
+        setValue('customRule', preset === 'custom' ? (rule ?? '') : '');
+      }
+      // A slot picked on the calendar is a choice: only words like "5pm" or "for 2 hours" change it,
+      // and taking those words out puts the picked slot back.
+      if (!touched.current.has('when') && defaults && !sug.explicitWhen && !sug.allDay) setWhen(b.allDay, b.start, b.end);
+      else if (!touched.current.has('when')) {
+        const day = sug.date ?? b.start.slice(0, 10);
+        const isAllDay = sug.allDay ?? b.allDay;
+        let start = day;
+        let end = day;
+        if (!isAllDay) {
+          const hhmm = sug.time ?? (b.allDay ? '09:00' : b.start.slice(11, 16));
+          const baseMinutes = b.allDay ? 60 : Math.max(15, Math.round((Date.parse(`${b.end}:00Z`) - Date.parse(`${b.start}:00Z`)) / 60_000));
+          start = `${day}T${hhmm}`;
+          end = plusMinutes(day, hhmm, sug.durationMin ?? baseMinutes);
+        }
+        setWhen(isAllDay, start, end);
+      }
+    }, 200);
+    return () => clearTimeout(t);
+  }, [title, open, event, defaults, tz, setValue]);
 
   useEffect(() => {
     if (!open) return;
     setConflicts(null);
     setError(null);
     setPickPhotos(false);
+    touched.current = new Set();
+    setSuggestion({});
     if (event) {
       reset({
         title: event.title,
@@ -70,22 +148,36 @@ export function EventDialog({ open, onClose, event, defaultDate }: { open: boole
         customRule: presetFor(event.rrule) === 'custom' ? (event.rrule ?? '') : '',
       });
       setPhotoIds(event.photos.map((p) => p.id));
+      base.current = null;
     } else {
-      reset({
+      const initial: FormValues = {
         title: '',
         description: '',
         location: '',
         kind: 'event',
         category: 'personal',
-        allDay: false,
-        start: `${defaultDate}T09:00`,
-        end: `${defaultDate}T10:00`,
+        allDay: defaults?.allDay ?? false,
+        start: defaults?.start ?? `${defaultDate}T09:00`,
+        end: defaults?.end ?? `${defaultDate}T10:00`,
         repeat: '',
         customRule: '',
-      });
+      };
+      base.current = initial;
+      reset(initial);
       setPhotoIds([]);
     }
-  }, [open, event, defaultDate, reset, tz]);
+  }, [open, event, defaultDate, defaults, reset, tz]);
+
+  const filled = [
+    suggestion.kind && suggestion.kind !== 'event' && !touched.current.has('kind') ? suggestion.kind : null,
+    suggestion.category && !touched.current.has('category') ? suggestion.category : null,
+    !touched.current.has('when') && suggestion.allDay ? 'all day' : null,
+    !touched.current.has('when') && suggestion.date ? fmtDate(suggestion.date, { weekday: 'short', day: 'numeric', month: 'short' }) : null,
+    !touched.current.has('when') && suggestion.time && !suggestion.allDay
+      ? new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date(`2000-01-01T${suggestion.time}:00Z`))
+      : null,
+    !touched.current.has('repeat') && suggestion.rrule ? RECURRENCE_PRESETS.find((p) => p.value === suggestion.rrule)?.label.toLowerCase() ?? 'repeats' : null,
+  ].filter((x): x is string => Boolean(x));
 
   const photos = useQuery({
     queryKey: qk.photos({ picker: true }),
@@ -94,16 +186,10 @@ export function EventDialog({ open, onClose, event, defaultDate }: { open: boole
   });
 
   const toggleAllDay = (v: boolean) => {
-    const s = watch('start');
-    const e = watch('end');
-    setValue('allDay', v);
-    if (v) {
-      setValue('start', s.slice(0, 10));
-      setValue('end', e.slice(0, 10));
-    } else {
-      setValue('start', `${s.slice(0, 10)}T09:00`);
-      setValue('end', `${e.slice(0, 10)}T10:00`);
-    }
+    const s = getValues('start');
+    const e = getValues('end');
+    if (v) setWhen(true, s.slice(0, 10), e.slice(0, 10));
+    else setWhen(false, `${s.slice(0, 10)}T09:00`, `${e.slice(0, 10)}T10:00`);
   };
 
   const buildInput = (v: FormValues) => {
@@ -196,12 +282,38 @@ export function EventDialog({ open, onClose, event, defaultDate }: { open: boole
             </ul>
           </div>
         )}
-        <Field label="Title" error={formState.errors.title?.message} className="sm:col-span-2">
-          {(id) => <Input id={id} placeholder="Coffee with Sam" {...register('title')} />}
-        </Field>
+        <div className="sm:col-span-2">
+          <Field label="Title" error={formState.errors.title?.message}>
+            {(id) => <Input id={id} placeholder="Dentist tomorrow 5pm · Mom's birthday · Team standup 10am" autoComplete="off" {...register('title')} />}
+          </Field>
+          {!event && filled.length > 0 && (
+            <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted" aria-live="polite">
+              <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden />
+              <span>Filled in from the title:</span>
+              {filled.map((f) => (
+                <span key={f} className="rounded-full bg-primary-soft px-2 py-0.5 font-semibold capitalize text-primary">
+                  {f}
+                </span>
+              ))}
+              {suggestion.cleanTitle && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    // Keep everything that was filled in, just take the date/time words out of the title.
+                    touched.current = new Set<Suggestible>(['kind', 'category', 'when', 'repeat']);
+                    setValue('title', suggestion.cleanTitle!);
+                  }}
+                  className="cursor-pointer font-semibold text-primary underline-offset-2 hover:underline"
+                >
+                  Tidy title to “{suggestion.cleanTitle}”
+                </button>
+              )}
+            </p>
+          )}
+        </div>
         <Field label="Type">
           {(id) => (
-            <Select id={id} {...register('kind')}>
+            <Select id={id} {...register('kind', { onChange: touch('kind') })}>
               {KINDS.map((k) => (
                 <option key={k} value={k}>
                   {k[0]!.toUpperCase() + k.slice(1)}
@@ -212,7 +324,7 @@ export function EventDialog({ open, onClose, event, defaultDate }: { open: boole
         </Field>
         <Field label="Category">
           {(id) => (
-            <Select id={id} {...register('category')}>
+            <Select id={id} {...register('category', { onChange: touch('category') })}>
               {CATEGORIES.map((c) => (
                 <option key={c} value={c}>
                   {c[0]!.toUpperCase() + c.slice(1)}
@@ -223,17 +335,43 @@ export function EventDialog({ open, onClose, event, defaultDate }: { open: boole
         </Field>
         <div className="flex items-center justify-between rounded-xl bg-surface-2 px-3 py-2 sm:col-span-2">
           <span className="text-sm font-semibold">All-day</span>
-          <Switch checked={Boolean(allDay)} onChange={toggleAllDay} label="All-day event" />
+          <Switch
+            checked={Boolean(allDay)}
+            onChange={(v) => {
+              touched.current.add('when');
+              toggleAllDay(v);
+            }}
+            label="All-day event"
+          />
         </div>
         <Field label="Starts" error={formState.errors.start?.message}>
-          {(id) => <Input id={id} type={allDay ? 'date' : 'datetime-local'} {...register('start')} />}
+          {(id) => (
+            <Input
+              key={allDay ? 'start-date' : 'start-time'}
+              id={id}
+              type={allDay ? 'date' : 'datetime-local'}
+              {...register('start', {
+                onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                  touched.current.add('when');
+                  // Moving the start keeps the length of the event.
+                  const prev = !allDay ? getValues('end') : null;
+                  if (prev && e.target.value.length === 16 && lastStart.current) {
+                    const len = (Date.parse(`${prev}:00Z`) - Date.parse(`${lastStart.current}:00Z`)) / 60_000;
+                    if (len > 0) setValue('end', plusMinutes(e.target.value.slice(0, 10), e.target.value.slice(11, 16), len));
+                  }
+                  lastStart.current = e.target.value;
+                },
+              })}
+              onFocus={(e) => (lastStart.current = e.target.value)}
+            />
+          )}
         </Field>
         <Field label="Ends" error={formState.errors.end?.message}>
-          {(id) => <Input id={id} type={allDay ? 'date' : 'datetime-local'} {...register('end')} />}
+          {(id) => <Input key={allDay ? 'end-date' : 'end-time'} id={id} type={allDay ? 'date' : 'datetime-local'} {...register('end', { onChange: touch('when') })} />}
         </Field>
         <Field label="Repeats">
           {(id) => (
-            <Select id={id} {...register('repeat')}>
+            <Select id={id} {...register('repeat', { onChange: touch('repeat') })}>
               {RECURRENCE_PRESETS.map((p) => (
                 <option key={p.value} value={p.value}>
                   {p.label}

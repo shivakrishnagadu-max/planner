@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { BellRing, Download, Settings, ShieldAlert, Target, User } from 'lucide-react';
+import { BellRing, Download, Palette, Settings, ShieldAlert, Target, User } from 'lucide-react';
+import { ThemePicker } from '@/features/themes/ThemeGalleryPage';
 import { toast } from 'sonner';
-import type { UserProfile } from '@lp/shared';
+import { CURRENCIES, guessCurrency, type UserProfile } from '@lp/shared';
 import { api } from '@/lib/api';
 import { useMe, useUpdatePreferences } from '@/hooks/useMe';
 import { useAuth } from '@/lib/auth';
@@ -96,13 +97,40 @@ export default function SettingsPage() {
         </Card>
 
         <Card>
-          <CardHeader title="Goals & day" icon={<Target className="h-4 w-4" />} />
+          <CardHeader title="Your day" icon={<Target className="h-4 w-4" />} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Daily water goal (ml)">{(id) => <Input id={id} type="number" min={250} max={10000} step={50} defaultValue={p.waterGoalMl} onBlur={(e) => Number(e.target.value) !== p.waterGoalMl && save({ waterGoalMl: Number(e.target.value) })} />}</Field>
-            <Field label="Sleep goal (hours)">{(id) => <Input id={id} type="number" min={3} max={14} step={0.5} defaultValue={p.sleepGoalMinutes / 60} onBlur={(e) => save({ sleepGoalMinutes: Math.round(Number(e.target.value) * 60) })} />}</Field>
             <Field label="My day starts" hint="Used by Plan My Day">{(id) => <Input id={id} type="time" defaultValue={p.dayStart} onBlur={(e) => e.target.value !== p.dayStart && save({ dayStart: e.target.value })} />}</Field>
             <Field label="My day ends">{(id) => <Input id={id} type="time" defaultValue={p.dayEnd} onBlur={(e) => e.target.value !== p.dayEnd && save({ dayEnd: e.target.value })} />}</Field>
+            <Field label="Currency" hint="Used by the Money tracker. Changing it relabels amounts — it doesn't convert them.">
+              {(id) => (
+                <Select id={id} value={p.currency ?? ''} onChange={(e) => e.target.value && save({ currency: e.target.value })}>
+                  {!p.currency && <option value="">Choose…</option>}
+                  {[...new Set([...(p.currency ? [p.currency] : []), guessCurrency(me.data.profile.timezone), ...CURRENCIES])].map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <div className="flex items-center justify-between gap-4 rounded-xl bg-surface-2 px-3 py-2">
+              <div>
+                <p className="text-sm font-semibold">Track water</p>
+                <p className="text-xs text-muted">Adds a “+ glass” button to your check-in</p>
+              </div>
+              <Switch checked={p.trackWater} onChange={(v) => save({ trackWater: v })} label="Track water" />
+            </div>
+            {p.trackWater && (
+              <Field label="Daily water goal (ml)">
+                {(id) => <Input id={id} type="number" min={250} max={10000} step={50} defaultValue={p.waterGoalMl} onBlur={(e) => Number(e.target.value) !== p.waterGoalMl && save({ waterGoalMl: Number(e.target.value) })} />}
+              </Field>
+            )}
           </div>
+        </Card>
+
+        <Card id="themes">
+          <CardHeader title="Theme" icon={<Palette className="h-4 w-4" />} subtitle="Switches instantly and is saved to your account" />
+          <ThemePicker />
         </Card>
 
         <Card>

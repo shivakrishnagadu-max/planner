@@ -2,31 +2,9 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { Link } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
-import {
-  AlertTriangle,
-  Bot,
-  Check,
-  Droplets,
-  Eye,
-  EyeOff,
-  HeartPulse,
-  Images,
-  ListChecks,
-  Mic,
-  MicOff,
-  Moon,
-  Pencil,
-  Pill,
-  RefreshCw,
-  Repeat,
-  RotateCcw,
-  Sparkles,
-  Trash2,
-  Wand2,
-  X,
-} from 'lucide-react';
+import { AlertTriangle, Bot, Check, Eye, EyeOff, Images, Mic, MicOff, Pencil, RefreshCw, RotateCcw, Sparkles, Trash2, Wand2, X } from 'lucide-react';
 import { toast } from 'sonner';
-import type { DailySummary, DiaryDay, DiaryEntry, TimelineItem } from '@lp/shared';
+import { formatMoney, type DailySummary, type DayStats, type DiaryDay, type DiaryEntry, type TimelineItem } from '@lp/shared';
 import { api } from '@/lib/api';
 import { fmtDate, fmtDateTime, fmtDuration, fmtTime, useTimeZone } from '@/lib/dates';
 import { useInvalidate, qk } from '@/hooks/useMe';
@@ -36,37 +14,35 @@ import { Lightbox } from '@/features/memories/Lightbox';
 import { ENTRY_KINDS, MOOD_EMOJI, MOOD_LABEL, SOURCE_META, entryKindMeta, type EntryKind } from './diaryMeta';
 import { useSpeech } from './useSpeech';
 
-// ---------------- Stats ----------------
-function StatChip({ icon, label, value, tone }: { icon: React.ReactNode; label: string; value: string; tone: string }) {
-  return (
-    <div className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-border bg-surface px-3 py-2.5">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white" style={{ background: tone }}>
-        {icon}
-      </span>
-      <div className="min-w-0">
-        <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted">{label}</p>
-        <p className="stat truncate text-sm font-bold">{value}</p>
-      </div>
-    </div>
-  );
+// ---------------- One-line summary ----------------
+const SLEEP_WORDS = ['', 'slept rough', 'slept okay', 'slept well'];
+
+/** "Spent ₹1,250 · slept well · 2 of 3 habits · feeling good" — each part only when there is data. */
+export function daySummaryLine(s: DayStats): string {
+  const parts: string[] = [];
+  if (s.spent > 0) parts.push(`Spent ${formatMoney(s.spent, s.currency)}`);
+  if (s.sleepMinutes) parts.push(`slept ${fmtDuration(s.sleepMinutes)}${s.sleepRating ? ` (${['', 'rough', 'okay', 'well'][s.sleepRating]})` : ''}`);
+  else if (s.sleepRating) parts.push(SLEEP_WORDS[s.sleepRating]!);
+  if (s.waterMl) parts.push(`${Math.round(s.waterMl / 250)} glass${Math.round(s.waterMl / 250) === 1 ? '' : 'es'} of water`);
+  if (s.meditationMinutes) parts.push(`breathed ${s.meditationMinutes} min`);
+  if (s.activeMinutes) parts.push(`moved ${s.activeMinutes} min`);
+  if (s.habitsScheduled) parts.push(`${s.habitsDone} of ${s.habitsScheduled} habit${s.habitsScheduled === 1 ? '' : 's'}`);
+  else if (s.habitsDone) parts.push(`${s.habitsDone} habit${s.habitsDone === 1 ? '' : 's'} done`);
+  if (s.tasksCompleted) parts.push(`${s.tasksCompleted} task${s.tasksCompleted === 1 ? '' : 's'} done`);
+  if (s.medicinesTaken || s.medicinesSkipped) parts.push(`medicines ${s.medicinesTaken} taken${s.medicinesSkipped ? `, ${s.medicinesSkipped} skipped` : ''}`);
+  if (s.mood) parts.push(`feeling ${MOOD_LABEL[s.mood]!.toLowerCase()}`);
+  const line = parts.join(' · ');
+  return line ? line.charAt(0).toUpperCase() + line.slice(1) : '';
 }
 
-function StatsRow({ day }: { day: DiaryDay }) {
-  const s = day.stats;
+function SummaryLine({ day }: { day: DiaryDay }) {
+  const line = daySummaryLine(day.stats);
+  if (!line) return null;
   return (
-    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-      <StatChip icon={<Droplets className="h-4 w-4" />} label="Water" value={`${(s.waterMl / 1000).toFixed(1)} / ${(s.waterGoalMl / 1000).toFixed(1)} L`} tone="var(--c4)" />
-      <StatChip icon={<Moon className="h-4 w-4" />} label="Sleep" value={s.sleepMinutes ? `${fmtDuration(s.sleepMinutes)}${s.sleepQuality ? ` · ${s.sleepQuality}/5` : ''}` : 'Not logged'} tone="var(--c5)" />
-      <StatChip icon={<ListChecks className="h-4 w-4" />} label="Tasks" value={`${s.tasksCompleted} done · ${s.tasksPending} open`} tone="var(--success)" />
-      <StatChip icon={<Repeat className="h-4 w-4" />} label="Habits" value={s.habitsScheduled ? `${s.habitsDone} / ${s.habitsScheduled}` : `${s.habitsDone}`} tone="var(--accent)" />
-      <StatChip icon={<Pill className="h-4 w-4" />} label="Medicines" value={s.medicinesTaken || s.medicinesSkipped ? `${s.medicinesTaken} taken${s.medicinesSkipped ? ` · ${s.medicinesSkipped} skipped` : ''}` : '—'} tone="var(--c2)" />
-      <StatChip
-        icon={s.mood ? <span className="text-base leading-none">{MOOD_EMOJI[s.mood]}</span> : <HeartPulse className="h-4 w-4" />}
-        label="Mood · Photos"
-        value={`${s.mood ? MOOD_LABEL[s.mood] : '—'} · ${s.photos}`}
-        tone="var(--accent-2)"
-      />
-    </div>
+    <p className="rounded-2xl border border-border bg-surface px-4 py-3 text-sm font-medium" aria-label="Day at a glance">
+      {day.stats.mood ? <span className="mr-1.5" aria-hidden>{MOOD_EMOJI[day.stats.mood]}</span> : null}
+      {line}
+    </p>
   );
 }
 
@@ -193,7 +169,7 @@ function Timeline({ day, tz }: { day: DiaryDay; tz: string }) {
         <EmptyState
           icon={<Sparkles className="h-6 w-6" />}
           title="A blank page, full of possibility"
-          text="Log water or sleep, complete a task, add a photo or write a note below — your day will appear here automatically."
+          text="Complete a task, add a photo or write a note below — the moments of your day appear here automatically."
         />
       ) : (
         <ol className="relative" aria-label="Timeline of the day">
@@ -228,8 +204,7 @@ function SummaryCard({ day, tz }: { day: DiaryDay; tz: string }) {
       <CardHeader
         title="Daily summary"
         icon={<Wand2 className="h-5 w-5" />}
-        subtitle={s ? `Generated ${fmtDateTime(s.generatedAt, tz)}` : 'A friendly recap of your day'}
-        action={s ? <Badge tone={s.generator === 'ai' ? 'primary' : 'default'}>{s.generator === 'ai' ? <><Sparkles className="h-3 w-3" /> AI summary</> : <><Bot className="h-3 w-3" /> Auto summary</>}</Badge> : undefined}
+        subtitle={s ? `Written ${fmtDateTime(s.generatedAt, tz)}` : 'A short recap of your day'}
       />
       {s?.stale && (
         <div className="mb-3 flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning" role="status">
@@ -441,7 +416,7 @@ function PhotoStrip({ day }: { day: DiaryDay }) {
         title="Memories"
         icon={<Images className="h-5 w-5" />}
         action={
-          <Link to={`/memories?upload=1&date=${day.date}`} className="text-sm font-semibold text-primary hover:underline">
+          <Link to={`/journal/photos?upload=1&date=${day.date}`} className="text-sm font-semibold text-primary hover:underline">
             + Add photo
           </Link>
         }
@@ -475,11 +450,7 @@ export function DayView({ date, focusComposer }: { date: string; focusComposer: 
   if (q.isLoading)
     return (
       <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-16" />
-          ))}
-        </div>
+        <Skeleton className="h-12" />
         <Skeleton className="h-96" />
       </div>
     );
@@ -488,7 +459,7 @@ export function DayView({ date, focusComposer }: { date: string; focusComposer: 
 
   return (
     <div className="flex flex-col gap-5">
-      <StatsRow day={day} />
+      <SummaryLine day={day} />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-5">
           <Timeline day={day} tz={tz} />

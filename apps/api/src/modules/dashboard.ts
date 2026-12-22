@@ -9,7 +9,34 @@ import { dosesForDate } from './medicines';
 import { habitsWithProgress } from './habits';
 import { toPhotos } from './photos';
 import { getPreferences } from './me';
-import { isScheduledOn } from '@lp/shared';
+import { isScheduledOn, monthBounds, roundMoney } from '@lp/shared';
+import type { Db } from '../core/db';
+
+async function moneySnapshot(db: Db, date: string, currency: string | null): Promise<DashboardData['money']> {
+  const { first, last } = monthBounds(date.slice(0, 7));
+  const totals = (await db.one<{ today: number; month: number }>(
+    'SELECT coalesce(sum(amount) FILTER (WHERE spent_date = $3), 0) AS today, coalesce(sum(amount), 0) AS month FROM expenses WHERE spent_date BETWEEN $1 AND $2',
+    [first, last, date],
+  ))!;
+  const budget = await db.one<{ monthly_limit: number }>('SELECT monthly_limit FROM budgets WHERE tag_id IS NULL');
+  const top = await db.one<{ name: string; emoji: string | null; color: string; total: number }>(
+    `SELECT t.name, t.emoji, t.color, sum(e.amount) AS total FROM expense_tags t
+     JOIN expense_tag_links l ON l.tag_id = t.id JOIN expenses e ON e.id = l.expense_id
+     WHERE e.spent_date BETWEEN $1 AND $2 GROUP BY t.id ORDER BY total DESC LIMIT 1`,
+    [first, last],
+  );
+  const bill = await db.one<{ id: string; name: string; amount: number; next_due: string }>(
+    "SELECT id, name, amount, to_char(next_due, 'YYYY-MM-DD') AS next_due FROM bills WHERE active ORDER BY next_due LIMIT 1",
+  );
+  return {
+    currency,
+    today: roundMoney(totals.today),
+    month: roundMoney(totals.month),
+    monthBudget: budget?.monthly_limit ?? null,
+    topTag: top ? { ...top, total: roundMoney(top.total) } : null,
+    nextBill: bill ? { id: bill.id, name: bill.name, amount: bill.amount, nextDue: bill.next_due } : null,
+  };
+}
 
 /** One round-trip for the whole dashboard. */
 route('dashboard', ['GET'], 'dashboard', async (ctx) => {
@@ -67,6 +94,7 @@ route('dashboard', ['GET'], 'dashboard', async (ctx) => {
       habits,
       pinnedPhotos: pinned,
       recentDiary: camelAll<DiaryEntry>(await db.query('SELECT * FROM diary_entries ORDER BY entry_date DESC, created_at DESC LIMIT 3')),
+      money: await moneySnapshot(db, date, prefs.currency),
     };
   });
   return { data };

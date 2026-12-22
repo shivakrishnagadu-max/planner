@@ -33,6 +33,8 @@ export async function getPreferences(db: Db, userId: string): Promise<Preference
     dayEnd: String(p.dayEnd ?? '22:00').slice(0, 5),
     browserNotifications: (p.browserNotifications as boolean) ?? true,
     inAppNotifications: (p.inAppNotifications as boolean) ?? true,
+    currency: (p.currency as string | null) ?? null,
+    trackWater: (p.trackWater as boolean) ?? false,
   };
 }
 
@@ -90,6 +92,8 @@ route('mePreferences', ['PUT'], 'me/preferences', async (ctx) => {
         dayEnd: 'day_end',
         browserNotifications: 'browser_notifications',
         inAppNotifications: 'in_app_notifications',
+        currency: 'currency',
+        trackWater: 'track_water',
       },
       2,
     );
@@ -103,6 +107,7 @@ const EXPORT_TABLES = [
   'user_preferences', 'calendar_events', 'tasks', 'reminders', 'notifications', 'water_logs', 'sleep_logs',
   'mood_entries', 'medicines', 'medicine_logs', 'habits', 'habit_logs', 'photos', 'photo_events',
   'diary_entries', 'daily_timeline', 'daily_summaries', 'goals', 'goal_milestones',
+  'expense_tags', 'expenses', 'expense_tag_links', 'budgets', 'bills', 'daily_checkins', 'activity_logs', 'meal_logs',
 ] as const;
 
 route(

@@ -10,7 +10,7 @@ import { useUi } from '@/lib/store';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { Button, Spinner } from '@/components/ui';
-import { NAV } from './nav';
+import { NAV, SETTINGS_NAV } from './nav';
 import { GlobalSearch } from './GlobalSearch';
 import { NotificationsBell } from './Notifications';
 import { AssistantPanel } from '@/features/assistant/AssistantPanel';
@@ -31,7 +31,7 @@ function Logo() {
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label="Main" className="flex flex-col gap-1">
-      {NAV.map(({ to, label, icon: Icon }) => (
+      {[...NAV, SETTINGS_NAV].map(({ to, label, icon: Icon }) => (
         <NavLink
           key={to}
           to={to}
@@ -58,17 +58,18 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 const QUICK = [
-  { label: 'Task', to: '/tasks?new=1' },
-  { label: 'Event', to: '/calendar?new=1' },
-  { label: 'Reminder', to: '/reminders?new=1' },
-  { label: 'Diary note', to: '/diary?new=1' },
-  { label: 'Photo', to: '/memories?upload=1' },
+  { label: 'Task', to: '/plan/tasks?new=1' },
+  { label: 'Event', to: '/plan?new=1' },
+  { label: 'Expense', to: '/money?add=1' },
+  { label: 'Journal note', to: '/journal?new=1' },
+  { label: 'Photo', to: '/journal/photos?upload=1' },
 ];
 
 function QuickAdd() {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const invalidate = useInvalidate();
+  const trackWater = useMe().data?.preferences.trackWater ?? false;
   const addWater = async () => {
     setOpen(false);
     try {
@@ -94,9 +95,11 @@ function QuickAdd() {
             className="card absolute right-0 z-40 mt-2 w-48 p-1.5"
             onMouseLeave={() => setOpen(false)}
           >
-            <button role="menuitem" onClick={addWater} className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-surface-2">
-              <Droplets className="h-4 w-4 text-c1" /> +250 ml water
-            </button>
+            {trackWater && (
+              <button role="menuitem" onClick={addWater} className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-surface-2">
+                <Droplets className="h-4 w-4 text-c1" /> +250 ml water
+              </button>
+            )}
             {QUICK.map((q) => (
               <button
                 key={q.to}
@@ -212,7 +215,7 @@ export function AppShell() {
           className="flex h-10 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface px-3 text-left text-sm text-muted transition hover:border-primary sm:max-w-md"
         >
           <Search className="h-4 w-4 shrink-0" />
-          <span className="truncate">Search events, tasks, diary, photos…</span>
+          <span className="truncate">Search everything…</span>
           <kbd className="ml-auto hidden rounded-md border border-border px-1.5 text-[10px] sm:inline">Ctrl K</kbd>
         </button>
         <div className="ml-auto flex items-center gap-2">
@@ -222,7 +225,7 @@ export function AppShell() {
       </header>
 
       <main id="main" className="mx-auto max-w-7xl px-4 pb-32 pt-6 sm:px-6 lg:pb-12">
-        <ErrorBoundary key={location.pathname}>
+        <ErrorBoundary key={location.pathname.split('/')[1] ?? ''}>
           <Suspense
             fallback={
               <div className="grid min-h-[50vh] place-items-center">
@@ -230,7 +233,7 @@ export function AppShell() {
               </div>
             }
           >
-            <motion.div key={location.pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
+            <motion.div key={location.pathname.split('/')[1] ?? ''} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
               <Outlet />
             </motion.div>
           </Suspense>

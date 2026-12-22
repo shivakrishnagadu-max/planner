@@ -12,6 +12,7 @@ import {
   Smile,
   Sunrise,
   Trophy,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import type { DiaryEntry, Goal, Photo, TimelineSource } from '@lp/shared';
@@ -29,6 +30,7 @@ export const SOURCE_META: Record<TimelineSource, { icon: LucideIcon; color: stri
   mood: { icon: Smile, color: 'var(--accent-2)', label: 'Mood' },
   goal: { icon: Trophy, color: 'var(--c2)', label: 'Goal' },
   milestone: { icon: Flag, color: 'var(--c1)', label: 'Milestone' },
+  expense: { icon: Wallet, color: 'var(--c6)', label: 'Spending' },
   diary: { icon: PenLine, color: 'var(--primary)', label: 'Journal' },
 };
 
@@ -45,33 +47,6 @@ export type EntryKind = (typeof ENTRY_KINDS)[number]['value'];
 export const entryKindMeta = (k: string) => ENTRY_KINDS.find((x) => x.value === k) ?? ENTRY_KINDS[0];
 
 // ---- API shapes not covered by @lp/shared ----
-export interface PeriodDay {
-  date: string;
-  waterMl: number;
-  sleepMinutes: number | null;
-  tasksCompleted: number;
-  habitsDone: number;
-  entries: number;
-  photos: number;
-  mood: number | null;
-}
-export interface SummaryRow {
-  id: string;
-  period: 'day' | 'week' | 'month' | 'year';
-  periodStart: string;
-  content: string;
-  generator: 'ai' | 'template';
-  generatedAt: string;
-}
-export interface PeriodData {
-  period: 'week' | 'month' | 'year';
-  from: string;
-  to: string;
-  days: PeriodDay[];
-  entries: DiaryEntry[];
-  summaries: SummaryRow[];
-  photos: Photo[];
-}
 export interface SearchHit {
   type: 'entry' | 'summary' | 'event' | 'photo';
   id: string;
@@ -90,12 +65,9 @@ export interface YearReview {
   photos: Photo[];
   goals: Goal[];
   milestones: { title: string; doneAt: string; goalTitle: string }[];
-  habits: { name: string; color: string | null; daysDone: number; bestStreak: number; unit: 'days' | 'weeks' }[];
+  habits: { name: string; color: string | null; daysDone: number }[];
   memorable: DiaryEntry[];
   occasions: { title: string; kind: 'birthday' | 'anniversary'; date: string }[];
   totals: { tasksCompleted: number; waterMl: number; avgSleepMinutes: number | null; habitCheckins: number; diaryEntries: number; photos: number; events: number };
   monthly: { month: number; tasks: number; photos: number; entries: number; habits: number; highlight: string | null }[];
 }
-
-/** A simple activity score used to colour heat calendars. */
-export const activityScore = (d: PeriodDay) => d.entries * 2 + d.photos * 2 + d.tasksCompleted + d.habitsDone + (d.waterMl > 0 ? 1 : 0) + (d.sleepMinutes ? 1 : 0) + (d.mood ? 1 : 0);

@@ -1,32 +1,14 @@
 import { useSearchParams } from 'react-router';
-import { BookHeart, CalendarDays, ChevronLeft, ChevronRight, History, Search } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, History, Search } from 'lucide-react';
 import { addDays, fmtDate, useToday } from '@/lib/dates';
-import { Button, Input, PageHeader, Tabs } from '@/components/ui';
+import { Button, Input, Tabs } from '@/components/ui';
 import { DayView } from './DayView';
-import { PeriodView } from './PeriodView';
 import { OnThisDayView, SearchView } from './SearchViews';
 
-type Tab = 'day' | 'week' | 'month' | 'year' | 'search' | 'otd';
-const TABS: Tab[] = ['day', 'week', 'month', 'year', 'search', 'otd'];
+type Tab = 'day' | 'search' | 'otd';
+const TABS: Tab[] = ['day', 'search', 'otd'];
 
-function shift(date: string, tab: Tab, dir: 1 | -1): string {
-  if (tab === 'week') return addDays(date, 7 * dir);
-  if (tab === 'month') {
-    const [y, m] = date.split('-').map(Number);
-    const d = new Date(Date.UTC(y!, m! - 1 + dir, 1));
-    return d.toISOString().slice(0, 10);
-  }
-  if (tab === 'year') return `${Number(date.slice(0, 4)) + dir}-01-01`;
-  return addDays(date, dir);
-}
-
-function navLabel(date: string, tab: Tab) {
-  if (tab === 'month') return fmtDate(date, { month: 'long', year: 'numeric' });
-  if (tab === 'year') return date.slice(0, 4);
-  if (tab === 'week') return `Week of ${fmtDate(date, { day: 'numeric', month: 'short', year: 'numeric' })}`;
-  return fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-}
-
+/** The Day tab of Journal: one day at a time, plus search and On This Day. */
 export default function DiaryPage() {
   const today = useToday();
   const [params, setParams] = useSearchParams();
@@ -46,16 +28,8 @@ export default function DiaryPage() {
   };
   const openDay = (d: string) => update({ date: d, tab: null, new: null });
 
-  const datedTab = tab !== 'search';
-
   return (
     <div>
-      <PageHeader
-        title="Daily Diary"
-        subtitle="Your life, written automatically from the moments you record."
-        icon={<BookHeart className="h-6 w-6" />}
-      />
-
       <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="scroll-thin -mx-1 overflow-x-auto px-1">
           <Tabs<Tab>
@@ -63,23 +37,20 @@ export default function DiaryPage() {
             onChange={(t) => update({ tab: t === 'day' ? null : t, new: null })}
             options={[
               { value: 'day', label: 'Day' },
-              { value: 'week', label: 'Week' },
-              { value: 'month', label: 'Month' },
-              { value: 'year', label: 'Year' },
               { value: 'search', label: <span className="inline-flex items-center gap-1"><Search className="h-3.5 w-3.5" /> Search</span> },
               { value: 'otd', label: <span className="inline-flex items-center gap-1"><History className="h-3.5 w-3.5" /> On This Day</span> },
             ]}
           />
         </div>
-        {datedTab && (
+        {tab !== 'search' && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="icon" onClick={() => update({ date: shift(date, tab, -1) })} aria-label="Previous">
+            <Button variant="outline" size="icon" onClick={() => update({ date: addDays(date, -1) })} aria-label="Previous day">
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <p className="min-w-0 px-1 text-center font-display text-sm font-bold sm:min-w-56" aria-live="polite">
-              {navLabel(date, tab)}
+              {fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
             </p>
-            <Button variant="outline" size="icon" onClick={() => update({ date: shift(date, tab, 1) })} aria-label="Next">
+            <Button variant="outline" size="icon" onClick={() => update({ date: addDays(date, 1) })} aria-label="Next day">
               <ChevronRight className="h-4 w-4" />
             </Button>
             <label className="relative">
@@ -97,7 +68,6 @@ export default function DiaryPage() {
       </div>
 
       {tab === 'day' && <DayView date={date} focusComposer={focusComposer} />}
-      {(tab === 'week' || tab === 'month' || tab === 'year') && <PeriodView period={tab} date={date} today={today} onOpenDay={openDay} />}
       {tab === 'search' && <SearchView onOpenDay={openDay} />}
       {tab === 'otd' && <OnThisDayView date={date} onOpenDay={openDay} />}
     </div>

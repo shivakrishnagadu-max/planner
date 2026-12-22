@@ -1,0 +1,82 @@
+import { useQuery } from '@tanstack/react-query';
+import { Banknote, CreditCard, Landmark, Smartphone, Wallet, CircleDashed, type LucideIcon } from 'lucide-react';
+import { formatMoney, type Bill, type Budget, type ExpenseTag, type MoneySummary, type PaymentMethodId } from '@lp/shared';
+import { api } from '@/lib/api';
+import { useMe } from '@/hooks/useMe';
+
+export const PAYMENT_METHODS: { id: PaymentMethodId; label: string; icon: LucideIcon }[] = [
+  { id: 'upi', label: 'UPI', icon: Smartphone },
+  { id: 'card', label: 'Card', icon: CreditCard },
+  { id: 'cash', label: 'Cash', icon: Banknote },
+  { id: 'bank', label: 'Bank', icon: Landmark },
+  { id: 'wallet', label: 'Wallet', icon: Wallet },
+  { id: 'other', label: 'Other', icon: CircleDashed },
+];
+export const methodLabel = (m: string | null | undefined) => PAYMENT_METHODS.find((p) => p.id === m)?.label ?? 'Not set';
+
+/** Distinct, readable on light and dark themes. */
+export const TAG_COLORS = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#0ea5e9', '#6366f1', '#a855f7', '#ec4899', '#64748b'];
+
+/** Offered as one-tap starters when the user has no tags yet. Nothing is created until they tap. */
+export const STARTER_TAGS: { name: string; emoji: string; color: string }[] = [
+  { name: 'Food', emoji: '🍔', color: '#f97316' },
+  { name: 'Groceries', emoji: '🛒', color: '#22c55e' },
+  { name: 'Transport', emoji: '🚕', color: '#0ea5e9' },
+  { name: 'Bills', emoji: '💡', color: '#eab308' },
+  { name: 'Shopping', emoji: '🛍️', color: '#ec4899' },
+  { name: 'Health', emoji: '💊', color: '#ef4444' },
+  { name: 'Kids', emoji: '🧸', color: '#a855f7' },
+  { name: 'Fun', emoji: '🎬', color: '#6366f1' },
+  { name: 'Home', emoji: '🏠', color: '#14b8a6' },
+  { name: 'Subscriptions', emoji: '📺', color: '#64748b' },
+];
+
+export const FREQUENCIES: { id: Bill['frequency']; label: string }[] = [
+  { id: 'weekly', label: 'Weekly' },
+  { id: 'monthly', label: 'Monthly' },
+  { id: 'quarterly', label: 'Every 3 months' },
+  { id: 'yearly', label: 'Yearly' },
+];
+
+export const mk = {
+  all: ['money'] as const,
+  summary: (month: string) => ['money', 'summary', month] as const,
+  expenses: (params: Record<string, unknown>) => ['money', 'expenses', params] as const,
+  tags: ['money', 'tags'] as const,
+  bills: ['money', 'bills'] as const,
+  budgets: ['money', 'budgets'] as const,
+};
+
+export function useCurrency(): string | null {
+  return useMe().data?.preferences.currency ?? null;
+}
+
+/** Format with the user's currency (or a plain number until they pick one). */
+export function useMoneyFormat() {
+  const currency = useCurrency();
+  return (n: number, compact = false) => (currency ? formatMoney(n, currency, { compact }) : n.toLocaleString(undefined, { maximumFractionDigits: 2 }));
+}
+
+export function useTags() {
+  return useQuery({ queryKey: mk.tags, queryFn: () => api.get<ExpenseTag[]>('/money/tags') });
+}
+export function useBills() {
+  return useQuery({ queryKey: mk.bills, queryFn: () => api.get<Bill[]>('/money/bills') });
+}
+export function useBudgets() {
+  return useQuery({ queryKey: mk.budgets, queryFn: () => api.get<Budget[]>('/money/budgets') });
+}
+export function useMoneySummary(month: string) {
+  return useQuery({ queryKey: mk.summary(month), queryFn: () => api.get<MoneySummary>(`/money/summary?month=${month}`) });
+}
+
+export function monthLabel(month: string, opts: Intl.DateTimeFormatOptions = { month: 'long', year: 'numeric' }) {
+  return new Intl.DateTimeFormat(undefined, { ...opts, timeZone: 'UTC' }).format(new Date(`${month}-15T12:00:00Z`));
+}
+
+/** Readable text colour on a tag swatch. */
+export function onColor(hex: string) {
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#111827' : '#ffffff';
+}

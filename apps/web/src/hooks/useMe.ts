@@ -23,7 +23,6 @@ export const qk = {
   goals: ['goals'] as const,
   photos: (params: Record<string, unknown>) => ['photos', params] as const,
   diary: (date: string) => ['diary', date] as const,
-  diaryPeriod: (period: string, date: string) => ['diary', 'period', period, date] as const,
   year: (year: number) => ['diary', 'year', year] as const,
 };
 

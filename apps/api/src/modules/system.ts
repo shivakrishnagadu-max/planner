@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { DefaultAzureCredential } from '@azure/identity';
-import { localDate } from '@lp/shared';
+import { formatMoney, localDate } from '@lp/shared';
 import { route } from '../core/http';
 import { config, speechConfigured } from '../core/config';
 import { mintDevToken } from '../core/auth';
@@ -70,7 +70,7 @@ route('search', ['GET'], 'search', async (ctx) => {
   const tz = ctx.user.timezone;
   const data = await ctx.db(async (db) => {
     // A pg client queues these internally and runs them one after another in the same transaction.
-    const [events, tasks, reminders, entries, photos, goals, habits] = await Promise.all([
+    const [events, tasks, reminders, entries, photos, goals, habits, expenses] = await Promise.all([
       db.query<any>('SELECT id, title, start_at FROM calendar_events WHERE title ILIKE $1 OR description ILIKE $1 ORDER BY start_at DESC LIMIT 8', [like]),
       db.query<any>('SELECT id, title, status, due_at FROM tasks WHERE title ILIKE $1 OR description ILIKE $1 ORDER BY created_at DESC LIMIT 8', [like]),
       db.query<any>('SELECT id, title, next_fire_at FROM reminders WHERE title ILIKE $1 ORDER BY created_at DESC LIMIT 6', [like]),
@@ -78,7 +78,12 @@ route('search', ['GET'], 'search', async (ctx) => {
       db.query<any>("SELECT id, caption, to_char(taken_on,'YYYY-MM-DD') AS date FROM photos WHERE caption ILIKE $1 ORDER BY taken_on DESC LIMIT 8", [like]),
       db.query<any>('SELECT id, title, status FROM goals WHERE title ILIKE $1 ORDER BY created_at DESC LIMIT 6', [like]),
       db.query<any>('SELECT id, name FROM habits WHERE name ILIKE $1 LIMIT 6', [like]),
+      db.query<any>(
+        "SELECT id, description, amount, to_char(spent_date,'YYYY-MM-DD') AS date FROM expenses WHERE description ILIKE $1 OR note ILIKE $1 ORDER BY spent_at DESC LIMIT 8",
+        [like],
+      ),
     ]);
+    const currency = expenses.length ? ((await db.one<{ currency: string | null }>('SELECT currency FROM user_preferences'))?.currency ?? null) : null;
     return [
       ...events.map((e: any) => ({ type: 'event', id: e.id, title: e.title, subtitle: localDate(e.start_at, tz), href: `/calendar?date=${localDate(e.start_at, tz)}&event=${e.id}` })),
       ...tasks.map((t: any) => ({ type: 'task', id: t.id, title: t.title, subtitle: t.status, href: `/tasks?task=${t.id}` })),
@@ -87,6 +92,13 @@ route('search', ['GET'], 'search', async (ctx) => {
       ...photos.map((p: any) => ({ type: 'photo', id: p.id, title: p.caption ?? 'Photo', subtitle: p.date, href: `/memories?photo=${p.id}` })),
       ...goals.map((g: any) => ({ type: 'goal', id: g.id, title: g.title, subtitle: g.status, href: `/goals` })),
       ...habits.map((h: any) => ({ type: 'habit', id: h.id, title: h.name, subtitle: 'habit', href: `/habits` })),
+      ...expenses.map((x: any) => ({
+        type: 'expense',
+        id: x.id,
+        title: x.description,
+        subtitle: `${formatMoney(x.amount, currency)} · ${x.date}`,
+        href: `/money?tab=expenses&q=${encodeURIComponent(x.description)}`,
+      })),
     ];
   });
   return { data };

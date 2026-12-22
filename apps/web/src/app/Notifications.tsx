@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bell, Check, CheckCheck, Clock } from 'lucide-react';
+import { Bell, Check, CheckCheck, Clock, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import type { AppNotification } from '@lp/shared';
 import { api } from '@/lib/api';
@@ -55,6 +55,31 @@ export function NotificationsBell() {
     }
   }, [list.data, me.data, qc]);
 
+  const [confirmClear, setConfirmClear] = useState(false);
+  useEffect(() => {
+    if (!open) setConfirmClear(false);
+  }, [open]);
+  const clearAll = async () => {
+    try {
+      await api.post('/notifications/clear');
+      qc.setQueryData(qk.notifications, []);
+      qc.invalidateQueries({ queryKey: qk.notifications });
+      setConfirmClear(false);
+      toast.success('Notifications cleared');
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+  const dismiss = async (id: string) => {
+    qc.setQueryData<N[]>(qk.notifications, (xs) => (xs ?? []).filter((n) => n.id !== id));
+    try {
+      await api.del(`/notifications/${id}`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+    qc.invalidateQueries({ queryKey: qk.notifications });
+  };
+
   const markRead = async (id: string) => {
     await api.post(`/notifications/${id}/read`);
     qc.invalidateQueries({ queryKey: qk.notifications });
@@ -82,8 +107,8 @@ export function NotificationsBell() {
       <AnimatePresence>
         {open && (
           <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="card absolute right-0 z-40 mt-2 w-[min(92vw,360px)] p-2">
-            <div className="flex items-center justify-between px-2 py-1">
-              <p className="text-sm font-bold">Notifications</p>
+            <div className="flex items-center gap-3 px-2 py-1">
+              <p className="flex-1 text-sm font-bold">Notifications</p>
               {unread.length > 0 && (
                 <button
                   className="flex cursor-pointer items-center gap-1 text-xs font-semibold text-primary"
@@ -95,12 +120,29 @@ export function NotificationsBell() {
                   <CheckCheck className="h-3.5 w-3.5" /> Mark all read
                 </button>
               )}
+              {(list.data ?? []).length > 0 &&
+                (confirmClear ? (
+                  <button className="cursor-pointer rounded-md bg-danger px-2 py-0.5 text-xs font-semibold text-white" onClick={clearAll}>
+                    Clear all?
+                  </button>
+                ) : (
+                  <button className="flex cursor-pointer items-center gap-1 text-xs font-semibold text-muted hover:text-danger" onClick={() => setConfirmClear(true)}>
+                    <Trash2 className="h-3.5 w-3.5" /> Clear
+                  </button>
+                ))}
             </div>
             <ul className="scroll-thin max-h-96 overflow-y-auto">
               {(list.data ?? []).length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">You're all caught up ✨</li>}
               {(list.data ?? []).slice(0, 30).map((n) => (
-                <li key={n.id} className={cn('rounded-xl px-3 py-2.5', !n.readAt && 'bg-primary-soft')}>
-                  <p className="text-sm font-semibold">{n.title}</p>
+                <li key={n.id} className={cn('group relative rounded-xl py-2.5 pl-3 pr-9', !n.readAt && 'bg-primary-soft')}>
+                  <button
+                    onClick={() => dismiss(n.id)}
+                    aria-label={`Dismiss ${n.title}`}
+                    className="absolute right-2 top-2 cursor-pointer rounded-md p-1 text-muted opacity-100 hover:bg-surface-2 hover:text-text sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                  <p className="line-clamp-2 text-sm font-semibold">{n.title}</p>
                   {n.body && <p className="text-xs text-muted">{n.body}</p>}
                   <p className="mt-0.5 text-[11px] text-muted">{fmtDateTime(n.scheduledFor, tz)}</p>
                   {!n.readAt && n.reminderId && (

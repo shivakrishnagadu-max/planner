@@ -4,126 +4,9 @@
  * clarifying question whenever a date, time or quantity is ambiguous instead of guessing.
  */
 import { addDays, atLocalTime, dayOfWeek, localDate, localTime } from '@lp/shared';
+import { BYDAY, DAYS, NUMBER_WORDS, findDate, findRecurrence, findTime, type ParseContext } from '@lp/shared';
+export type { ParseContext } from '@lp/shared';
 import type { Intent } from './intents';
-
-const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-const BYDAY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, half: 0.5 };
-
-export interface ParseContext {
-  now: Date;
-  timeZone: string;
-}
-
-interface TimeMatch {
-  hhmm: string;
-  ambiguous: boolean;
-  text: string;
-}
-
-/** Find a clock time. "9 pm", "9:30am", "21:00", "noon", "midnight". "at 9" is ambiguous. */
-export function findTime(s: string): TimeMatch | null {
-  let m = s.match(/\b(noon|midday)\b/);
-  if (m) return { hhmm: '12:00', ambiguous: false, text: m[0] };
-  m = s.match(/\bmidnight\b/);
-  if (m) return { hhmm: '00:00', ambiguous: false, text: m[0] };
-  m = s.match(/\b(\d{1,2})(?::|\.)?(\d{2})?\s*(a\.?m\.?|p\.?m\.?)(?=\W|$)/);
-  if (m) {
-    let h = Number(m[1]);
-    const min = Number(m[2] ?? 0);
-    if (h < 1 || h > 12 || min > 59) return null;
-    const pm = m[3]!.startsWith('p');
-    if (pm && h !== 12) h += 12;
-    if (!pm && h === 12) h = 0;
-    return { hhmm: `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`, ambiguous: false, text: m[0] };
-  }
-  m = s.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
-  if (m) {
-    const h = Number(m[1]);
-    // "09:30" or "21:30" are explicit 24h; "9:30" with h<=12 is ambiguous.
-    const explicit = m[1]!.length === 2 || h > 12 || h === 0;
-    return { hhmm: `${String(h).padStart(2, '0')}:${m[2]}`, ambiguous: !explicit, text: m[0] };
-  }
-  m = s.match(/\bat\s+(\d{1,2})\b(?!\s*(?:ml|l\b|liters?|litres?|minutes?|mins?|hours?|hrs?|th|st|nd|rd))/);
-  if (m) {
-    const h = Number(m[1]);
-    if (h >= 13 && h <= 23) return { hhmm: `${h}:00`, ambiguous: false, text: m[0] };
-    if (h >= 1 && h <= 12) return { hhmm: `${String(h).padStart(2, '0')}:00`, ambiguous: true, text: m[0] };
-  }
-  if (/\bmorning\b/.test(s)) return { hhmm: '09:00', ambiguous: false, text: 'morning' };
-  if (/\bafternoon\b/.test(s)) return { hhmm: '15:00', ambiguous: false, text: 'afternoon' };
-  if (/\bevening\b/.test(s)) return { hhmm: '19:00', ambiguous: false, text: 'evening' };
-  if (/\btonight\b/.test(s)) return { hhmm: '20:00', ambiguous: false, text: 'tonight' };
-  return null;
-}
-
-/** Find a calendar date relative to today in the user's zone. */
-export function findDate(s: string, ctx: ParseContext, direction: 'future' | 'past' = 'future'): { date: string; text: string } | null {
-  const today = localDate(ctx.now, ctx.timeZone);
-  let m = s.match(/\b(\d{4}-\d{2}-\d{2})\b/);
-  if (m) return { date: m[1]!, text: m[0] };
-  if ((m = s.match(/\bday after tomorrow\b/))) return { date: addDays(today, 2), text: m[0] };
-  if ((m = s.match(/\b(today|tonight|this (?:morning|afternoon|evening))\b/))) return { date: today, text: m[0] };
-  if ((m = s.match(/\btomorrow\b/))) return { date: addDays(today, 1), text: m[0] };
-  if ((m = s.match(/\byesterday|last night\b/))) return { date: addDays(today, -1), text: m[0] };
-  m = s.match(/\b(next|last|this|on|coming)?\s*(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/);
-  if (m) {
-    const target = DAYS.indexOf(m[2]!);
-    const cur = dayOfWeek(today);
-    const mod = m[1];
-    if (mod === 'last' || (direction === 'past' && mod !== 'next' && mod !== 'coming')) {
-      let diff = (cur - target + 7) % 7;
-      if (diff === 0) diff = 7;
-      return { date: addDays(today, -diff), text: m[0] };
-    }
-    let diff = (target - cur + 7) % 7;
-    if (mod === 'next' && diff === 0) diff = 7;
-    return { date: addDays(today, diff), text: m[0] };
-  }
-  const monthRe = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
-  m = s.match(new RegExp(`\\b${monthRe}\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b`)) ?? null;
-  let month: number | undefined;
-  let day: number | undefined;
-  if (m) {
-    month = MONTHS.indexOf(m[1]!.slice(0, 3)) + 1;
-    day = Number(m[2]);
-  } else {
-    m = s.match(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${monthRe}\\b`));
-    if (m) {
-      day = Number(m[1]);
-      month = MONTHS.indexOf(m[2]!.slice(0, 3)) + 1;
-    }
-  }
-  if (m && month && day && day <= 31) {
-    let year = Number(today.slice(0, 4));
-    let date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    if (direction === 'future' && date < today) date = `${++year}-${date.slice(5)}`;
-    if (direction === 'past' && date > today) date = `${--year}-${date.slice(5)}`;
-    if (Number.isNaN(Date.parse(date))) return null;
-    return { date, text: m[0] };
-  }
-  return null;
-}
-
-function findRecurrence(s: string, startDate?: string): { rrule: string; text: string } | null {
-  let m = s.match(/\bevery\s+(\d+|one|two|three|four|five|six|eight|twelve)\s+(hours?|minutes?|mins?)\b/);
-  if (m) {
-    const n = Number(m[1]) || NUMBER_WORDS[m[1]!] || 1;
-    if (/^h/.test(m[2]!)) return { rrule: `FREQ=HOURLY;INTERVAL=${n}`, text: m[0] };
-    return { rrule: `FREQ=MINUTELY;INTERVAL=${Math.max(15, n)}`, text: m[0] };
-  }
-  if ((m = s.match(/\bevery hour|hourly\b/))) return { rrule: 'FREQ=HOURLY', text: m[0] };
-  if ((m = s.match(/\b(every\s*day|daily|each day|every night|every morning|every evening)\b/))) return { rrule: 'FREQ=DAILY', text: m[0] };
-  if ((m = s.match(/\b(every\s+weekday|on weekdays)\b/))) return { rrule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', text: m[0] };
-  if ((m = s.match(/\bevery\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?\b/)))
-    return { rrule: `FREQ=WEEKLY;BYDAY=${BYDAY[DAYS.indexOf(m[1]!)]}`, text: m[0] };
-  if ((m = s.match(/\b(every\s+week|weekly)\b/))) return { rrule: 'FREQ=WEEKLY', text: m[0] };
-  if ((m = s.match(/\b(every\s+month|monthly)\b/))) return { rrule: 'FREQ=MONTHLY', text: m[0] };
-  if ((m = s.match(/\b(every\s+year|yearly|annually)\b/))) return { rrule: 'FREQ=YEARLY', text: m[0] };
-  if (/\b(birthday|anniversary)\b/.test(s) && startDate) return { rrule: 'FREQ=YEARLY', text: '' };
-  return null;
-}
 
 /** Remove matched phrases and filler to leave a clean title. */
 function cleanTitle(original: string, remove: string[]): string {
@@ -137,6 +20,102 @@ function cleanTitle(original: string, remove: string[]): string {
     .replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, '')
     .trim();
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
+}
+
+// ---------- money ----------
+const CUR = String.raw`(?:rs\.?|inr|usd|eur|gbp|aed|sgd|aud|cad|₹|\$|€|£)`;
+const CUR_WORD = String.raw`(?:rs\.?|rupees?|inr|dollars?|bucks|euros?|pounds?|dirhams?)`;
+const AMOUNT = String.raw`${CUR}?\s*(\d[\d,]*(?:\.\d{1,2})?\s*k?)\s*${CUR_WORD}?`;
+
+function toAmount(raw: string): number | null {
+  const s = raw.replace(/,/g, '').trim().toLowerCase();
+  const n = s.endsWith('k') ? Number(s.slice(0, -1)) * 1000 : Number(s);
+  return Number.isFinite(n) && n > 0 && n < 1e12 ? Math.round(n * 100) / 100 : null;
+}
+
+function paymentMethodIn(s: string) {
+  if (/\b(upi|gpay|google pay|phonepe|phone pe|paytm|bhim)\b/.test(s)) return 'upi' as const;
+  if (/\b(credit card|debit card|by card|with card|on card|card)\b/.test(s)) return 'card' as const;
+  if (/\b(in cash|by cash|cash)\b/.test(s)) return 'cash' as const;
+  if (/\b(bank transfer|net ?banking|neft|imps|rtgs)\b/.test(s)) return 'bank' as const;
+  if (/\b(wallet|amazon pay)\b/.test(s)) return 'wallet' as const;
+  return null;
+}
+
+/** "tag it food", "tagged as travel", "#groceries #kids" → names. */
+function tagsIn(text: string): { tags: string[]; strip: string[] } {
+  const tags: string[] = [];
+  const strip: string[] = [];
+  for (const m of text.matchAll(/#([\p{L}\p{N}_-]{1,40})/gu)) {
+    tags.push(m[1]!);
+    strip.push(m[0]);
+  }
+  const m = text.match(/[,.;]?\s*\b(?:and\s+)?tag(?:ged)?\s+(?:it\s+|this\s+)?(?:as|with|under|in)?\s*([\p{L}\p{N} &,'-]{1,80}?)\s*$/iu);
+  if (m) {
+    tags.push(...m[1]!.split(/\s*(?:,|\band\b|&)\s*/i).map((t) => t.trim()).filter(Boolean));
+    strip.push(m[0]);
+  }
+  return { tags: [...new Set(tags)].slice(0, 10), strip };
+}
+
+const EXPENSE_PATTERNS: { re: RegExp; amount: number; what: number }[] = [
+  // "I spent 250 on groceries", "paid ₹1,200 for the electricity bill"
+  { re: new RegExp(String.raw`\b(?:spent|paid|gave)\s+${AMOUNT}\s+(?:on|for|at|to|towards)\s+(.+)`, 'i'), amount: 1, what: 2 },
+  // "spent on groceries 250"
+  { re: new RegExp(String.raw`\b(?:spent|paid)\s+(?:on|for)\s+(.+?)\s+${AMOUNT}\s*$`, 'i'), amount: 2, what: 1 },
+  // "bought milk for 60"
+  { re: new RegExp(String.raw`\bbought\s+(.+?)\s+(?:for|at)\s+${AMOUNT}`, 'i'), amount: 2, what: 1 },
+  // "add expense 300 for taxi", "log an expense of 99 for Netflix"
+  { re: new RegExp(String.raw`\b(?:add|log|record)\s+(?:an?\s+)?expense\s+(?:of\s+)?${AMOUNT}\s+(?:on|for)\s+(.+)`, 'i'), amount: 1, what: 2 },
+  // "lunch cost 250", "the cab was 300"
+  { re: new RegExp(String.raw`^(?:the\s+|my\s+)?(.+?)\s+(?:cost|costs|was|came to)\s+(?:me\s+)?${AMOUNT}`, 'i'), amount: 2, what: 1 },
+];
+
+/** One spending statement → log_expense (or a clarifying question), else null. */
+export function parseExpense(text: string, ctx: ParseContext): Intent | null {
+  const s = text.toLowerCase();
+  if (/\bremind|\b(need|have|got|want) to\b|\btomorrow\b|\bnext (week|month)\b/.test(s)) return null;
+  // Past tense only: "pay rent" is a to-do or reminder, "paid rent" is spending.
+  if (!/\b(spent|paid|gave|bought|expense|cost|costs|came to)\b/.test(s)) return null;
+  const { tags, strip } = tagsIn(text);
+  let body = text;
+  for (const x of strip) body = body.replace(x, ' ');
+  for (const p of EXPENSE_PATTERNS) {
+    const m = body.match(p.re);
+    if (!m) continue;
+    const amount = toAmount(m[p.amount]!);
+    if (amount == null) return { intent: 'clarify', question: 'How much was it? For example: “I spent 250 on groceries”.' };
+    const date = findDate(s, ctx, 'past');
+    const time = findTime(s);
+    const method = paymentMethodIn(s);
+    let what = m[p.what]!;
+    for (const r of [date?.text, time && !/^(morning|afternoon|evening|tonight)$/.test(time.text) ? time.text : null]) if (r) what = what.replace(new RegExp(r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), ' ');
+    what = what
+      .replace(/\b(?:via|by|using|with|through|in|on)\s+(?:upi|gpay|google pay|phonepe|phone pe|paytm|bhim|credit card|debit card|card|cash|bank transfer|net ?banking|neft|imps|wallet|amazon pay)\b/gi, ' ')
+      .replace(/^\s*(?:the|my|a|an|some)\s+/i, '')
+      .replace(/\s+(?:today|yesterday|this \w+|last night)\b/gi, ' ')
+      .replace(/\s{2,}/g, ' ')
+      .replace(/^[\s,.:;-]+|[\s,.:;!-]+$/g, '')
+      .trim();
+    if (!what) return { intent: 'clarify', question: `What was the ${amount} for?` };
+    const description = what.charAt(0).toUpperCase() + what.slice(1);
+    let spentAt: string | null = null;
+    if (date && date.date !== localDate(ctx.now, ctx.timeZone)) spentAt = atLocalTime(date.date, time && !time.ambiguous ? time.hhmm : '12:00', ctx.timeZone).toISOString();
+    else if (time && !time.ambiguous) {
+      const at = atLocalTime(localDate(ctx.now, ctx.timeZone), time.hhmm, ctx.timeZone);
+      if (at <= ctx.now) spentAt = at.toISOString();
+    }
+    return { intent: 'log_expense', amount, description: description.slice(0, 200), spentAt, paymentMethod: method, ...(tags.length ? { tags } : {}) };
+  }
+  return null;
+}
+
+function spendingPeriod(s: string): 'today' | 'week' | 'month' | 'last_month' | 'year' {
+  if (/\blast month\b/.test(s)) return 'last_month';
+  if (/\btoday\b/.test(s)) return 'today';
+  if (/\b(this|last|past) week\b|\bweek\b/.test(s)) return 'week';
+  if (/\b(this|past) year\b|\byear\b/.test(s)) return 'year';
+  return 'month';
 }
 
 // ---------- several tasks in one message ----------
@@ -204,8 +183,27 @@ export function parseCommands(input: string, ctx: ParseContext): ParsedCommands 
   const text = input.trim();
   const s = text.toLowerCase().replace(/[’']/g, "'");
   const single = (): ParsedCommands => ({ intents: [parseCommand(text, ctx)] });
-  // Reminders, events and logs have their own phrasing; only to-do lists are split here.
-  if (/\bremind|\b(meeting|appointment)\b|\b(drank|slept|woke)\b|\b(diary|journal)\b/.test(s)) return single();
+
+  // "Yesterday I spent 200 on lunch and 300 on the cab" → two expenses.
+  if (/\b(spent|paid)\b/.test(s) && !/\bhow much\b/.test(s)) {
+    // "…, tag it food" at the end applies to every expense in the message.
+    const { tags, strip } = tagsIn(text);
+    let body = text;
+    for (const x of strip) body = body.replace(x, ' ');
+    const parts = body.split(/\s*(?:,|;|\band\b|\balso\b)\s*(?=(?:(?:i\s+)?(?:spent|paid)\s+)?(?:rs\.?|inr|₹|\$|€|£)?\s*\d)/i).filter((p) => p.trim());
+    if (parts.length > 1 && parts.length <= 10) {
+      const date = findDate(s, ctx, 'past');
+      const intents = parts.map((p, i) => {
+        let seg = i === 0 || /\b(spent|paid|bought|cost)\b/i.test(p) ? p : `spent ${p}`;
+        if (date && !findDate(seg.toLowerCase(), ctx, 'past')) seg = `${date.text} ${seg}`;
+        const x = parseExpense(seg, ctx);
+        return x?.intent === 'log_expense' && tags.length ? { ...x, tags: [...new Set([...(x.tags ?? []), ...tags])] } : x;
+      });
+      if (intents.every((x) => x?.intent === 'log_expense')) return { intents: intents as Intent[] };
+    }
+  }
+  // Reminders, events, logs and spending have their own phrasing; only to-do lists are split here.
+  if (/\bremind|\b(meeting|appointment)\b|\b(drank|slept|woke)\b|\b(diary|journal)\b|\b(spent|paid|bought|expense)\b/.test(s)) return single();
 
   let body = text.replace(/[’]/g, "'");
   const planCue = PLAN_CUE_END.test(body) || PLAN_CUE_START.test(body);
@@ -252,6 +250,14 @@ export function parseCommand(input: string, ctx: ParseContext): Intent {
   if (/\bwhat did i do\b|\bhow was my day\b|\bwhat happened\b/.test(s)) return { intent: 'query_day', date: findDate(s, ctx, 'past')?.date ?? today };
   if (/\b(what'?s|what is|show) (on )?(my )?(calendar|schedule|agenda)|\bwhat (events|meetings) do i have\b|\bwhat do i have (on|today|tomorrow)/.test(s))
     return { intent: 'query_events', date: findDate(s, ctx)?.date ?? today };
+
+  // ---- money ----
+  if (/\bhow much (did|have) i (spent|spend|paid)\b|\bwhat (did|have) i spen[dt]\b|\b(show|what'?s|what is)\s+(me\s+)?my (spending|expenses)\b|\bmy (spending|expenses) (today|this|last)\b/.test(s)) {
+    const tagM = s.match(/\bon\s+([a-z][\w &'-]{0,38}?)\s*(?:\b(?:this|last|today|in|so far)\b|[?.!]|$)/);
+    return { intent: 'query_spending', period: spendingPeriod(s), tag: tagM?.[1]?.trim() || null };
+  }
+  const expense = parseExpense(text, ctx);
+  if (expense) return expense;
 
   // ---- plan my day ----
   if (/\bplan (my|the) day\b|\bplan (today|tomorrow)\b|\bplan my (morning|schedule)\b/.test(s)) return { intent: 'plan_day', date: findDate(s, ctx)?.date ?? today };
@@ -313,6 +319,19 @@ export function parseCommand(input: string, ctx: ParseContext): Intent {
   const isTask = /\b(add (a )?task|to-?do|i need to|i have to)\b/.test(s) && !isReminder;
 
   if (isReminder) {
+    // "in 10 minutes", "after 2 hours", "in half an hour" → a one-off reminder that long from now.
+    const rel = s.match(/\b(?:in|after)\s+(\d+(?:\.\d+)?|an?|one|two|three|four|five|ten|fifteen|twenty|thirty|half an?)\s*(minutes?|mins?|hours?|hrs?)\b/);
+    if (rel && !/\bevery\b/.test(s)) {
+      const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, ten: 10, fifteen: 15, twenty: 20, thirty: 30 };
+      const n = rel[1]!.startsWith('half') ? 0.5 : Number(rel[1]) || words[rel[1]!] || 1;
+      const minutes = Math.max(1, Math.round(/^h/.test(rel[2]!) ? n * 60 : n));
+      // Every repeat of the phrase goes (a clarifying answer can repeat it), plus a dangling "a"/"and".
+      const phrase = new RegExp(`\\s*\\b(?:in|after)\\s+${rel[1]!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*${rel[2]}\\b`, 'gi');
+      let title = cleanTitle(text.replace(phrase, ' ').replace(/\s{2,}/g, ' '), []).replace(/\s+\b(a|an|and|the)$/i, '');
+      title = title.replace(/^(a|an)\s+/i, '');
+      if (!title) return { intent: 'clarify', question: 'What should I remind you about?' };
+      return { intent: 'create_reminder', title, at: new Date(ctx.now.getTime() + minutes * 60_000).toISOString(), rrule: null };
+    }
     const date = findDate(s, ctx);
     const rec = findRecurrence(s, date?.date);
     const time = findTime(s);

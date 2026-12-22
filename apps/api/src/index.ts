@@ -15,5 +15,7 @@ import './modules/habits';
 import './modules/goals';
 import './modules/photos';
 import './modules/diary';
+import './modules/money';
+import './modules/rituals';
 import './assistant/assistant';
 import './jobs/jobs';

@@ -2,13 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { CalendarHeart, Images, Pin, Plus, Search, Sparkles, X } from 'lucide-react';
+import { CalendarHeart, Pin, Plus, Search, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Photo } from '@lp/shared';
 import { api, qs } from '@/lib/api';
 import { fmtDate, useToday } from '@/lib/dates';
 import { useInvalidate, qk } from '@/hooks/useMe';
-import { Badge, Button, Card, CardHeader, EmptyState, ErrorNote, Input, Modal, PageHeader, Skeleton, Switch } from '@/components/ui';
+import { Badge, Button, Card, CardHeader, EmptyState, ErrorNote, Input, Modal, Skeleton, Switch } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { PHOTO_CATEGORIES, categoryMeta } from './photoMeta';
 import { UploadDialog, EditPhotoDialog } from './PhotoDialogs';
@@ -155,16 +155,12 @@ export default function MemoriesPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Memories & Photos"
-        subtitle="The moments worth keeping, safely stored and always yours."
-        icon={<Images className="h-6 w-6" />}
-        actions={
-          <Button variant="gradient" onClick={() => setUploadOpen(true)}>
-            <Plus className="h-4 w-4" /> Add memory
-          </Button>
-        }
-      />
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted">The moments worth keeping, safely stored and always yours.</p>
+        <Button variant="gradient" onClick={() => setUploadOpen(true)}>
+          <Plus className="h-4 w-4" /> Add photo
+        </Button>
+      </div>
 
       {/* On this day */}
       {(onThisDay.data?.length ?? 0) > 0 && (

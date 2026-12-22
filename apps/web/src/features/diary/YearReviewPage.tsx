@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Cake, ChevronLeft, ChevronRight, Flag, Heart, Images, Printer, Quote, Repeat, Sparkles, Trophy } from 'lucide-react';
+import { Cake, ChevronLeft, ChevronRight, Flag, Heart, Images, Printer, Quote, Repeat, Sparkles, Trophy } from 'lucide-react';
 import { api } from '@/lib/api';
 import { fmtDate, fmtDuration, useTimeZone, useToday } from '@/lib/dates';
 import { localDate } from '@lp/shared';
@@ -40,16 +40,13 @@ export default function YearReviewPage() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2">
-        <Link to={`/diary?tab=year&date=${year}-01-01`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-text">
-          <ArrowLeft className="h-4 w-4" /> Back to diary
-        </Link>
+      <div className="no-print mb-4 flex flex-wrap items-center justify-end gap-2">
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon" onClick={() => navigate(`/year/${year - 1}`)} aria-label="Previous year">
+          <Button variant="outline" size="icon" onClick={() => navigate(`/journal/year/${year - 1}`)} aria-label="Previous year">
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <span className="stat w-14 text-center text-lg font-bold">{year}</span>
-          <Button variant="outline" size="icon" onClick={() => navigate(`/year/${year + 1}`)} disabled={year >= currentYear} aria-label="Next year">
+          <Button variant="outline" size="icon" onClick={() => navigate(`/journal/year/${year + 1}`)} disabled={year >= currentYear} aria-label="Next year">
             <ChevronRight className="h-4 w-4" />
           </Button>
           <Button variant="gradient" onClick={() => window.print()} disabled={!d}>
@@ -75,8 +72,8 @@ export default function YearReviewPage() {
             <p className="mt-1 max-w-xl text-sm opacity-95">Every number here comes from what you recorded — your year, in your own data.</p>
             <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Stat label="Tasks completed" value={String(d.totals.tasksCompleted)} delay={0.05} />
-              <Stat label="Litres of water" value={(d.totals.waterMl / 1000).toFixed(d.totals.waterMl >= 100_000 ? 0 : 1)} delay={0.1} />
-              <Stat label="Avg sleep" value={d.totals.avgSleepMinutes ? fmtDuration(d.totals.avgSleepMinutes) : '—'} delay={0.15} />
+              {d.totals.waterMl > 0 && <Stat label="Litres of water" value={(d.totals.waterMl / 1000).toFixed(d.totals.waterMl >= 100_000 ? 0 : 1)} delay={0.1} />}
+              {d.totals.avgSleepMinutes ? <Stat label="Avg sleep" value={fmtDuration(d.totals.avgSleepMinutes)} delay={0.15} /> : null}
               <Stat label="Habit check-ins" value={String(d.totals.habitCheckins)} delay={0.2} />
               <Stat label="Diary entries" value={String(d.totals.diaryEntries)} delay={0.25} />
               <Stat label="Photos" value={String(d.totals.photos)} delay={0.3} />
@@ -159,7 +156,7 @@ export default function YearReviewPage() {
                         <div className="mb-1 flex items-center justify-between text-sm">
                           <span className="font-semibold">{h.name}</span>
                           <span className="stat text-muted">
-                            {h.daysDone} check-ins · best {h.bestStreak} {h.unit}
+                            {h.daysDone} day{h.daysDone === 1 ? '' : 's'}
                           </span>
                         </div>
                         <ProgressBar value={h.daysDone / max} color={h.color ?? 'var(--primary)'} />

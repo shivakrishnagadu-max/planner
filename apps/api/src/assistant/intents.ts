@@ -3,7 +3,7 @@
  * produces must validate against this schema; free-form actions, SQL or tool names are impossible.
  */
 import { z } from 'zod';
-import { IsoDate, IsoDateTime, Priority, RRuleString } from '@lp/shared';
+import { IsoDate, IsoDateTime, PaymentMethod, Priority, RRuleString } from '@lp/shared';
 
 const title = z.string().trim().min(1).max(200);
 
@@ -22,6 +22,16 @@ export const Intent = z.discriminatedUnion('intent', [
   z.object({ intent: z.literal('log_water'), amountMl: z.number().int().min(10).max(5000) }),
   z.object({ intent: z.literal('log_sleep'), bedtime: IsoDateTime, wakeTime: IsoDateTime, quality: z.number().int().min(1).max(5).nullable().optional() }),
   z.object({ intent: z.literal('add_diary_entry'), date: IsoDate, content: z.string().trim().min(1).max(5000), kind: z.enum(['journal', 'gratitude', 'note']).default('journal') }),
+  z.object({
+    intent: z.literal('log_expense'),
+    amount: z.number().positive().max(999_999_999_999),
+    description: title,
+    spentAt: IsoDateTime.nullable().optional(),
+    paymentMethod: PaymentMethod.nullable().optional(),
+    /** Existing tag names the user mentioned; never created implicitly. */
+    tags: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
+  }),
+  z.object({ intent: z.literal('query_spending'), period: z.enum(['today', 'week', 'month', 'last_month', 'year']), tag: z.string().trim().max(40).nullable().optional() }),
   z.object({ intent: z.literal('plan_day'), date: IsoDate }),
   z.object({ intent: z.literal('query_pending_tasks') }),
   z.object({ intent: z.literal('query_water'), date: IsoDate }),
@@ -33,6 +43,6 @@ export const Intent = z.discriminatedUnion('intent', [
 ]);
 export type Intent = z.infer<typeof Intent>;
 
-export const WRITE_INTENTS = new Set(['create_reminder', 'create_event', 'create_task', 'log_water', 'log_sleep', 'add_diary_entry']);
+export const WRITE_INTENTS = new Set(['create_reminder', 'create_event', 'create_task', 'log_water', 'log_sleep', 'add_diary_entry', 'log_expense']);
 /** Low-risk writes executed immediately (they are shown in the reply and easy to undo). */
 export const AUTO_EXECUTE = new Set(['log_water', 'add_diary_entry']);

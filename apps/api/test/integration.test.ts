@@ -114,6 +114,23 @@ describe.skipIf(!up)('API integration', () => {
     expect(future.status).toBe(400);
   });
 
+  it('records one-tap sleep and mood check-ins, one per day', async () => {
+    expect((await alice('GET', `/checkins?date=${today}`)).body.data).toEqual({ date: today, sleep: null });
+    expect((await alice('PUT', '/checkins', { date: today, sleep: 3 })).body.data).toEqual({ date: today, sleep: 3 });
+    expect((await alice('PUT', '/checkins', { date: today, sleep: 2 })).body.data.sleep).toBe(2);
+    expect((await alice('PUT', '/checkins', { date: addDays(today, 1), sleep: 2 })).status).toBe(400);
+    expect((await alice('PUT', '/checkins', { date: today, sleep: 4 })).status).toBe(400);
+    expect((await bob('GET', `/checkins?date=${today}`)).body.data.sleep).toBeNull();
+
+    const yesterday = addDays(today, -1);
+    await alice('PUT', '/health/mood/day', { date: yesterday, mood: 2 });
+    await alice('PUT', '/health/mood/day', { date: yesterday, mood: 4 });
+    const moods = await alice('GET', `/health/mood?from=${yesterday}&to=${yesterday}`);
+    expect(moods.body.data.map((m: any) => m.mood)).toEqual([4]);
+    await alice('PUT', '/health/mood/day', { date: yesterday, mood: null });
+    expect((await alice('GET', `/health/mood?from=${yesterday}&to=${yesterday}`)).body.data).toHaveLength(0);
+  });
+
   it('uploads, lists, updates and deletes a photo (validated by content)', async () => {
     // 2x2 red PNG
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
@@ -145,9 +162,11 @@ describe.skipIf(!up)('API integration', () => {
     const day = await alice('GET', `/diary/day/${today}`);
     const labels = day.body.data.timeline.map((i: any) => i.label);
     expect(labels).toContain('Completed “Finish report”');
-    expect(labels.some((l: string) => l.startsWith('Drank'))).toBe(true);
-    expect(labels).toContain('Woke up');
-    const auto = day.body.data.timeline.find((i: any) => i.sourceType === 'water');
+    // Quiet diary: water and sleep are summarised in stats, not listed one entry per log.
+    expect(day.body.data.timeline.some((i: any) => ['water', 'sleep_wake', 'sleep_bed', 'medicine', 'habit', 'mood', 'reminder', 'expense'].includes(i.sourceType))).toBe(false);
+    expect(day.body.data.stats.waterMl).toBeGreaterThan(0);
+    expect(day.body.data.stats.sleepMinutes).toBeGreaterThan(0);
+    const auto = day.body.data.timeline.find((i: any) => i.sourceType === 'task');
     expect(auto.origin).toBe('auto');
 
     const gen = await alice('POST', `/diary/day/${today}/generate-summary`);
@@ -238,5 +257,206 @@ describe.skipIf(!up)('API integration', () => {
       found = (await alice('GET', '/notifications')).body.data.filter((n: any) => n.title === `Ping ${run}`);
     }
     expect(found).toHaveLength(1);
+    // Dismiss one, then clear the inbox; the other user's inbox is untouched.
+    expect((await bob('DELETE', `/notifications/${found[0].id}`)).status).toBe(404);
+    expect((await alice('DELETE', `/notifications/${found[0].id}`)).status).toBe(204);
+    expect((await alice('POST', '/notifications/clear')).status).toBe(200);
+    expect((await alice('GET', '/notifications')).body.data).toHaveLength(0);
   }, 120_000);
+
+  it('tracks money: tags, expenses, filters, budgets, summary, CSV and diary', async () => {
+    await alice('PUT', '/me/preferences', { currency: 'INR' });
+    const food = await alice('POST', '/money/tags', { name: `Food ${run}`, color: '#f97316', emoji: '🍔' });
+    expect(food.status).toBe(201);
+    const kids = await alice('POST', '/money/tags', { name: `Kids ${run}`, color: '#a855f7' });
+    // Tag names are unique per user, case-insensitively.
+    expect((await alice('POST', '/money/tags', { name: `food ${run}`, color: '#000000' })).status).toBe(409);
+
+    const at = new Date().toISOString();
+    const e1 = await alice('POST', '/money/expenses', { amount: 249.5, description: `Pizza ${run}`, spentAt: at, paymentMethod: 'upi', tagIds: [food.body.data.id, kids.body.data.id] });
+    expect(e1.status).toBe(201);
+    expect(e1.body.data.tags.map((t: any) => t.name).sort()).toEqual([`Food ${run}`, `Kids ${run}`]);
+    await alice('POST', '/money/expenses', { amount: 100, description: `Bus ${run}`, spentAt: at, tagIds: [] });
+    expect((await alice('POST', '/money/expenses', { amount: 1.234, description: 'x', spentAt: at })).status).toBe(400);
+    expect((await alice('POST', '/money/expenses', { amount: 10, description: 'future', spentAt: new Date(Date.now() + 3 * 86_400_000).toISOString() })).status).toBe(400);
+
+    const byTag = await alice('GET', `/money/expenses?tag=${food.body.data.id}`);
+    expect(byTag.body.data.map((e: any) => e.description)).toEqual([`Pizza ${run}`]);
+    const untagged = await alice('GET', `/money/expenses?tag=untagged&q=${run}`);
+    expect(untagged.body.data.map((e: any) => e.description)).toEqual([`Bus ${run}`]);
+    expect(untagged.body.meta.sum).toBe(100);
+
+    await alice('PUT', '/money/budgets', { tagId: food.body.data.id, monthlyLimit: 200 });
+    const s = await alice('GET', `/money/summary?month=${today.slice(0, 7)}`);
+    expect(s.status).toBe(200);
+    expect(s.body.data.total).toBeGreaterThanOrEqual(349.5);
+    const foodStat = s.body.data.byTag.find((t: any) => t.tagId === food.body.data.id);
+    expect(foodStat).toMatchObject({ total: 249.5, budget: 200, previousToDate: 0 });
+    expect(s.body.data.billsOverdue).toBe(0);
+
+    const sug = await alice('GET', `/money/suggest?q=${encodeURIComponent(`Pizz`)}`);
+    expect(sug.body.data.some((x: any) => x.description === `Pizza ${run}` && x.tagIds.length === 2)).toBe(true);
+
+    // The export is raw CSV, not a JSON envelope, so fetch it directly.
+    const token = (await (await fetch(`${API}/dev/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: `alice-${run}@example.test`, name: 'alice' }) })).json()).data.token;
+    const csv = await fetch(`${API}/money/export?q=${run}`, { headers: { authorization: `Bearer ${token}` } });
+    const csvText = await csv.text();
+    expect(csv.headers.get('content-type')).toContain('text/csv');
+    expect(csvText).toContain(`Pizza ${run}`);
+    expect(csvText).toContain('249.50');
+
+    const day = await alice('GET', `/diary/day/${today}`);
+    // Spending shows in the day's summary line (stats), not as one diary entry per expense.
+    expect(day.body.data.timeline.some((t: any) => t.sourceType === 'expense')).toBe(false);
+    expect(day.body.data.stats.spent).toBeGreaterThanOrEqual(349.5);
+    expect(day.body.data.stats.currency).toBe('INR');
+
+    // Deleting a tag keeps the expense, just untagged from it.
+    expect((await alice('DELETE', `/money/tags/${kids.body.data.id}`)).status).toBe(204);
+    const after = await alice('GET', `/money/expenses?q=Pizza ${run}`);
+    expect(after.body.data[0].tags.map((t: any) => t.name)).toEqual([`Food ${run}`]);
+  });
+
+  it('pays bills, rolls the due date and keeps a reminder', async () => {
+    const due = addDays(today, 5);
+    const bill = await alice('POST', '/money/bills', { name: `Rent ${run}`, amount: 15000, frequency: 'monthly', nextDue: due, remindDaysBefore: 2 });
+    expect(bill.status).toBe(201);
+    const reminders = await alice('GET', '/reminders');
+    expect(reminders.body.data.some((r: any) => r.title === `Pay Rent ${run}`)).toBe(true);
+    const paid = await alice('POST', `/money/bills/${bill.body.data.id}/pay`, { amount: 14800 });
+    expect(paid.status).toBe(200);
+    expect(paid.body.data.expense).toMatchObject({ amount: 14800, description: `Rent ${run}`, billId: bill.body.data.id });
+    const [y, m, d] = due.split('-').map(Number) as [number, number, number];
+    const next = new Date(Date.UTC(y, m, 1));
+    const expected = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(d, new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate())).padStart(2, '0')}`;
+    expect(paid.body.data.bill.nextDue).toBe(expected);
+    expect((await alice('GET', `/money/summary?month=${today.slice(0, 7)}`)).body.data.billsPaid).toBeGreaterThanOrEqual(1);
+    expect((await alice('DELETE', `/money/bills/${bill.body.data.id}`)).status).toBe(204);
+    // Past payments stay as expenses.
+    const left = await alice('GET', `/money/expenses?q=Rent ${run}`);
+    expect(left.body.data).toHaveLength(1);
+    expect(left.body.data[0].billId).toBeNull();
+    expect((await alice('GET', '/reminders')).body.data.some((r: any) => r.title === `Pay Rent ${run}`)).toBe(false);
+  });
+
+  it("keeps each user's money private, including tag ids", async () => {
+    const tag = await alice('POST', '/money/tags', { name: `Private ${run}`, color: '#22c55e' });
+    const exp = await alice('POST', '/money/expenses', { amount: 999, description: `Secret gift ${run}`, spentAt: new Date().toISOString(), tagIds: [tag.body.data.id] });
+    expect((await bob('GET', `/money/expenses?q=${run}`)).body.data).toHaveLength(0);
+    expect((await bob('GET', '/money/tags')).body.data.some((t: any) => t.id === tag.body.data.id)).toBe(false);
+    expect((await bob('PUT', `/money/expenses/${exp.body.data.id}`, { amount: 1 })).status).toBe(404);
+    expect((await bob('DELETE', `/money/tags/${tag.body.data.id}`)).status).toBe(404);
+    // Bob can't attach Alice's tag id to his own expense or budget (FKs alone would allow it; RLS re-check doesn't).
+    expect((await bob('POST', '/money/expenses', { amount: 5, description: 'mine', spentAt: new Date().toISOString(), tagIds: [tag.body.data.id] })).status).toBe(400);
+    expect((await bob('PUT', '/money/budgets', { tagId: tag.body.data.id, monthlyLimit: 10 })).status).toBe(400);
+    expect((await bob('GET', '/search?q=Secret gift')).body.data.some((r: any) => r.type === 'expense')).toBe(false);
+    const bs = await bob('GET', `/money/summary?month=${today.slice(0, 7)}`);
+    expect(bs.body.data.total).toBe(0);
+  });
+
+  it('logs spending through the assistant with confirmation', async () => {
+    await alice('POST', '/money/tags', { name: `Groceries${run}`, color: '#22c55e' });
+    const r = await alice('POST', '/assistant/command', { text: `I spent 320 on groceries${run} via UPI` });
+    expect(r.body.data.kind).toBe('confirm');
+    const fields = Object.fromEntries(r.body.data.preview.fields.map((f: any) => [f.label, f.value]));
+    expect(fields.Tags).toBe(`Groceries${run}`);
+    expect(fields['Paid by']).toBe('UPI');
+    const done = await alice('POST', '/assistant/confirm', { actionToken: r.body.data.actionToken });
+    expect(done.body.data.kind).toBe('done');
+    const q = await alice('POST', '/assistant/command', { text: `how much did I spend on groceries${run} this month` });
+    expect(q.body.data.message).toContain('320');
+  });
+
+  it('track rituals: water, breathing, sleep hours, meals on time and movement', async () => {
+    const eve = await signIn(`eve-${run}@example.test`);
+    let d = (await eve('GET', `/rituals?date=${today}`)).body.data;
+    expect(d).toMatchObject({ water: { glasses: 0 }, meditation: { minutes: 0 }, sleep: { minutes: null }, move: { walk: 0, exercise: 0, goal: 30 } });
+    await eve('POST', '/rituals/water', { date: today, delta: 1 });
+    d = (await eve('POST', '/rituals/water', { date: today, delta: 1 })).body.data;
+    expect(d.water).toMatchObject({ glasses: 2, totalMl: 500 });
+    d = (await eve('POST', '/rituals/water', { date: today, delta: -1 })).body.data;
+    expect(d.water.glasses).toBe(1);
+    d = (await eve('POST', '/rituals/minutes', { date: today, kind: 'meditation', minutes: 3 })).body.data;
+    expect(d.meditation).toEqual({ minutes: 3, sessions: 1 });
+    d = (await eve('PUT', '/rituals/sleep', { date: today, minutes: 450 })).body.data;
+    expect(d.sleep.minutes).toBe(450);
+    expect(d.sleep.week).toHaveLength(7);
+    await eve('POST', '/rituals/minutes', { date: today, kind: 'walk', minutes: 10 });
+    d = (await eve('POST', '/rituals/minutes', { date: today, kind: 'exercise', minutes: 15 })).body.data;
+    expect(d.move).toMatchObject({ walk: 10, exercise: 15 });
+    d = (await eve('POST', '/rituals/minutes/undo', { date: today, kind: 'move' })).body.data;
+    expect(d.move).toMatchObject({ walk: 10, exercise: 0 });
+    // A past day's meal is logged at the usual time, so it counts as on time.
+    const yesterday = addDays(today, -1);
+    d = (await eve('PUT', '/rituals/meal', { date: yesterday, meal: 'lunch', eaten: true })).body.data;
+    expect(d.meals.find((m: any) => m.meal === 'lunch')).toMatchObject({ target: '13:00', onTime: true });
+    expect((await eve('PUT', '/rituals/meal', { date: addDays(today, 1), meal: 'lunch', eaten: true })).status).toBe(400);
+    // It all feeds the diary's day summary, and nobody else sees it.
+    const stats = (await eve('GET', `/diary/day/${today}`)).body.data.stats;
+    expect(stats).toMatchObject({ meditationMinutes: 3, activeMinutes: 10, sleepMinutes: 450, waterMl: 250 });
+    expect((await bob('GET', `/rituals?date=${today}`)).body.data.meditation.minutes).toBe(0);
+
+    // The sleep clock: bed 11 PM the evening before → up 6:30, stored as one exact night.
+    const night = (await eve('PUT', '/rituals/sleep-window', { date: yesterday, bed: '23:00', wake: '06:30' })).body.data;
+    expect(night.sleep).toMatchObject({ minutes: 450, bed: '23:00', wake: '06:30' });
+    // Moving it replaces that night instead of adding a second one.
+    const moved = (await eve('PUT', '/rituals/sleep-window', { date: yesterday, bed: '00:15', wake: '07:00' })).body.data;
+    expect(moved.sleep).toMatchObject({ minutes: 405, bed: '00:15', wake: '07:00' });
+    expect((await eve('GET', `/diary/day/${yesterday}`)).body.data.stats.sleepMinutes).toBe(405);
+    const cleared = (await eve('PUT', '/rituals/sleep-window', { date: yesterday, bed: null, wake: null })).body.data;
+    expect(cleared.sleep).toMatchObject({ minutes: null, bed: null, wake: null });
+  });
+
+  it('goal steps can be planned as tasks, and finishing either finishes both', async () => {
+    const dan = await signIn(`dan-${run}@example.test`);
+    const g = await dan('POST', '/goals', { title: `Get fit ${run}`, description: 'energy' });
+    let goal = (await dan('POST', `/goals/${g.body.data.id}/milestones`, { title: 'Buy shoes' })).body.data;
+    const step = goal.milestones[0];
+    expect(step.task).toBeNull();
+    goal = (await dan('POST', `/milestones/${step.id}/task`, { when: 'today' })).body.data;
+    const planned = goal.milestones[0].task;
+    expect(planned).toMatchObject({ id: expect.any(String) });
+    expect(localDate(new Date(planned.dueAt), TZ)).toBe(today);
+    // Planning again moves the same task instead of making a duplicate.
+    goal = (await dan('POST', `/milestones/${step.id}/task`, { when: 'someday' })).body.data;
+    expect(goal.milestones[0].task).toEqual({ id: planned.id, dueAt: null });
+    expect((await dan('GET', '/tasks?status=pending')).body.data.filter((t: any) => t.title === 'Buy shoes')).toHaveLength(1);
+    // Completing the task finishes the step…
+    await dan('PUT', `/tasks/${planned.id}`, { status: 'completed' });
+    goal = (await dan('GET', '/goals')).body.data[0];
+    expect(goal.milestones[0]).toMatchObject({ done: true, task: null });
+    // …and finishing a step finishes its task.
+    goal = (await dan('POST', `/goals/${g.body.data.id}/milestones`, { title: 'Run 2 km' })).body.data;
+    const second = goal.milestones.find((m: any) => m.title === 'Run 2 km');
+    goal = (await dan('POST', `/milestones/${second.id}/task`, { when: 'someday' })).body.data;
+    const taskId = goal.milestones.find((m: any) => m.id === second.id).task.id;
+    await dan('PUT', `/milestones/${second.id}`, { done: true });
+    expect((await dan('GET', '/tasks?status=completed')).body.data.some((t: any) => t.id === taskId)).toBe(true);
+  });
+
+  it('tasks: remind me, at most 3 must-dos, and partial updates keep other fields', async () => {
+    const carol = await signIn(`carol-${run}@example.test`);
+    const due = new Date(Date.now() + 2 * 3600_000).toISOString();
+    const t = await carol('POST', '/tasks', { title: `Call bank ${run}`, dueAt: due, remind: true, priority: 'high' });
+    expect(t.status).toBe(201);
+    expect(t.body.data.remind).toBe(true);
+    // The task's reminder exists, linked to it.
+    const rems = (await carol('GET', '/reminders')).body.data.filter((r: any) => r.taskId === t.body.data.id);
+    expect(rems).toHaveLength(1);
+    // A partial update must not reset priority or the reminder (Zod defaults used to leak in).
+    const renamed = await carol('PUT', `/tasks/${t.body.data.id}`, { title: `Call the bank ${run}` });
+    expect(renamed.body.data).toMatchObject({ priority: 'high', remind: true, status: 'pending' });
+    expect((await carol('GET', '/reminders')).body.data.find((r: any) => r.taskId === t.body.data.id).title).toBe(`Call the bank ${run}`);
+    // Completing removes the reminder.
+    await carol('PUT', `/tasks/${t.body.data.id}`, { status: 'completed' });
+    expect((await carol('GET', '/reminders')).body.data.some((r: any) => r.taskId === t.body.data.id)).toBe(false);
+    // "Remind me" needs a time.
+    expect((await carol('POST', '/tasks', { title: 'No time', remind: true })).status).toBe(400);
+
+    for (const n of [1, 2, 3]) expect((await carol('POST', '/tasks', { title: `Must ${n}`, isTopPriority: true })).status).toBe(201);
+    const fourth = await carol('POST', '/tasks', { title: 'Must 4', isTopPriority: true });
+    expect(fourth.status).toBe(409);
+    const plain = await carol('POST', '/tasks', { title: 'Plain' });
+    expect((await carol('PUT', `/tasks/${plain.body.data.id}`, { isTopPriority: true })).status).toBe(409);
+  });
 });

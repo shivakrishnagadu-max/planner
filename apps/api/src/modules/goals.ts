@@ -1,13 +1,20 @@
-import { GoalInput, GoalPatch, MilestoneInput, MilestonePatch, type Goal, type Milestone } from '@lp/shared';
+import { GoalInput, GoalPatch, MilestoneInput, MilestonePatch, StepTaskInput, atLocalTime, localDate, type Goal, type Milestone } from '@lp/shared';
 import { route, uuidParam } from '../core/http';
 import { buildUpdate, camel, camelAll, type Db } from '../core/db';
-import { notFound } from '../core/errors';
+import { badRequest, notFound } from '../core/errors';
+import { getPreferences } from './me';
 
 export async function loadGoals(db: Db, where = '', params: unknown[] = []): Promise<Goal[]> {
   const goals = camelAll<Goal>(await db.query(`SELECT * FROM goals ${where} ORDER BY (status = 'achieved'), target_date NULLS LAST, created_at`, params));
   if (!goals.length) return [];
   const ms = camelAll<Milestone>(
-    await db.query('SELECT * FROM goal_milestones WHERE goal_id = ANY($1::uuid[]) ORDER BY position, created_at', [goals.map((g) => g.id)]),
+    await db.query(
+      `SELECT m.*,
+         (SELECT json_build_object('id', t.id, 'dueAt', t.due_at) FROM tasks t
+          WHERE t.milestone_id = m.id AND t.status = 'pending' ORDER BY t.created_at DESC LIMIT 1) AS task
+       FROM goal_milestones m WHERE m.goal_id = ANY($1::uuid[]) ORDER BY m.position, m.created_at`,
+      [goals.map((g) => g.id)],
+    ),
   );
   return goals.map((g) => {
     const milestones = ms.filter((m) => m.goalId === g.id);
@@ -81,9 +88,47 @@ route('milestonesUpdate', ['PUT'], 'milestones/{id}', async (ctx) => {
       ? await db.one<{ goal_id: string }>(`UPDATE goal_milestones SET ${sql}${extra} WHERE id = $1 RETURNING goal_id`, [id, ...values])
       : await db.one<{ goal_id: string }>('SELECT goal_id FROM goal_milestones WHERE id = $1', [id]);
     if (!row) throw notFound('Milestone');
+    // Finishing the step finishes the task planned for it (its reminder goes with it).
+    if (input.done === true) {
+      const done = await db.query<{ id: string }>("UPDATE tasks SET status = 'completed', completed_at = coalesce(completed_at, now()) WHERE milestone_id = $1 AND status = 'pending' RETURNING id", [id]);
+      if (done.length) await db.query('DELETE FROM reminders WHERE task_id = ANY($1::uuid[])', [done.map((t) => t.id)]);
+    }
+    if (input.title) await db.query("UPDATE tasks SET title = $2 WHERE milestone_id = $1 AND status = 'pending'", [id, input.title]);
     return one(db, row.goal_id);
   });
   return { data };
+});
+
+/** Plan a step as a task — due at the end of today, or someday (no date). One pending task per step. */
+route('milestonesPlan', ['POST'], 'milestones/{id}/task', async (ctx) => {
+  const id = uuidParam(ctx);
+  const { when } = await ctx.body(StepTaskInput);
+  const tz = ctx.user.timezone;
+  const data = await ctx.db(async (db) => {
+    const m = await db.one<{ id: string; title: string; goal_id: string; done: boolean }>('SELECT id, title, goal_id, done FROM goal_milestones WHERE id = $1', [id]);
+    if (!m) throw notFound('Milestone');
+    if (m.done) throw badRequest('That step is already done');
+    const goal = await db.one<{ title: string }>('SELECT title FROM goals WHERE id = $1', [m.goal_id]);
+    const prefs = await getPreferences(db, ctx.user.id);
+    const today = localDate(new Date(), tz);
+    let due: Date | null = null;
+    if (when === 'today') {
+      due = atLocalTime(today, prefs.dayEnd, tz);
+      if (due.getTime() <= Date.now()) due = atLocalTime(today, '23:59', tz);
+    }
+    const existing = await db.one<{ id: string }>("SELECT id FROM tasks WHERE milestone_id = $1 AND status = 'pending' LIMIT 1", [id]);
+    if (existing) await db.query('UPDATE tasks SET due_at = $2 WHERE id = $1', [existing.id, due]);
+    else
+      await db.query("INSERT INTO tasks (user_id, title, description, due_at, milestone_id, category) VALUES ($1,$2,$3,$4,$5,'personal')", [
+        ctx.user.id,
+        m.title,
+        goal ? `Step towards: ${goal.title}` : null,
+        due,
+        id,
+      ]);
+    return one(db, m.goal_id);
+  });
+  return { status: 201, data };
 });
 
 route('milestonesDelete', ['DELETE'], 'milestones/{id}', async (ctx) => {

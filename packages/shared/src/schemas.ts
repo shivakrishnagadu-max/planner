@@ -13,6 +13,20 @@ export const HHmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use 24h HH:mm
 const trimmed = (max: number) => z.string().trim().min(1).max(max);
 const optionalText = (max: number) => z.string().trim().max(max).optional().nullable();
 
+/**
+ * Like `.partial()`, but without defaults: in Zod 4 a partial schema still fills in `.default()`
+ * values, so a PATCH carrying only `{ title }` would silently reset status, priority, tags, etc.
+ */
+function patchOf<T extends z.ZodRawShape>(schema: z.ZodObject<T>) {
+  const shape: Record<string, z.ZodType> = {};
+  for (const [key, field] of Object.entries(schema.shape)) {
+    let f = field as z.ZodType;
+    while (f instanceof z.ZodDefault) f = f.unwrap() as z.ZodType;
+    shape[key] = f.optional();
+  }
+  return z.object(shape) as unknown as ReturnType<z.ZodObject<T>['partial']>;
+}
+
 /** RFC 5545 RRULE body without DTSTART, e.g. "FREQ=WEEKLY;BYDAY=SU". */
 export const RRuleString = z
   .string()
@@ -41,6 +55,7 @@ export const WIDGET_IDS = [
   'habits',
   'memories',
   'diary',
+  'money',
   'quickActions',
 ] as const;
 export const WidgetId = z.enum(WIDGET_IDS);
@@ -59,7 +74,33 @@ export const PreferencesInput = z.object({
   dayEnd: HHmm.optional(),
   browserNotifications: z.boolean().optional(),
   inAppNotifications: z.boolean().optional(),
+  currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+  trackWater: z.boolean().optional(),
 });
+
+/** Morning tap: how did you sleep? 1 rough · 2 okay · 3 great. null clears it. */
+export const CheckinInput = z.object({ date: IsoDate, sleep: z.number().int().min(1).max(3).nullable() });
+// ---------- track rituals ----------
+export const MealId = z.enum(['breakfast', 'lunch', 'dinner']);
+export type MealId = z.infer<typeof MealId>;
+export const RitualWaterInput = z.object({ date: IsoDate, delta: z.union([z.literal(1), z.literal(-1)]) });
+export const RitualMinutesInput = z.object({ date: IsoDate, kind: z.enum(['meditation', 'walk', 'exercise']), minutes: z.number().int().min(1).max(600) });
+/** "move" = the most recent walk or workout. */
+export const RitualUndoInput = z.object({ date: IsoDate, kind: z.enum(['meditation', 'walk', 'exercise', 'move']) });
+/** Hours slept, set on the wake-up date. null clears. */
+export const RitualSleepInput = z.object({ date: IsoDate, minutes: z.number().int().min(0).max(1440).nullable() });
+/** Bedtime and wake-up for the night that ends on `date` (local HH:mm). Both null clears it. */
+export const RitualSleepWindowInput = z.object({ date: IsoDate, bed: HHmm.nullable(), wake: HHmm.nullable() });
+export const RitualMealInput = z.object({ date: IsoDate, meal: MealId, eaten: z.boolean() });
+export const RitualSettingsInput = z.object({
+  breakfastAt: HHmm.optional(),
+  lunchAt: HHmm.optional(),
+  dinnerAt: HHmm.optional(),
+  moveGoalMinutes: z.number().int().min(5).max(300).optional(),
+});
+
+/** At most this many "must do today" tasks. */
+export const MAX_MUST_DO = 3;
 export type PreferencesInput = z.infer<typeof PreferencesInput>;
 
 export const ProfileInput = z.object({
@@ -101,7 +142,7 @@ export const CalendarEventInput = CalendarEventBase.refine(endAfterStart, {
   message: 'End must be after start',
   path: ['endAt'],
 });
-export const CalendarEventPatch = CalendarEventBase.partial().refine(endAfterStart, {
+export const CalendarEventPatch = patchOf(CalendarEventBase).refine(endAfterStart, {
   message: 'End must be after start',
   path: ['endAt'],
 });
@@ -120,9 +161,11 @@ const TaskBase = z.object({
   scheduledStart: IsoDateTime.optional().nullable(),
   isTopPriority: z.boolean().default(false),
   status: TaskStatus.default('pending'),
+  /** "Remind me" at the due time (needs dueAt). The reminder belongs to the task. */
+  remind: z.boolean().optional(),
 });
 export const TaskInput = TaskBase;
-export const TaskPatch = TaskBase.partial();
+export const TaskPatch = patchOf(TaskBase);
 export type TaskInput = z.infer<typeof TaskInput>;
 
 // ---------- reminders ----------
@@ -135,7 +178,7 @@ export const ReminderInput = z.object({
   priority: Priority.default('medium'),
   channels: z.array(z.enum(['in_app', 'browser'])).min(1).default(['in_app', 'browser']),
 });
-export const ReminderPatch = ReminderInput.partial().extend({
+export const ReminderPatch = patchOf(ReminderInput).extend({
   status: z.enum(['active', 'completed', 'paused']).optional(),
 });
 export const SnoozeInput = z.object({ minutes: z.number().int().min(1).max(7 * 24 * 60) });
@@ -174,7 +217,7 @@ export const MedicineInput = z.object({
   remind: z.boolean().default(true),
   notes: optionalText(1000),
 });
-export const MedicinePatch = MedicineInput.partial().extend({ active: z.boolean().optional() });
+export const MedicinePatch = patchOf(MedicineInput).extend({ active: z.boolean().optional() });
 export const MedicineLogInput = z.object({
   status: z.enum(['taken', 'skipped']),
   scheduledFor: IsoDateTime.optional().nullable(),
@@ -199,7 +242,7 @@ export const HabitInput = z.object({
   /** For custom: 0 = Sunday … 6 = Saturday. */
   daysOfWeek: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional().nullable(),
 });
-export const HabitPatch = HabitInput.partial().extend({ archived: z.boolean().optional() });
+export const HabitPatch = patchOf(HabitInput).extend({ archived: z.boolean().optional() });
 export const HabitLogInput = z.object({ date: IsoDate, done: z.boolean() });
 
 // ---------- goals ----------
@@ -210,13 +253,15 @@ export const GoalInput = z.object({
   targetDate: IsoDate.optional().nullable(),
   status: z.enum(['active', 'achieved', 'paused']).default('active'),
 });
-export const GoalPatch = GoalInput.partial();
+export const GoalPatch = patchOf(GoalInput);
 export const MilestoneInput = z.object({
   title: trimmed(200),
   dueDate: IsoDate.optional().nullable(),
   done: z.boolean().default(false),
 });
-export const MilestonePatch = MilestoneInput.partial();
+/** Plan a goal step as a task: due today, or someday (no date). */
+export const StepTaskInput = z.object({ when: z.enum(['today', 'someday']) });
+export const MilestonePatch = patchOf(MilestoneInput);
 
 // ---------- photos ----------
 export const PhotoCategory = z.enum([
@@ -236,7 +281,7 @@ export const PhotoMetaInput = z.object({
   pinned: z.boolean().default(false),
   eventId: Uuid.optional().nullable(),
 });
-export const PhotoPatch = PhotoMetaInput.partial();
+export const PhotoPatch = patchOf(PhotoMetaInput);
 export const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic'] as const;
 export const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
 
@@ -249,7 +294,7 @@ export const DiaryEntryInput = z.object({
   /** Optional time of day the entry refers to. */
   occurredAt: IsoDateTime.optional().nullable(),
 });
-export const DiaryEntryPatch = DiaryEntryInput.partial();
+export const DiaryEntryPatch = patchOf(DiaryEntryInput);
 export const TimelineCorrectionInput = z.object({
   date: IsoDate,
   sourceType: z.string().min(1).max(40),
@@ -257,6 +302,59 @@ export const TimelineCorrectionInput = z.object({
   hidden: z.boolean().optional(),
   labelOverride: optionalText(300),
 });
+
+// ---------- money ----------
+export const CurrencyCode = z.string().regex(/^[A-Z]{3}$/, 'Use a 3-letter currency code');
+/** Positive, at most 2 decimal places, below one trillion. */
+export const Money = z
+  .number()
+  .positive('Amount must be more than 0')
+  .max(999_999_999_999.99)
+  .refine((n) => Math.abs(Math.round(n * 100) - n * 100) < 1e-6, 'At most 2 decimal places');
+export const PaymentMethod = z.enum(['cash', 'card', 'upi', 'bank', 'wallet', 'other']);
+export type PaymentMethod = z.infer<typeof PaymentMethod>;
+export const HexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a colour like #22c55e');
+
+export const ExpenseTagInput = z.object({
+  name: trimmed(40),
+  color: HexColor.default('#6366f1'),
+  emoji: z.string().trim().max(16).optional().nullable(),
+});
+export const ExpenseTagPatch = patchOf(ExpenseTagInput).extend({ archived: z.boolean().optional() });
+
+export const ExpenseInput = z.object({
+  amount: Money,
+  description: trimmed(200),
+  note: optionalText(1000),
+  spentAt: IsoDateTime,
+  paymentMethod: PaymentMethod.optional().nullable(),
+  tagIds: z.array(Uuid).max(10).default([]),
+});
+export type ExpenseInput = z.infer<typeof ExpenseInput>;
+export const ExpensePatch = patchOf(ExpenseInput);
+
+export const BudgetInput = z.object({ tagId: Uuid.nullable().default(null), monthlyLimit: Money });
+
+export const BillFrequency = z.enum(['weekly', 'monthly', 'quarterly', 'yearly']);
+export const BillInput = z.object({
+  name: trimmed(120),
+  amount: Money,
+  frequency: BillFrequency.default('monthly'),
+  nextDue: IsoDate,
+  tagId: Uuid.optional().nullable(),
+  paymentMethod: PaymentMethod.optional().nullable(),
+  remindDaysBefore: z.number().int().min(0).max(14).optional().nullable(),
+  active: z.boolean().default(true),
+});
+export const BillPatch = patchOf(BillInput);
+export const BillPayInput = z.object({
+  /** Defaults to the bill amount (bills like electricity vary). */
+  amount: Money.optional(),
+  paidAt: IsoDateTime.optional(),
+});
+
+/** "2026-12" */
+export const YearMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use YYYY-MM');
 
 // ---------- assistant ----------
 export const AssistantCommandInput = z.object({
