@@ -8,3 +8,4 @@ export * from './quotes';
 export * from './money';
 export * from './nlp';
 export * from './eventSuggest';
+export * from './body';

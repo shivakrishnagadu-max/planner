@@ -238,6 +238,66 @@ export interface FocusDaySummary {
   plants: number;
 }
 
+// ---------- body & food ----------
+export interface BodyProfile {
+  heightCm: number | null;
+  sex: 'female' | 'male' | null;
+  birthYear: number | null;
+  activity: 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
+  goal: 'lose' | 'maintain' | 'gain';
+  caloriesTarget: number | null;
+  proteinTargetG: number | null;
+  fiberTargetG: number | null;
+  showBmi: boolean;
+}
+export interface Food {
+  id: string;
+  name: string;
+  portion: string | null;
+  emoji: string | null;
+  kcal: number;
+  proteinG: number;
+  fiberG: number;
+  archived: boolean;
+  /** How many times you've logged it (most-used first in the picker). */
+  uses: number;
+}
+export interface FoodLog {
+  id: string;
+  logDate: string;
+  meal: 'breakfast' | 'lunch' | 'dinner' | 'snack';
+  foodId: string | null;
+  name: string;
+  emoji: string | null;
+  servings: number;
+  kcal: number;
+  proteinG: number;
+  fiberG: number;
+  loggedAt: string;
+}
+export interface DayTargets {
+  calories: number;
+  proteinG: number;
+  fiberG: number;
+  waterMl: number;
+  /** What the formulas suggest (shown next to your own targets). */
+  suggested: { calories: number; proteinG: number; fiberG: number; waterMl: number; bmr: number; tdee: number };
+  /** Which targets are your own rather than suggested. */
+  custom: { calories: boolean; proteinG: boolean; fiberG: boolean };
+}
+/** Everything the Body & food tab shows for one local date. */
+export interface BodyDay {
+  date: string;
+  profile: BodyProfile | null;
+  weight: { latest: { date: string; kg: number } | null; history: { date: string; kg: number }[] };
+  /** null until height and a weight are known. */
+  targets: DayTargets | null;
+  bmi: { value: number; band: 'under' | 'healthy' | 'over' | 'obese' } | null;
+  intake: { kcal: number; proteinG: number; fiberG: number; waterMl: number };
+  logs: FoodLog[];
+  foods: Food[];
+}
+
 export interface Milestone {
   id: string;
   goalId: string;

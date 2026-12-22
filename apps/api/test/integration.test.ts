@@ -457,6 +457,54 @@ describe.skipIf(!up)('API integration', () => {
     expect((await other('GET', `/focus?date=${today}`)).body.data.sessions).toHaveLength(0);
   });
 
+  it('body & food: targets from height and weight, one-tap foods, and logs that keep their own numbers', async () => {
+    const hal = await signIn(`hal-${run}@example.test`);
+    const ivy = await signIn(`ivy-${run}@example.test`);
+    let d = (await hal('GET', '/body')).body.data;
+    expect(d).toMatchObject({ profile: null, targets: null, bmi: null, intake: { kcal: 0, proteinG: 0, fiberG: 0 } });
+
+    // Height alone isn't enough for targets; a weight completes them.
+    d = (await hal('PUT', '/body/profile', { heightCm: 175, sex: 'male', birthYear: Number(today.slice(0, 4)) - 30, activity: 'moderate', goal: 'maintain' })).body.data;
+    expect(d.targets).toBeNull();
+    d = (await hal('PUT', '/body/weight', { date: today, weightKg: 70 })).body.data;
+    expect(d.weight.latest).toEqual({ date: today, kg: 70 });
+    expect(d.targets).toMatchObject({ calories: 2550, proteinG: 70, fiberG: 36, suggested: { waterMl: 2500 }, custom: { calories: false } });
+    expect(d.bmi).toEqual({ value: 22.9, band: 'healthy' });
+    // Logging the same day again replaces the weight.
+    d = (await hal('PUT', '/body/weight', { date: today, weightKg: 70.44 })).body.data;
+    expect(d.weight.history.filter((w: any) => w.date === today)).toEqual([{ date: today, kg: 70.4 }]);
+
+    // A new food is saved to "my foods" and logged; the second time it's one tap.
+    d = (await hal('POST', '/food-logs', { date: today, meal: 'lunch', servings: 2, food: { name: `Dal ${run}`, portion: '1 bowl', emoji: '🍲', kcal: 180, proteinG: 9, fiberG: 4 } })).body.data;
+    expect(d.intake).toMatchObject({ kcal: 360, proteinG: 18, fiberG: 8 });
+    const dal = d.foods.find((f: any) => f.name === `Dal ${run}`);
+    expect(dal).toMatchObject({ portion: '1 bowl', uses: 1 });
+    d = (await hal('POST', '/food-logs', { date: today, meal: 'dinner', foodId: dal.id })).body.data;
+    expect(d.intake.kcal).toBe(540);
+    expect(d.foods.find((f: any) => f.id === dal.id).uses).toBe(2);
+    const dinner = d.logs.find((l: any) => l.meal === 'dinner');
+    d = (await hal('PUT', `/food-logs/${dinner.id}`, { servings: 0.5 })).body.data;
+    expect(d.intake).toMatchObject({ kcal: 450, proteinG: 22.5, fiberG: 10 });
+    // Editing the food later never rewrites what was already logged.
+    d = (await hal('PUT', `/foods/${dal.id}`, { kcal: 200 })).body.data;
+    expect(d.intake.kcal).toBe(450);
+
+    // Your own target wins until you clear it.
+    d = (await hal('PUT', '/body/profile', { caloriesTarget: 2000 })).body.data;
+    expect(d.targets).toMatchObject({ calories: 2000, custom: { calories: true }, suggested: { calories: 2550 } });
+    d = (await hal('PUT', '/body/profile', { caloriesTarget: null })).body.data;
+    expect(d.targets.calories).toBe(2550);
+
+    // Guards and isolation.
+    expect((await hal('PUT', '/body/weight', { date: addDays(today, 2), weightKg: 70 })).status).toBe(400);
+    expect((await hal('POST', '/food-logs', { date: today, meal: 'lunch' })).status).toBe(400);
+    expect((await ivy('POST', '/food-logs', { date: today, meal: 'lunch', foodId: dal.id })).status).toBe(404);
+    expect((await ivy('GET', '/body')).body.data).toMatchObject({ profile: null, logs: [], foods: [] });
+
+    d = (await hal('DELETE', `/food-logs/${dinner.id}`)).body.data;
+    expect(d.intake.kcal).toBe(360);
+  });
+
   it('goals keep a note from future me, and editing other fields leaves it alone', async () => {
     const erin = await signIn(`erin-${run}@example.test`);
     const g = await erin('POST', '/goals', { title: `Half marathon ${run}`, futureNote: 'You did it — remember the first 2 km?' });

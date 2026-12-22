@@ -18,5 +18,6 @@ import './modules/diary';
 import './modules/money';
 import './modules/rituals';
 import './modules/focus';
+import './modules/body';
 import './assistant/assistant';
 import './jobs/jobs';

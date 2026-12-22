@@ -107,6 +107,17 @@ Functions host on every PR.
     morning; each goal is a **mountain trail**, with a flag for every step done and a climber at
     the next one. The climber reaches the summit only when you mark the goal achieved, and that
     opens the **note from future me** like a letter;
+  - Track → **Body & food**: height, weight (one weigh-in a day, with a small trend) and BMI
+    (optional, with a note that it's a rough measure). Daily targets are suggested from your
+    body and can each be overridden: calories (Mifflin–St Jeor × activity, −500 to lose but
+    never below 1,200, +300 to gain), protein (0.8–1.4 g/kg by activity, +0.2 when losing or
+    gaining), fibre (14 g per 1,000 kcal) and water (≈35 ml/kg; the same water goal and glasses
+    as the Track water card). The day shows as a **thali**: the plate fills with calories and
+    three katoris with protein, fibre and water (tap the water katori for a glass). Food is
+    logged from **my foods**: you enter a food once with its numbers, then it's one tap into
+    breakfast, lunch, dinner or snacks, with ½-serving steps. Each log keeps its own numbers, so
+    editing a food never rewrites the past. There's no bundled food database with guessed
+    values;
   - the **Focus zone** (`/focus`, or the 🎯 button on any task) runs one task with one technique:
     **Pomodoro** (25/5 × 4 with a long break, or 50/10 × 2; a bell at every switch), **Candle**
     (calm: it burns down, with one singing bowl at the start and end), **Hourglass** (one block,

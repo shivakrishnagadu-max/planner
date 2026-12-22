@@ -277,6 +277,43 @@ export const FocusSessionInput = z.object({
   startedAt: IsoDateTime,
 });
 
+// ---------- body & food ----------
+export const BodyProfileInput = z.object({
+  heightCm: z.number().min(50).max(250).nullable(),
+  sex: z.enum(['female', 'male']).nullable(),
+  birthYear: z.number().int().min(1900).max(2100).nullable(),
+  activity: z.enum(['sedentary', 'light', 'moderate', 'active', 'very_active']).default('light'),
+  goal: z.enum(['lose', 'maintain', 'gain']).default('maintain'),
+  /** Your own targets; null = use the suggested one. */
+  caloriesTarget: z.number().int().min(800).max(6000).nullable(),
+  proteinTargetG: z.number().int().min(10).max(400).nullable(),
+  fiberTargetG: z.number().int().min(5).max(120).nullable(),
+  showBmi: z.boolean().default(true),
+});
+export const BodyProfilePatch = patchOf(BodyProfileInput);
+export const WeightInput = z.object({ date: IsoDate, weightKg: z.number().min(2).max(500) });
+export const FoodInput = z.object({
+  name: trimmed(80),
+  portion: optionalText(60),
+  emoji: z.string().trim().max(16).optional().nullable(),
+  kcal: z.number().int().min(0).max(5000),
+  proteinG: z.number().min(0).max(500).default(0),
+  fiberG: z.number().min(0).max(200).default(0),
+});
+export const FoodPatch = patchOf(FoodInput.extend({ archived: z.boolean() }));
+/** Log a saved food (foodId), or a new one (food), which is also saved to your foods unless save is false. */
+export const FoodLogInput = z
+  .object({
+    date: IsoDate,
+    meal: z.enum(['breakfast', 'lunch', 'dinner', 'snack']),
+    servings: z.number().min(0.25).max(20).default(1),
+    foodId: Uuid.optional(),
+    food: FoodInput.optional(),
+    save: z.boolean().default(true),
+  })
+  .refine((v) => Boolean(v.foodId) !== Boolean(v.food), { message: 'Pick one of your foods, or describe a new one' });
+export const FoodLogPatch = z.object({ servings: z.number().min(0.25).max(20).optional(), meal: z.enum(['breakfast', 'lunch', 'dinner', 'snack']).optional() });
+
 // ---------- photos ----------
 export const PhotoCategory = z.enum([
   'family',
