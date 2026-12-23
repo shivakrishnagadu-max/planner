@@ -112,8 +112,8 @@ Functions host on every PR.
       the current time;
     - the schedule has a **train line**: timed plans are stations, the train sits at "now", and
       there's a countdown to the next stop;
-    - must-dos are **stepping stones** across a stream, and a figure hops onto each one you
-      finish;
+    - to-dos start with **eat the frog first** (the top must-do as a big card), then the other
+      must-dos, then everything else due today;
     - habits are **diyas** that light when done;
     - the page has **morning, day and evening views**. Mornings lead with sleep and must-dos.
       Evenings open with "How was today?": mood, what got done (real counts only) and one line
@@ -167,8 +167,9 @@ Functions host on every PR.
   takes the date/time words out.
 - **Calendar:** a swipeable day strip in Day/Week view; tap a time to add an event, or drag (with a
   mouse) to pick a range; tap a day in Month view to see its agenda (beside the grid on wide
-  screens), double-click to add; swipe or ←/→ to move, T for today, N for new, D/W/M/Y for views.
-  It remembers your last view and opens at the current time.
+  screens), double-click to add, and drag an event onto another day to move it (same time, with
+  Undo; on touch, press and hold first; repeating events are moved from their edit dialog). Swipe
+  or ←/→ to move, T for today, N for new, D/W/M/Y for views. It always opens on Month.
 
 - **Diary is derived, never duplicated.** The timeline is computed from source records at read time
   and labelled *Auto-recorded*; journal entries are *Your entry*. Hiding or relabelling an item stores a correction, not a copy. Deleting a record

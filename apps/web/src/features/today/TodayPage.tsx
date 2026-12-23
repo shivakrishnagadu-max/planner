@@ -11,8 +11,9 @@ import { atLocalTime, fmtDate, fmtTime, greeting, useTimeZone, useToday } from '
 import { Button, Card, CardHeader, Input, ProgressBar, Skeleton } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { TodayCheckins } from '@/features/track';
-import { DiyaRow, EveningCard, LiveSky, SteppingStones, TrainLine, modeFor, type DayMode } from './TodayVisuals';
+import { DiyaRow, EveningCard, LiveSky, TrainLine, modeFor, type DayMode } from './TodayVisuals';
 import { TaskRow } from '@/features/tasks/TasksPage';
+import { FrogHero, FrogHint } from '@/features/tasks/TaskVisuals';
 import { TaskDialog } from '@/features/tasks/TaskDialog';
 import { PlanDialog } from './PlanDialog';
 
@@ -35,6 +36,7 @@ function TodayTasks({ date }: { date: string }) {
   const must = useQuery({ queryKey: qk.tasks({ status: 'pending', scope: 'must-do' }), queryFn: async () => (await api.get<Task[]>('/tasks?status=pending&pageSize=200')).filter((t) => t.isTopPriority) });
 
   const rest = (tasks.data ?? []).filter((t) => !t.isTopPriority);
+  const [frog, ...moreMust] = must.data ?? [];
 
   const add = async () => {
     if (!title.trim()) return;
@@ -61,8 +63,20 @@ function TodayTasks({ date }: { date: string }) {
         <Skeleton className="h-32" />
       ) : (
         <div className="space-y-4">
-          {/* Must-dos are stepping stones across a stream. */}
-          <SteppingStones date={date} onOpen={setOpen} />
+          {/* Eat the frog first: the top must-do gets the big card, the other must-dos follow. */}
+          {frog ? <FrogHero key={frog.id} task={frog} others={moreMust.length} onOpen={() => setOpen(frog)} /> : <FrogHint />}
+          {moreMust.length > 0 && (
+            <div>
+              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">Then the must-dos</p>
+              <ul className="space-y-2">
+                <AnimatePresence initial={false}>
+                  {moreMust.map((t) => (
+                    <TaskRow key={t.id} task={t} onOpen={() => setOpen(t)} compact />
+                  ))}
+                </AnimatePresence>
+              </ul>
+            </div>
+          )}
           {rest.length > 0 && (
             <div>
               <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">Also today</p>

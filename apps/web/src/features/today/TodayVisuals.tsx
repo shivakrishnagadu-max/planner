@@ -4,8 +4,6 @@
  *                    moves along an arc with the time.
  *   TrainLine      — the day's timed plans are stations; a little train sits at "now", with a
  *                    countdown to the next stop.
- *   SteppingStones — up to three must-dos as stones across a stream; a figure hops onto each one
- *                    you finish.
  *   DiyaRow        — today's habits as diyas that light when done.
  *   EveningCard    — "How was today?": mood, what got done, one line, and Close the day.
  */
@@ -15,7 +13,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { BookHeart, Moon, Sun, Sunrise } from 'lucide-react';
 import { toast } from 'sonner';
-import { isScheduledOn, toWallClock, type DiaryDay, type Habit, type Task } from '@lp/shared';
+import { isScheduledOn, toWallClock, type DiaryDay, type Habit } from '@lp/shared';
 import { api, qs } from '@/lib/api';
 import { qk, useInvalidate } from '@/hooks/useMe';
 import { addDays, fmtTime } from '@/lib/dates';
@@ -199,92 +197,6 @@ export function TrainLine({ stops, tz }: { stops: Stop[]; tz: string }) {
           🚃
         </motion.span>
       </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------- stepping stones
-export function SteppingStones({ date, onOpen }: { date: string; onOpen: (t: Task) => void }) {
-  const reduce = useReducedMotion();
-  const invalidate = useInvalidate();
-  const pending = useQuery({ queryKey: qk.tasks({ status: 'pending', scope: 'must-do' }), queryFn: async () => (await api.get<Task[]>('/tasks?status=pending&pageSize=200')).filter((t) => t.isTopPriority) });
-  const done = useQuery({ queryKey: qk.tasks({ status: 'completed', date, scope: 'must-done' }), queryFn: async () => (await api.get<Task[]>(`/tasks${qs({ status: 'completed', date, pageSize: 200 })}`)).filter((t) => t.isTopPriority && t.completedAt) });
-  const set = useMutation({
-    mutationFn: (v: { id: string; status: 'completed' | 'pending' }) => api.put(`/tasks/${v.id}`, { status: v.status }),
-    onSuccess: (_d, v) => {
-      invalidate(['tasks'], ['reminders'], ['goals'], ['diary']);
-      if (v.status === 'completed') toast.success('Hop! One stone crossed');
-    },
-    onError: (e) => toast.error((e as Error).message),
-  });
-  if (pending.isLoading || done.isLoading) return <Skeleton className="h-36" />;
-  const crossed = [...(done.data ?? [])].sort((a, b) => a.completedAt!.localeCompare(b.completedAt!));
-  const stones = [...crossed.map((t) => ({ t, crossed: true })), ...(pending.data ?? []).map((t) => ({ t, crossed: false }))].slice(0, 3);
-  if (!stones.length)
-    return (
-      <p className="rounded-2xl border border-dashed border-border px-4 py-3 text-sm text-muted">
-        Lay today's stepping stones: star up to three must-dos (⭐ on any task) and they'll appear here.
-      </p>
-    );
-  const n = stones.filter((s) => s.crossed).length;
-  const allDone = n === stones.length;
-  // Where the figure stands: the bank (−1), or the last crossed stone.
-  const at = allDone ? stones.length : n - 1;
-  const X = (i: number) => 14 + ((i + 0.5) / stones.length) * 72; // % across; banks at 0–8% and 92–100%
-  const figureX = at < 0 ? 5 : at >= stones.length ? 95 : X(at);
-  return (
-    <div>
-      <div className="relative h-36 overflow-hidden rounded-2xl" style={{ background: 'linear-gradient(180deg, color-mix(in srgb, #5aa9e6 18%, var(--surface)), color-mix(in srgb, #5aa9e6 38%, var(--surface)))' }} aria-label={`Must-dos: ${n} of ${stones.length} crossed`} role="group">
-        {/* banks */}
-        <span aria-hidden className="absolute inset-y-0 left-0 w-[9%] rounded-r-[40%]" style={{ background: 'color-mix(in srgb, #6fbf73 55%, var(--surface))' }} />
-        <span aria-hidden className="absolute inset-y-0 right-0 w-[9%] rounded-l-[40%]" style={{ background: 'color-mix(in srgb, #6fbf73 55%, var(--surface))' }} />
-        {/* ripples */}
-        {!reduce &&
-          [20, 50, 78].map((rx, i) => (
-            <motion.span key={rx} aria-hidden className="absolute h-0.5 w-10 rounded-full bg-white/50" style={{ left: `${rx}%`, top: `${30 + i * 18}%` }} animate={{ x: [0, 14, 0], opacity: [0.2, 0.7, 0.2] }} transition={{ duration: 4 + i, repeat: Infinity }} />
-          ))}
-        {stones.map(({ t, crossed }, i) => (
-          <button
-            key={t.id}
-            onClick={() => set.mutate({ id: t.id, status: crossed ? 'pending' : 'completed' })}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              onOpen(t);
-            }}
-            disabled={set.isPending}
-            aria-pressed={crossed}
-            aria-label={crossed ? `Crossed: ${t.title}. Tap to undo` : `Cross: ${t.title}`}
-            title={t.title}
-            className="absolute -translate-x-1/2 cursor-pointer text-center"
-            style={{ left: `${X(i)}%`, top: '50%' }}
-          >
-            <motion.span
-              className="mx-auto block h-9 w-20 rounded-[50%] shadow-md sm:w-24"
-              animate={{ backgroundColor: crossed ? '#4bb35a' : '#9aa3ad', y: crossed ? 2 : 0 }}
-              transition={{ type: 'spring', stiffness: 200, damping: 15 }}
-              style={{ boxShadow: 'inset 0 -6px 0 rgba(0,0,0,.18)' }}
-            />
-            <span className={cn('mt-1 block max-w-24 truncate text-[11px] font-semibold sm:max-w-28', crossed && 'line-through opacity-70')}>{t.title}</span>
-          </button>
-        ))}
-        {/* the hopper */}
-        <motion.span
-          aria-hidden
-          className="absolute text-2xl leading-none"
-          initial={false}
-          animate={{ left: `${figureX}%`, y: reduce ? 0 : [0, -26, 0] }}
-          transition={{ left: { type: 'spring', stiffness: 90, damping: 14 }, y: { duration: 0.6 } }}
-          key={at}
-          style={{ top: '18%', x: '-50%' }}
-        >
-          {allDone ? '🥳' : '🧍'}
-        </motion.span>
-      </div>
-      <p className="mt-1.5 text-xs text-muted">
-        {allDone
-          ? `${stones.length === 1 ? 'Must-do crossed' : `All ${stones.length} must-dos crossed`}. The rest of the day is yours.`
-          : `${n} of ${stones.length} crossed. Tap a stone when it's done (right-click or long-press to open it).`}
-      </p>
     </div>
   );
 }

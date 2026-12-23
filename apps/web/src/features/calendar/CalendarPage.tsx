@@ -1,25 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { atLocalTime, localDate, localTime } from '@lp/shared';
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
 import { addDays, monthMatrixRange, weekStart, type CalendarEvent, type EventOccurrence } from './calendarMath';
 import { api, qs } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { qk } from '@/hooks/useMe';
+import { qk, useInvalidate } from '@/hooks/useMe';
 import { fmtDate, useTimeZone, useToday } from '@/lib/dates';
 import { Button, ErrorNote, Input, PageHeader, Select, Skeleton, Tabs } from '@/components/ui';
 import { CATEGORIES, addMonths, categoryColor, groupByDate, slotToLocal, useDebounced } from './utils';
-import { AgendaView, DayAgenda, MonthView, TimeGridView, YearView, weekDays } from './Views';
+import { DayAgenda, MonthView, TimeGridView, YearView, weekDays } from './Views';
 import { EventDialog } from './EventDialog';
 import { EventDetail } from './EventDetail';
 import { WeekSkyline } from './WeekSkyline';
 
-type View = 'agenda' | 'day' | 'week' | 'month' | 'year';
-const VIEW_KEY = 'lp-cal-view-v2';
+type View = 'day' | 'week' | 'month' | 'year';
 
-function rangeFor(view: View, focus: string, agendaMonths = 2): { from: string; to: string } {
-  // Agenda starts on the picked day and runs ~a month per "Show more days".
-  if (view === 'agenda') return { from: focus, to: addDays(focus, 30 * agendaMonths - 1) };
+function rangeFor(view: View, focus: string): { from: string; to: string } {
   if (view === 'day') return { from: focus, to: focus };
   if (view === 'week') {
     const s = weekStart(focus);
@@ -34,25 +33,8 @@ export default function CalendarPage() {
   const tz = useTimeZone();
   const today = useToday();
   const [params, setParams] = useSearchParams();
-  // Remember the last view; everyone starts on Agenda (a scrollable list with a mini month).
-  const [view, setViewState] = useState<View>(() => {
-    try {
-      const saved = localStorage.getItem(VIEW_KEY) as View | null;
-      if (saved && ['agenda', 'day', 'week', 'month', 'year'].includes(saved)) return saved;
-    } catch {
-      /* ignore */
-    }
-    return 'agenda';
-  });
-  const [agendaMonths, setAgendaMonths] = useState(2);
-  const setView = (v: View) => {
-    setViewState(v);
-    try {
-      localStorage.setItem(VIEW_KEY, v);
-    } catch {
-      /* ignore */
-    }
-  };
+  // The plan page always opens on Month.
+  const [view, setView] = useState<View>('month');
   const [focus, setFocus] = useState(() => params.get('date') ?? today);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
@@ -91,7 +73,7 @@ export default function CalendarPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params]);
 
-  const { from, to } = rangeFor(view, focus, agendaMonths);
+  const { from, to } = rangeFor(view, focus);
   const events = useQuery({
     queryKey: qk.events(from, to, q, category),
     queryFn: () => api.get<EventOccurrence[]>(`/calendar/events${qs({ from, to, q: q.length >= 2 ? q : undefined, category: category || undefined })}`),
@@ -102,7 +84,7 @@ export default function CalendarPage() {
   const move = (dir: -1 | 1) => {
     if (view === 'day') setFocus(addDays(focus, dir));
     else if (view === 'week') setFocus(addDays(focus, dir * 7));
-    else if (view === 'month' || view === 'agenda') setFocus(addMonths(focus, dir));
+    else if (view === 'month') setFocus(addMonths(focus, dir));
     else setFocus(`${Number(focus.slice(0, 4)) + dir}-01-01`);
   };
 
@@ -111,9 +93,42 @@ export default function CalendarPage() {
       ? fmtDate(focus, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
       : view === 'week'
         ? `${fmtDate(from, { day: 'numeric', month: 'short' })} – ${fmtDate(to, { day: 'numeric', month: 'short', year: 'numeric' })}`
-        : view === 'month' || view === 'agenda'
+        : view === 'month'
           ? fmtDate(focus, { month: 'long', year: 'numeric' })
           : focus.slice(0, 4);
+
+  // Drag an event to another day in Month: same time of day, same length, new date.
+  const queryClient = useQueryClient();
+  const invalidate = useInvalidate();
+  const shift = (iso: string, days: number) => atLocalTime(addDays(localDate(new Date(iso), tz), days), localTime(new Date(iso), tz), tz).toISOString();
+  const save = async (o: EventOccurrence, startAt: string, endAt: string) => {
+    const key = qk.events(from, to, q, category);
+    queryClient.setQueryData<EventOccurrence[]>(key, (list) =>
+      list?.map((x) => (x.id === o.id ? { ...x, startAt, endAt, occurrenceStart: startAt, occurrenceEnd: endAt } : x)),
+    );
+    try {
+      await api.put(`/calendar/events/${o.id}`, { startAt, endAt });
+    } finally {
+      invalidate(['events'], ['dashboard']);
+    }
+  };
+  const moveEvent = async (o: EventOccurrence, fromDate: string, toDate: string) => {
+    if (o.recurring) {
+      toast.info('Repeating events can’t be dragged yet. Open the event to change when it repeats.');
+      return;
+    }
+    const days = Math.round((Date.parse(toDate) - Date.parse(fromDate)) / 86_400_000);
+    const before = { startAt: o.startAt, endAt: o.endAt };
+    try {
+      await save(o, shift(o.startAt, days), shift(o.endAt, days));
+      toast.success(`Moved “${o.title}” to ${fmtDate(toDate, { weekday: 'short', day: 'numeric', month: 'short' })}`, {
+        duration: 8000,
+        action: { label: 'Undo', onClick: () => void save(o, before.startAt, before.endAt).catch((e: Error) => toast.error(e.message)) },
+      });
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
 
   const selectEvent = (o: EventOccurrence) => setDetail({ event: o, occurrence: { start: o.occurrenceStart, end: o.occurrenceEnd } });
   // Picking a day selects it in place (month shows its agenda below); the year view zooms to that month.
@@ -133,7 +148,6 @@ export default function CalendarPage() {
       else if (e.key === 'ArrowRight') move(1);
       else if (k === 't') setFocus(today);
       else if (k === 'n') openNew();
-      else if (k === 'a') setView('agenda');
       else if (k === 'd') setView('day');
       else if (k === 'w') setView('week');
       else if (k === 'm') setView('month');
@@ -164,14 +178,13 @@ export default function CalendarPage() {
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
-        <h2 className={cn('min-w-0 flex-1 truncate text-lg font-bold sm:text-xl', view === 'agenda' && 'invisible')} aria-live="polite">
+        <h2 className={cn('min-w-0 flex-1 truncate text-lg font-bold sm:text-xl')} aria-live="polite">
           {title}
         </h2>
         <Tabs<View>
           value={view}
           onChange={setView}
           options={[
-            { value: 'agenda', label: 'Agenda' },
             { value: 'day', label: 'Day' },
             { value: 'week', label: 'Week' },
             { value: 'month', label: 'Month' },
@@ -209,7 +222,7 @@ export default function CalendarPage() {
         </p>
       )}
 
-      {(view === 'agenda' || view === 'month') && !searching && (
+      {view === 'month' && !searching && (
         <WeekSkyline
           focus={focus}
           today={today}
@@ -240,24 +253,10 @@ export default function CalendarPage() {
       >
         {events.isLoading ? (
           <Skeleton className="h-[60vh] w-full" />
-        ) : view === 'agenda' ? (
-          <AgendaView
-            from={from}
-            to={to}
-            byDate={byDate}
-            today={today}
-            focus={focus}
-            tz={tz}
-            onSelectEvent={selectEvent}
-            onAdd={addOn}
-            onPick={setFocus}
-            onMore={() => setAgendaMonths((n) => Math.min(12, n + 1))}
-            onEarlier={() => setFocus(addDays(focus, -14))}
-          />
         ) : view === 'month' ? (
           // Side by side on wide screens, so picking a day shows its plan without scrolling.
           <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
-            <MonthView byDate={byDate} today={today} focus={focus} tz={tz} onSelectEvent={selectEvent} onSelectDate={selectDate} onAdd={addOn} />
+            <MonthView byDate={byDate} today={today} focus={focus} tz={tz} onSelectEvent={selectEvent} onSelectDate={selectDate} onAdd={addOn} onMove={moveEvent} />
             <div className="xl:sticky xl:top-20">
               <DayAgenda date={focus} items={byDate.get(focus) ?? []} tz={tz} onSelectEvent={selectEvent} onAdd={() => addOn(focus)} onOpenDay={() => setView('day')} />
             </div>
@@ -280,6 +279,9 @@ export default function CalendarPage() {
         )}
       </div>
 
+      {view === 'month' && !events.isLoading && !searching && (
+        <p className="mt-3 hidden text-center text-xs text-muted sm:block">Drag an event onto another day to move it (on touch, press and hold first). Double-click a day to add one.</p>
+      )}
       {(view === 'day' || view === 'week') && !events.isLoading && (
         <p className="mt-3 text-center text-xs text-muted">
           {view === 'day' && (byDate.get(focus) ?? []).length === 0 ? 'Nothing planned for this day. ' : ''}

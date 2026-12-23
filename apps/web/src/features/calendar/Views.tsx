@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { addDays, localTime, type EventOccurrence } from '@lp/shared';
 import { fmtDate, fmtTime, monthMatrix } from '@/lib/dates';
 import { cn } from '@/lib/cn';
@@ -19,14 +19,20 @@ interface ViewProps {
   onSelectDate: (d: string) => void;
 }
 
-function Chip({ o, tz, onClick }: { o: EventOccurrence; tz: string; onClick: () => void }) {
+function Chip({ o, tz, onClick, onPointerDown, faded }: { o: EventOccurrence; tz: string; onClick: () => void; onPointerDown?: (e: React.PointerEvent) => void; faded?: boolean }) {
   return (
     <button
       onClick={(e) => {
         e.stopPropagation();
         onClick();
       }}
-      className="flex w-full min-w-0 cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-left text-[11px] font-semibold leading-tight text-white hover:brightness-110"
+      onPointerDown={onPointerDown}
+      onContextMenu={onPointerDown ? (e) => e.preventDefault() : undefined}
+      className={cn(
+        'flex w-full min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-left text-[11px] font-semibold leading-tight text-white hover:brightness-110',
+        onPointerDown ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
+        faded && 'opacity-40',
+      )}
       style={{ background: categoryColor(o.category) }}
       title={o.title}
     >
@@ -38,12 +44,97 @@ function Chip({ o, tz, onClick }: { o: EventOccurrence; tz: string; onClick: () 
   );
 }
 
-export function MonthView({ byDate, today, focus, tz, onSelectEvent, onSelectDate, onAdd }: ViewProps & { onAdd?: (d: string) => void }) {
+/** The month cell (`data-date`) under a screen point, if any. */
+const cellAt = (x: number, y: number) => (document.elementFromPoint(x, y)?.closest('[data-date]') as HTMLElement | null)?.dataset.date ?? null;
+
+/**
+ * Drag an event chip to another day. Mouse: press and move. Touch: press and hold, then move
+ * (a quick swipe still scrolls). Esc cancels.
+ */
+function useChipDrag(onMove?: (o: EventOccurrence, from: string, to: string) => void) {
+  const [drag, setDrag] = useState<{ o: EventOccurrence; from: string; over: string | null; x: number; y: number } | null>(null);
+  const begin = (e: React.PointerEvent, o: EventOccurrence, from: string) => {
+    if (!onMove || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const touch = e.pointerType !== 'mouse';
+    const sx = e.clientX;
+    const sy = e.clientY;
+    let active = false;
+    const start = (x: number, y: number) => {
+      active = true;
+      setDrag({ o, from, over: cellAt(x, y), x, y });
+    };
+    const timer = touch ? window.setTimeout(() => start(sx, sy), 350) : undefined;
+    const onPointerMove = (ev: PointerEvent) => {
+      if (!active) {
+        if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+        if (touch) return cleanup(); // moved before the hold: it's a scroll
+        start(ev.clientX, ev.clientY);
+      }
+      setDrag((d) => d && { ...d, over: cellAt(ev.clientX, ev.clientY), x: ev.clientX, y: ev.clientY });
+    };
+    const onTouchMove = (ev: TouchEvent) => {
+      if (active) ev.preventDefault();
+    };
+    const onUp = (ev: PointerEvent) => {
+      const to = active ? cellAt(ev.clientX, ev.clientY) : null;
+      if (active) {
+        // Swallow the click that follows a drop, so it doesn't open the event or pick the day.
+        const stop = (c: MouseEvent) => {
+          c.stopPropagation();
+          c.preventDefault();
+        };
+        window.addEventListener('click', stop, { capture: true, once: true });
+        window.setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 0);
+      }
+      cleanup();
+      if (to && to !== from) onMove(o, from, to);
+    };
+    const onKey = (ev: KeyboardEvent) => ev.key === 'Escape' && cleanup();
+    function cleanup() {
+      window.clearTimeout(timer);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', cleanup);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('keydown', onKey);
+      setDrag(null);
+    }
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', cleanup);
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    window.addEventListener('keydown', onKey);
+  };
+  return { drag, begin };
+}
+
+export function MonthView({
+  byDate,
+  today,
+  focus,
+  tz,
+  onSelectEvent,
+  onSelectDate,
+  onAdd,
+  onMove,
+}: ViewProps & { onAdd?: (d: string) => void; onMove?: (o: EventOccurrence, from: string, to: string) => void }) {
   const [y, m] = focus.split('-').map(Number);
   const days = monthMatrix(y!, m!);
   const month = focus.slice(0, 7);
+  const { drag, begin } = useChipDrag(onMove);
+  const sameEvent = (o: EventOccurrence) => drag && drag.o.id === o.id && drag.o.occurrenceStart === o.occurrenceStart;
   return (
-    <div className="card overflow-hidden p-0">
+    <div className={cn('card overflow-hidden p-0', drag && 'cursor-grabbing select-none')}>
+      {drag && (
+        <div
+          aria-hidden
+          className="pointer-events-none fixed z-50 max-w-44 -translate-x-1/2 -translate-y-1/2 truncate rounded-md px-2 py-1 text-xs font-semibold text-white shadow-lg"
+          style={{ left: drag.x, top: drag.y, background: categoryColor(drag.o.category) }}
+        >
+          {drag.o.title}
+          {drag.over && drag.over !== drag.from && <span className="opacity-90"> → {fmtDate(drag.over, { day: 'numeric', month: 'short' })}</span>}
+        </div>
+      )}
       <div className="grid grid-cols-7 border-b border-border bg-surface-2 text-center text-xs font-semibold text-muted">
         {WEEKDAYS.map((d) => (
           <div key={d} className="py-2">
@@ -59,6 +150,7 @@ export function MonthView({ byDate, today, focus, tz, onSelectEvent, onSelectDat
           return (
             <div
               key={d}
+              data-date={d}
               role="button"
               tabIndex={0}
               onClick={() => onSelectDate(d)}
@@ -70,6 +162,7 @@ export function MonthView({ byDate, today, focus, tz, onSelectEvent, onSelectDat
                 'relative min-h-16 cursor-pointer select-none border-b border-r border-border p-1 transition hover:bg-surface-2 sm:min-h-28 sm:p-1.5',
                 !inMonth && 'opacity-45',
                 d === focus && 'bg-primary-soft ring-2 ring-inset ring-primary',
+                drag && drag.over === d && drag.over !== drag.from && 'bg-primary-soft outline-2 -outline-offset-4 outline-dashed outline-primary',
               )}
             >
               <div className="mb-1 flex items-center justify-between">
@@ -78,7 +171,7 @@ export function MonthView({ byDate, today, focus, tz, onSelectEvent, onSelectDat
               </div>
               <div className="hidden flex-col gap-0.5 sm:flex">
                 {items.slice(0, 3).map((o) => (
-                  <Chip key={`${o.id}${o.occurrenceStart}`} o={o} tz={tz} onClick={() => onSelectEvent(o)} />
+                  <Chip key={`${o.id}${o.occurrenceStart}`} o={o} tz={tz} onClick={() => onSelectEvent(o)} onPointerDown={onMove ? (e) => begin(e, o, d) : undefined} faded={Boolean(sameEvent(o))} />
                 ))}
                 {items.length > 3 && <span className="px-1 text-[10px] font-semibold text-muted">+{items.length - 3} more</span>}
               </div>
@@ -320,194 +413,6 @@ export function YearView({ byDate, today, focus, onSelectDate }: Omit<ViewProps,
 
 export function weekDays(start: string) {
   return Array.from({ length: 7 }, (_, i) => addDays(start, i));
-}
-
-/** Small month grid for picking a day: dots for days with plans, ring for today. */
-function MiniMonth({ month, byDate, today, selected, onPick, onMonth }: { month: string; byDate: Map<string, EventOccurrence[]>; today: string; selected: string; onPick: (d: string) => void; onMonth: (delta: -1 | 1) => void }) {
-  const [y, m] = month.split('-').map(Number);
-  const days = monthMatrix(y!, m!);
-  return (
-    <div className="card p-3">
-      <div className="mb-2 flex items-center justify-between">
-        <button onClick={() => onMonth(-1)} aria-label="Previous month" className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg hover:bg-surface-2">
-          <ChevronLeft className="h-4 w-4" />
-        </button>
-        <p className="font-display text-sm font-bold">{fmtDate(`${month}-01`, { month: 'long', year: 'numeric' })}</p>
-        <button onClick={() => onMonth(1)} aria-label="Next month" className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg hover:bg-surface-2">
-          <ChevronRight className="h-4 w-4" />
-        </button>
-      </div>
-      <div className="grid grid-cols-7 gap-0.5 text-center">
-        {WEEKDAYS.map((w) => (
-          <span key={w} className="pb-1 text-[10px] font-semibold text-muted">
-            {w.slice(0, 2)}
-          </span>
-        ))}
-        {days.map((d) => {
-          const n = (byDate.get(d) ?? []).length;
-          const inMonth = d.startsWith(month);
-          const sel = d === selected;
-          return (
-            <button
-              key={d}
-              onClick={() => onPick(d)}
-              aria-label={`${fmtDate(d)}${n ? `, ${n} event${n === 1 ? '' : 's'}` : ''}`}
-              aria-pressed={sel}
-              className={cn(
-                'stat relative grid aspect-square cursor-pointer place-items-center rounded-lg text-xs font-semibold transition',
-                !inMonth && 'text-muted/50',
-                sel ? 'bg-primary text-on-primary' : 'hover:bg-surface-2',
-                d === today && !sel && 'ring-2 ring-inset ring-primary',
-              )}
-            >
-              {Number(d.slice(8))}
-              {n > 0 && <span className="absolute bottom-1 h-1 w-1 rounded-full" style={{ background: sel ? 'var(--on-primary)' : 'var(--accent)' }} />}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-/**
- * Agenda: every day as one scrollable list (sticky date headers, "+" on each day) next to a mini
- * month. Tap a date in the mini month to jump there; scroll the list and the mini month follows.
- */
-export function AgendaView({
-  from,
-  to,
-  byDate,
-  today,
-  focus,
-  tz,
-  onSelectEvent,
-  onAdd,
-  onPick,
-  onMore,
-  onEarlier,
-}: {
-  onEarlier: () => void;
-  from: string;
-  to: string;
-  byDate: Map<string, EventOccurrence[]>;
-  today: string;
-  focus: string;
-  tz: string;
-  onSelectEvent: (o: EventOccurrence) => void;
-  onAdd: (d: string) => void;
-  onPick: (d: string) => void;
-  onMore: () => void;
-}) {
-  const list = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(focus);
-  const [miniMonth, setMiniMonth] = useState(focus.slice(0, 7));
-  const days: string[] = [];
-  for (let d = from; d <= to; d = addDays(d, 1)) days.push(d);
-  const wide = typeof window !== 'undefined' && window.matchMedia?.('(min-width: 1024px)').matches;
-
-  // The list starts on the picked day, so nothing needs to jump: just return to its top.
-  useEffect(() => {
-    if (wide) list.current?.scrollTo({ top: 0 });
-    setVisible(focus);
-    setMiniMonth(focus.slice(0, 7));
-  }, [focus, from, wide]);
-
-  // Follow scrolling: the first day whose block is still on screen drives the mini month.
-  useEffect(() => {
-    const scroller: HTMLElement | Window = wide && list.current ? list.current : window;
-    let frame = 0;
-    const onScroll = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const top = wide && list.current ? list.current.getBoundingClientRect().top : 72; // under the sticky app bar
-        const sections = list.current?.querySelectorAll<HTMLElement>('[data-day]') ?? [];
-        for (const s of sections) {
-          if (s.getBoundingClientRect().bottom > top + 24) {
-            const d = s.dataset.day!;
-            setVisible(d);
-            setMiniMonth(d.slice(0, 7));
-            break;
-          }
-        }
-      });
-    };
-    scroller.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      cancelAnimationFrame(frame);
-      scroller.removeEventListener('scroll', onScroll);
-    };
-  }, [wide, from, to]);
-
-  return (
-    <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start">
-      <div className="lg:sticky lg:top-20">
-        <MiniMonth
-          month={miniMonth}
-          byDate={byDate}
-          today={today}
-          selected={visible}
-          onPick={onPick}
-          onMonth={(delta) => {
-            const [y, m] = miniMonth.split('-').map(Number);
-            const idx = y! * 12 + (m! - 1) + delta;
-            const target = `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, '0')}`;
-            // Browsing the mini month doesn't move the list; tapping a date does.
-            setMiniMonth(target);
-          }}
-        />
-      </div>
-      <div ref={list} className="card scroll-thin p-0 lg:max-h-[72vh] lg:overflow-y-auto" aria-label="Agenda">
-        <div className="border-b border-border p-2 text-center">
-          <button onClick={onEarlier} className="cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary-soft">
-            Show earlier days
-          </button>
-        </div>
-        {days.map((d) => {
-          const items = [...(byDate.get(d) ?? [])].sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.occurrenceStart.localeCompare(b.occurrenceStart));
-          const isToday = d === today;
-          return (
-            <section key={d} data-day={d} className="scroll-mt-20 border-b border-border last:border-b-0 lg:scroll-mt-0" aria-label={fmtDate(d)}>
-              {(d.slice(8) === '01' || d === from) && (
-                <p className="bg-surface-2 px-4 py-2 font-display text-sm font-bold">{fmtDate(d, { month: 'long', year: 'numeric' })}</p>
-              )}
-              <div className={cn('sticky top-[64px] z-10 flex items-center gap-3 bg-surface/95 px-4 py-2 backdrop-blur lg:top-0', isToday && 'bg-primary-soft/95')}>
-                <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-bold', isToday ? 'bg-primary text-on-primary' : 'bg-surface-2')}>{Number(d.slice(8))}</span>
-                <span className="min-w-0 flex-1">
-                  <span className={cn('block text-sm font-semibold', isToday && 'text-primary')}>{isToday ? 'Today' : d === addDays(today, 1) ? 'Tomorrow' : fmtDate(d, { weekday: 'long' })}</span>
-                  {!items.length && <span className="block text-xs text-muted">No plans</span>}
-                </span>
-                <button onClick={() => onAdd(d)} aria-label={`Add event on ${fmtDate(d)}`} className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-lg text-primary hover:bg-primary-soft">
-                  <Plus className="h-4 w-4" />
-                </button>
-              </div>
-              {items.length > 0 && (
-                <ul className="space-y-1.5 px-4 pb-3">
-                  {items.map((o) => (
-                    <li key={`${o.id}${o.occurrenceStart}`}>
-                      <button onClick={() => onSelectEvent(o)} className="flex w-full cursor-pointer items-center gap-3 rounded-xl bg-surface-2 px-3 py-2 text-left hover:brightness-95">
-                        <span className="h-8 w-1 shrink-0 rounded-full" style={{ background: categoryColor(o.category) }} />
-                        <span className="stat w-16 shrink-0 text-xs font-semibold text-muted">{o.allDay ? 'All day' : fmtTime(o.occurrenceStart, tz)}</span>
-                        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                          {KIND_EMOJI[o.kind]} {o.title}
-                        </span>
-                        {!o.allDay && <span className="hidden shrink-0 text-[11px] text-muted sm:inline">until {fmtTime(o.occurrenceEnd, tz)}</span>}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          );
-        })}
-        <div className="p-3 text-center">
-          <button onClick={onMore} className="cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold text-primary hover:bg-primary-soft">
-            Show more days
-          </button>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 /** The selected day's events as a list, shown under the month grid. */
