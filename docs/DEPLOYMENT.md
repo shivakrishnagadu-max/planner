@@ -78,7 +78,13 @@ $env:PGHOST="<postgresHost>"; $env:PGDATABASE="lifeplanner"; $env:MIGRATION_PGUS
    with variables: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`,
    `AZURE_RESOURCE_GROUP`, `PG_ADMIN_PRINCIPAL_NAME`, `ENTRA_SPA_CLIENT_ID`, `ENTRA_AUTHORITY`,
    `ENTRA_API_SCOPE`.
-3. Push to `main` → tests → deploy to `dev`. Run the workflow manually with `prod` to promote.
+3. Turn deploys on: *Settings → Secrets and variables → Actions → Variables* → add the
+   repository variable `DEPLOY_ENABLED` = `true`. Until then the workflow only runs the tests.
+4. Push to `main` → tests → deploy to `dev`. Run the workflow manually with `prod` to promote.
+
+The workflow is [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml). For this repo the
+federated credential subjects are `repo:shivakrishnagadu-max/planner:environment:dev` and
+`…:environment:prod`.
 
 The deploy job migrates the database, bundles the API (esbuild) with Linux `sharp`, deploys to Flex
 Consumption, builds the SPA with the environment's Entra settings, and publishes it to Static Web Apps.

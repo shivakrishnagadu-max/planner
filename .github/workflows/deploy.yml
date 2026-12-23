@@ -1,0 +1,144 @@
+name: test-and-deploy
+
+# Lives at the root of the planner repo: every push to main runs the tests, then deploys to dev.
+# Run it by hand (Actions → test-and-deploy → Run workflow) and pick prod to promote.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Deploy target
+        type: choice
+        options: [dev, prod]
+        default: dev
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}-${{ inputs.environment || 'dev' }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: lifeplanner
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Unit tests
+        run: |
+          npm test --workspace packages/shared
+          npx vitest run test/rules.test.ts --root apps/api
+          npm test --workspace apps/web
+      - name: Build
+        run: npm run build
+      - name: Prepare database
+        env:
+          MIGRATION_DATABASE_URL: postgres://postgres:postgres@localhost:5432/lifeplanner
+          APP_DB_ROLE: lifeplanner_app
+        run: |
+          psql postgres://postgres:postgres@localhost:5432/lifeplanner -c "CREATE ROLE lifeplanner_app LOGIN PASSWORD 'ci_app' NOSUPERUSER NOBYPASSRLS"
+          npm run db:migrate
+      - name: Integration tests (Functions host + Azurite + PostgreSQL)
+        working-directory: apps/api
+        run: |
+          cat > local.settings.json <<EOF
+          { "IsEncrypted": false, "Values": {
+            "FUNCTIONS_WORKER_RUNTIME": "node", "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+            "APP_ENV": "test", "AUTH_MODE": "dev",
+            "DEV_AUTH_SECRET": "$(openssl rand -hex 32)", "ASSISTANT_ACTION_SECRET": "$(openssl rand -hex 32)",
+            "PGHOST": "localhost", "PGPORT": "5432", "PGDATABASE": "lifeplanner", "PGUSER": "lifeplanner_app", "PGPASSWORD": "ci_app",
+            "STORAGE_CONNECTION_STRING": "UseDevelopmentStorage=true" } }
+          EOF
+          (cd ../.. && npx azurite --silent --location /tmp/azurite --skipApiVersionCheck --loose &)
+          npx func start --javascript --port 7071 > /tmp/func.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:7071/api/health && break; sleep 2; done
+          API_URL=http://localhost:7071/api npx vitest run test/integration.test.ts || (cat /tmp/func.log; exit 1)
+      - name: Install Playwright
+        run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+      - name: End-to-end tests
+        working-directory: apps/web
+        run: npx playwright test
+        env: { CI: 'true' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: playwright-report, path: apps/web/playwright-report, if-no-files-found: ignore }
+
+  deploy:
+    needs: test
+    # Off until Azure is set up: add the repository variable DEPLOY_ENABLED = true (docs/DEPLOYMENT.md §4).
+    if: vars.DEPLOY_ENABLED == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'dev' }}
+    permissions:
+      id-token: write # OIDC federated credential — no Azure secrets stored in GitHub
+      contents: read
+    env:
+      RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: package-lock.json }
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Read infrastructure outputs
+        id: infra
+        run: |
+          out=$(az deployment group show -g "$RG" -n main --query properties.outputs -o json)
+          echo "func=$(echo $out | jq -r .functionAppName.value)" >> $GITHUB_OUTPUT
+          echo "funcUrl=$(echo $out | jq -r .functionAppUrl.value)" >> $GITHUB_OUTPUT
+          echo "swa=$(echo $out | jq -r .staticWebAppName.value)" >> $GITHUB_OUTPUT
+          echo "pg=$(echo $out | jq -r .postgresHost.value)" >> $GITHUB_OUTPUT
+      - run: npm ci
+      - name: Migrate database (Entra token auth)
+        env:
+          PGHOST: ${{ steps.infra.outputs.pg }}
+          PGDATABASE: lifeplanner
+          MIGRATION_PGUSER: ${{ vars.PG_ADMIN_PRINCIPAL_NAME }}
+          PG_USE_ENTRA: 'true'
+          PGSSLMODE: require
+          APP_DB_ROLE: ${{ steps.infra.outputs.func }}
+        run: npm run db:migrate
+      - name: Build & package API
+        run: |
+          npm run build --workspace apps/api
+          mkdir -p /tmp/api && cp -r apps/api/dist apps/api/host.json /tmp/api/
+          cd /tmp/api && npm init -y >/dev/null && npm pkg set type=module main=dist/index.js
+          npm install --omit=dev @azure/functions sharp pg
+      - uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ steps.infra.outputs.func }}
+          package: /tmp/api
+          sku: flexconsumption
+      - name: Build web
+        env:
+          VITE_API_BASE: ${{ steps.infra.outputs.funcUrl }}/api
+          VITE_AUTH_MODE: entra
+          VITE_ENTRA_CLIENT_ID: ${{ vars.ENTRA_SPA_CLIENT_ID }}
+          VITE_ENTRA_AUTHORITY: ${{ vars.ENTRA_AUTHORITY }}
+          VITE_API_SCOPE: ${{ vars.ENTRA_API_SCOPE }}
+        run: npm run build --workspace apps/web
+      - name: Deploy Static Web App
+        run: |
+          token=$(az staticwebapp secrets list -n "${{ steps.infra.outputs.swa }}" -g "$RG" --query properties.apiKey -o tsv)
+          npx --yes @azure/static-web-apps-cli deploy apps/web/dist --deployment-token "$token" --env production
