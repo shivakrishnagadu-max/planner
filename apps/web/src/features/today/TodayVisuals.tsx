@@ -73,6 +73,9 @@ export function LiveSky({ tz, children, mode }: { tz: string; children: ReactNod
   const f = isDay ? (h - 6) / 12.75 : ((h < 6 ? h + 24 : h) - 18.75) / 11.25;
   const x = 40 + f * 56; // % across: the right part of the banner, clear of the greeting
   const y = 78 - Math.sin(f * Math.PI) * 58; // % down
+  // On a phone the greeting fills the width, so the arc shrinks into the right-hand corner.
+  const xs = 78 + f * 18;
+  const ys = 62 - Math.sin(f * Math.PI) * 42;
   const night = !isDay;
   const ModeIcon = mode === 'morning' ? Sunrise : mode === 'evening' ? Moon : Sun;
   return (
@@ -116,15 +119,20 @@ export function LiveSky({ tz, children, mode }: { tz: string; children: ReactNod
           />
         ))}
       {/* the arc and the sun or moon on it */}
-      <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full">
+      <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full sm:hidden">
+        <path d="M78 62 Q87 -22 96 62" fill="none" stroke="white" strokeOpacity={0.25} strokeWidth={0.6} strokeDasharray="1.5 2" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 hidden h-full w-full sm:block">
         <path d="M40 78 Q68 -38 96 78" fill="none" stroke="white" strokeOpacity={0.25} strokeWidth={0.6} strokeDasharray="1.5 2" vectorEffect="non-scaling-stroke" />
       </svg>
       <motion.span
         aria-hidden
-        className="absolute grid -translate-x-1/2 -translate-y-1/2 place-items-center overflow-hidden rounded-full"
+        className="absolute grid -translate-x-1/2 -translate-y-1/2 place-items-center overflow-hidden rounded-full [left:var(--xs)] [top:var(--ys)] sm:[left:var(--x)] sm:[top:var(--y)]"
         style={{
-          left: `${x}%`,
-          top: `${y}%`,
+          ['--x' as string]: `${x}%`,
+          ['--y' as string]: `${y}%`,
+          ['--xs' as string]: `${xs}%`,
+          ['--ys' as string]: `${ys}%`,
           width: night ? 30 : 38,
           height: night ? 30 : 38,
           background: night ? '#f4f1de' : h < 8 || h > 17 ? '#ffb347' : '#ffe066',
@@ -139,7 +147,7 @@ export function LiveSky({ tz, children, mode }: { tz: string; children: ReactNod
       <svg aria-hidden viewBox="0 0 400 40" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 bottom-0 h-8 w-full">
         <path d="M0 40 L0 26 Q60 10 120 24 T240 22 T400 18 L400 40 Z" fill="black" opacity={night ? 0.35 : 0.12} />
       </svg>
-      <div className="relative [text-shadow:0_1px_3px_rgba(0,0,0,.3)]">
+      <div className="relative pr-16 [text-shadow:0_1px_3px_rgba(0,0,0,.3)] sm:pr-0">
         {children}
         <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-black/15 px-2 py-0.5 text-[11px] font-semibold">
           <ModeIcon className="h-3 w-3" /> {mode === 'morning' ? 'Morning view' : mode === 'evening' ? 'Evening view' : 'Day view'}
