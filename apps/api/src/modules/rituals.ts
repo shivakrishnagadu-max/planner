@@ -16,6 +16,7 @@ import {
   addDays,
   atLocalTime,
   dayRangeUtc,
+  glassesFor,
   localDate,
   localTime,
   type RitualsDay,
@@ -25,7 +26,6 @@ import { buildUpdate, type Db } from '../core/db';
 import { badRequest } from '../core/errors';
 import { getPreferences } from './me';
 
-const GLASS_ML = 250;
 const ON_TIME_MINUTES = 45;
 const MEALS = ['breakfast', 'lunch', 'dinner'] as const;
 
@@ -74,9 +74,24 @@ export async function ritualsDay(db: Db, userId: string, date: string, tz: strin
 
   return {
     date,
-    water: { glasses: Math.round(water / GLASS_ML), goalGlasses: Math.max(1, Math.round(prefs.waterGoalMl / GLASS_ML)), glassMl: GLASS_ML, totalMl: water },
-    meditation: { minutes: act('meditation')?.minutes ?? 0, sessions: act('meditation')?.n ?? 0 },
-    sleep: { minutes: week[6]!.minutes, bed: week[6]!.bed, wake: week[6]!.wake, week },
+    water: {
+      glasses: Math.round(water / prefs.glassMl),
+      goalGlasses: glassesFor(prefs.waterGoalMl, prefs.glassMl),
+      glassMl: prefs.glassMl,
+      totalMl: water,
+      goalMl: prefs.waterGoalMl,
+      goalAuto: prefs.waterGoalAuto,
+    },
+    meditation: {
+      minutes: act('meditation')?.minutes ?? 0,
+      sessions: act('meditation')?.n ?? 0,
+    },
+    sleep: {
+      minutes: week[6]!.minutes,
+      bed: week[6]!.bed,
+      wake: week[6]!.wake,
+      week,
+    },
     meals: MEALS.map((meal) => {
       const row = meals.find((m) => m.meal === meal);
       const eatenAt = row ? row.eaten_at.toISOString() : null;
@@ -99,7 +114,8 @@ route('ritualsWater', ['POST'], 'rituals/water', async (ctx) => {
   const tz = ctx.user.timezone;
   const data = await ctx.db(async (db) => {
     if (input.delta === 1) {
-      await db.query('INSERT INTO water_logs (user_id, amount_ml, logged_at) VALUES ($1,$2,$3)', [ctx.user.id, GLASS_ML, stampFor(input.date, tz)]);
+      const { glassMl } = await getPreferences(db, ctx.user.id);
+      await db.query('INSERT INTO water_logs (user_id, amount_ml, logged_at) VALUES ($1,$2,$3)', [ctx.user.id, glassMl, stampFor(input.date, tz)]);
     } else {
       const { start, end } = dayRangeUtc(input.date, tz);
       await db.query('DELETE FROM water_logs WHERE id = (SELECT id FROM water_logs WHERE logged_at >= $1 AND logged_at < $2 ORDER BY logged_at DESC LIMIT 1)', [start, end]);

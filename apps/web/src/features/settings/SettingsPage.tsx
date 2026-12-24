@@ -121,9 +121,43 @@ export default function SettingsPage() {
               <Switch checked={p.trackWater} onChange={(v) => save({ trackWater: v })} label="Track water" />
             </div>
             {p.trackWater && (
-              <Field label="Daily water goal (ml)">
-                {(id) => <Input id={id} type="number" min={250} max={10000} step={50} defaultValue={p.waterGoalMl} onBlur={(e) => Number(e.target.value) !== p.waterGoalMl && save({ waterGoalMl: Number(e.target.value) })} />}
-              </Field>
+              <>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Daily water goal (ml)" hint={p.waterGoalAuto ? 'Follows your weight (about 35 ml per kg)' : 'Your own goal'}>
+                    {(id) => (
+                      <Input
+                        key={p.waterGoalMl}
+                        id={id}
+                        type="number"
+                        min={250}
+                        max={10000}
+                        step={50}
+                        defaultValue={p.waterGoalMl}
+                        onBlur={(e) => Number(e.target.value) !== p.waterGoalMl && save({ waterGoalMl: Number(e.target.value) })}
+                      />
+                    )}
+                  </Field>
+                  <Field label="One glass (ml)" hint={`${Math.max(1, Math.ceil(p.waterGoalMl / p.glassMl))} glasses a day`}>
+                    {(id) => (
+                      <Input
+                        key={p.glassMl}
+                        id={id}
+                        type="number"
+                        min={100}
+                        max={1000}
+                        step={50}
+                        defaultValue={p.glassMl}
+                        onBlur={(e) => Number(e.target.value) !== p.glassMl && save({ glassMl: Number(e.target.value) })}
+                      />
+                    )}
+                  </Field>
+                </div>
+                {!p.waterGoalAuto && (
+                  <button onClick={() => save({ waterGoalAuto: true })} className="cursor-pointer text-xs font-semibold text-primary hover:underline">
+                    Follow my weight instead
+                  </button>
+                )}
+              </>
             )}
           </div>
         </Card>

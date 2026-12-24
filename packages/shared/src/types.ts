@@ -22,12 +22,16 @@ export interface Preferences {
   currency: string | null;
   /** Water tracking is opt-in. */
   trackWater: boolean;
+  /** The water goal follows your weight (35 ml per kg) until you set your own. */
+  waterGoalAuto: boolean;
+  /** One glass, in ml; "Pour a glass" adds this much. */
+  glassMl: number;
 }
 
 /** Everything the Track ritual cards show for one day. */
 export interface RitualsDay {
   date: string;
-  water: { glasses: number; goalGlasses: number; glassMl: number; totalMl: number };
+  water: { glasses: number; goalGlasses: number; glassMl: number; totalMl: number; goalMl: number; goalAuto: boolean };
   meditation: { minutes: number; sessions: number };
   /** The night ending on `date`; bed/wake are local HH:mm when exact times were logged. */
   sleep: {
@@ -249,6 +253,7 @@ export interface BodyProfile {
   proteinTargetG: number | null;
   fiberTargetG: number | null;
   showBmi: boolean;
+  targetWeightKg: number | null;
 }
 export interface Food {
   id: string;
@@ -316,6 +321,10 @@ export interface BodyDay {
   targets: DayTargets | null;
   bmi: { value: number; band: 'under' | 'healthy' | 'over' | 'obese' } | null;
   intake: { kcal: number; proteinG: number; fiberG: number; waterMl: number };
+  /** The 7 days ending on `date`, oldest first (for small wins). */
+  recent: { date: string; kcal: number; proteinG: number; waterMl: number; foodLogged: boolean }[];
+  /** One glass, in ml. */
+  glassMl: number;
   logs: FoodLog[];
   foods: Food[];
 }

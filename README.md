@@ -89,17 +89,20 @@ Functions host on every PR.
   *Plan* (calendar, tasks with their reminders, goals), *Track* (habits and one-tap check-ins),
   *Money* and *Journal* (diary, photos, Year in Review). Settings holds themes and preferences.
   The app only asks for data you'll act on or want to remember:
-  - no streak counters or completion percentages — habits show the last 7 days as dots, with a
-    gentle "Back at it today?" after a miss;
+  - no streak counters or completion percentages — habits show this week, Monday to Sunday, as
+    dots, with a gentle "Back at it today?" after a miss; tap a habit's name (or its calendar) for
+    the whole month, where past days can be ticked too;
   - Track opens with five hands-on cards: pour a glass into the glass, breathe along with a
     4-in/6-out flower (the minutes count as meditation), drag the moon to last night's hours
     (a week's pattern appears underneath), tap the plate when you eat (within 45 minutes of
     your usual time is "on time"), and walk the trail to your daily movement goal. It all feeds
-    the diary's one-line summary;
+    the diary's one-line summary. The water goal follows your weight (≈35 ml/kg) until you set
+    your own, and is counted in glasses of the size you pick (150–500 ml);
   - mood is one tap;
   - a task is a title, an optional time, an optional "must do today" star (at most 3) and an
-    optional "remind me"; a goal is a title, a why, one next step and an optional note from
-    future me;
+    optional "remind me"; tasks due today stand out with a blue edge and a bold "Today", as
+    overdue ones do in red; a goal is a title, a why, small steps (add several at once, one per
+    line; the first is the next step) and an optional note from future me;
   - Plan is drawn, not listed: the calendar opens with a **week skyline** (each day is a building
     as tall as its booked hours, one lit window per event, all-day plans as roof flags; tap one to
     open the day); the top must-do is **today's frog** in a big card at the top of Tasks, and every
@@ -119,7 +122,11 @@ Functions host on every PR.
       Evenings open with "How was today?": mood, what got done (real counts only) and one line
       that **Close the day** saves to your journal. `/?mode=morning|day|evening` previews a view;
   - Track → **Body & food**: height, weight (one weigh-in a day, with a small trend) and BMI
-    (optional, with a note that it's a rough measure). Daily targets are suggested from your
+    (optional, with a note that it's a rough measure). An optional **target weight** (or a
+    weight to stay around) shows as a progress bar and a dashed line on the trend, with the
+    healthy range for your height (BMI 18.5–24.9) as a guide. **Small wins** picks up to four
+    encouraging notes from the week's logs (kilos moved, halfway there, a steady weight,
+    protein or water goals hit, regular weigh-ins), with at most one gentle nudge. Daily targets are suggested from your
     body and can each be overridden: calories (Mifflin–St Jeor × activity, −500 to lose but
     never below 1,200, +300 to gain), protein (0.8–1.4 g/kg by activity, +0.2 when losing or
     gaining), fibre (14 g per 1,000 kcal) and water (≈35 ml/kg; the same water goal and glasses
@@ -129,7 +136,8 @@ Functions host on every PR.
     breakfast, lunch, dinner or snacks, with ½-serving steps. Each log keeps its own numbers, so
     editing a food never rewrites the past. If you don't know a food's numbers:
     - **Common foods**: a starter list of everyday (mostly Indian) foods in household portions,
-      with numbers from published food data; each one names its source. One tap logs it and
+      with numbers from published food data; each one names its source and shows about what a
+      portion weighs ("1 plate ≈ 300 g", "1 tall glass ≈ 423 ml"). One tap logs it and
       copies it into your foods, where you can adjust it to your recipe.
     - **Describe it**: type "2 rotis, a bowl of dal and curd". The text is split into foods and
       amounts ("half plate", "1½ cups", "2x", "large bowl"; "4 rotis" of a "2 rotis" food is 2

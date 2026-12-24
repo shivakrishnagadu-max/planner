@@ -10,7 +10,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
 import { BookOpen, Minus, Plus, Search, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { MEAL_LABEL, STARTER_FOODS, matchFood, type BodyDay, type FoodEstimate, type FoodEstimateItem, type MealOfDay, type StarterFood } from '@lp/shared';
+import { MEAL_LABEL, STARTER_FOODS, matchFood, portionWeight, type BodyDay, type FoodEstimate, type FoodEstimateItem, type MealOfDay, type StarterFood } from '@lp/shared';
 import { api } from '@/lib/api';
 import { useInvalidate } from '@/hooks/useMe';
 import { Button, Input } from '@/components/ui';
@@ -144,7 +144,12 @@ export function DescribeIt({ date, meal, onDone }: { date: string; meal: MealOfD
                             {badge.label}
                             {r.edited ? ' · adjusted' : ''}
                           </span>
-                          {r.portion && <span>per {r.portion}</span>}
+                          {r.portion && (
+                            <span>
+                              per {r.portion}
+                              {portionWeight(r) && <span className="font-semibold text-text/70"> ({portionWeight(r)})</span>}
+                            </span>
+                          )}
                           <span className="truncate">· from “{r.text}”</span>
                         </p>
                       </div>
@@ -239,7 +244,7 @@ export function StarterBrowser({ date, meal }: { date: string; meal: MealOfDay }
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{f.name}</span>
                 <span className="block truncate text-[11px] text-muted">
-                  {f.portion} · {f.kcal} kcal · {f.proteinG} g protein · {f.fiberG} g fibre
+                  {f.portion} {portionWeight(f) && `(${portionWeight(f)})`} · {f.kcal} kcal · {f.proteinG} g protein · {f.fiberG} g fibre
                 </span>
                 {f.note && <span className="block truncate text-[10px] italic text-muted">{f.note}</span>}
               </span>
@@ -250,7 +255,8 @@ export function StarterBrowser({ date, meal }: { date: string; meal: MealOfDay }
         {!list.length && <li className="px-2 py-1.5 text-sm text-muted">Not in the list. Try “Describe it”, or add it as a new food.</li>}
       </ul>
       <p className={cn('mt-2 text-[10px] text-muted')}>
-        Numbers per portion from the Indian Nutrient Databank (INDB 2024, CC BY 4.0) and USDA FoodData Central. Hover a food for its source. Your own recipe may differ.
+        Numbers per portion from the Indian Nutrient Databank (INDB 2024, CC BY 4.0) and USDA FoodData Central; the ≈ weights are their portion sizes (a bowl here is a katori-sized serving, not a
+        fixed amount). Hover a food for its source. Your own recipe and bowl may differ.
       </p>
     </div>
   );

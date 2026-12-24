@@ -69,6 +69,9 @@ export const PreferencesInput = z.object({
   theme: ThemeId.optional(),
   dashboardLayout: DashboardLayout.optional(),
   waterGoalMl: z.number().int().min(250).max(10000).optional(),
+  /** true = the water goal follows your weight (35 ml/kg); setting waterGoalMl turns it off. */
+  waterGoalAuto: z.boolean().optional(),
+  glassMl: z.number().int().min(100).max(1000).optional(),
   sleepGoalMinutes: z.number().int().min(180).max(840).optional(),
   dayStart: HHmm.optional(),
   dayEnd: HHmm.optional(),
@@ -289,6 +292,8 @@ export const BodyProfileInput = z.object({
   proteinTargetG: z.number().int().min(10).max(400).nullable(),
   fiberTargetG: z.number().int().min(5).max(120).nullable(),
   showBmi: z.boolean().default(true),
+  /** Optional: the weight you're aiming for (or want to stay around). */
+  targetWeightKg: z.number().min(20).max(300).nullable().default(null),
 });
 export const BodyProfilePatch = patchOf(BodyProfileInput);
 export const WeightInput = z.object({ date: IsoDate, weightKg: z.number().min(2).max(500) });

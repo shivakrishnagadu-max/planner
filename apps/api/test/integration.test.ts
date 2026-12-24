@@ -519,6 +519,42 @@ describe.skipIf(!up)('API integration', () => {
     expect(d.intake.kcal).toBe(360);
   });
 
+  it('water follows your weight and your glass size; target weight and the last 7 days come back', async () => {
+    const hal = await signIn(`wren-${run}@example.test`);
+    const today = (await hal('GET', '/rituals')).body.data.date as string;
+    // Before any weigh-in the goal is the stored default.
+    expect((await hal('GET', '/me')).body.data.preferences).toMatchObject({ waterGoalAuto: true, waterGoalMl: 2500 });
+    await hal('PUT', '/body/profile', { heightCm: 172, goal: 'maintain' });
+    await hal('PUT', '/body/weight', { date: today, weightKg: 80 });
+    await hal('POST', '/food-logs', { date: today, meal: 'lunch', food: { name: `Rice ${run}`, kcal: 350, proteinG: 7, fiberG: 2 } });
+    // 80 kg × 35 ml = 2.8 L → 2,750 ml (nearest 250), counted in glasses of your size.
+    let me = (await hal('GET', '/me')).body.data.preferences;
+    expect(me).toMatchObject({ waterGoalAuto: true, waterGoalMl: 2750, glassMl: 250 });
+    me = (await hal('PUT', '/me/preferences', { glassMl: 300 })).body.data;
+    let r = (await hal('GET', `/rituals?date=${today}`)).body.data;
+    expect(r.water).toMatchObject({ glassMl: 300, goalMl: 2750, goalGlasses: 10, goalAuto: true });
+    const before = r.water.totalMl;
+    r = (await hal('POST', '/rituals/water', { date: today, delta: 1 })).body.data;
+    expect(r.water.totalMl).toBe(before + 300);
+    r = (await hal('POST', '/rituals/water', { date: today, delta: -1 })).body.data;
+    expect(r.water.totalMl).toBe(before);
+    // Setting your own goal stops it following your weight; you can switch back.
+    me = (await hal('PUT', '/me/preferences', { waterGoalMl: 3000 })).body.data;
+    expect(me).toMatchObject({ waterGoalMl: 3000, waterGoalAuto: false });
+    me = (await hal('PUT', '/me/preferences', { waterGoalAuto: true, glassMl: 250 })).body.data;
+    expect(me).toMatchObject({ waterGoalMl: 2750, waterGoalAuto: true, glassMl: 250 });
+    expect((await hal('PUT', '/me/preferences', { glassMl: 20 })).status).toBe(400);
+
+    let d = (await hal('PUT', '/body/profile', { goal: 'lose', targetWeightKg: 65 })).body.data;
+    expect(d.profile).toMatchObject({ goal: 'lose', targetWeightKg: 65 });
+    expect(d.glassMl).toBe(250);
+    expect(d.recent).toHaveLength(7);
+    expect(d.recent.at(-1)).toMatchObject({ date: today, foodLogged: true });
+    d = (await hal('PUT', '/body/profile', { goal: 'maintain', targetWeightKg: null })).body.data;
+    expect(d.profile).toMatchObject({ goal: 'maintain', targetWeightKg: null });
+    expect((await hal('PUT', '/body/profile', { targetWeightKg: 5 })).status).toBe(400);
+  });
+
   it('goals keep a note from future me, and editing other fields leaves it alone', async () => {
     const erin = await signIn(`erin-${run}@example.test`);
     const g = await erin('POST', '/goals', { title: `Half marathon ${run}`, futureNote: 'You did it — remember the first 2 km?' });

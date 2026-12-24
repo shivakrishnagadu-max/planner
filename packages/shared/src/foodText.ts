@@ -4,6 +4,8 @@
  * Only what doesn't match needs an AI estimate (or your own numbers).
  */
 
+import { STARTER_FOODS } from './starterFoods';
+
 export interface ParsedItem {
   /** The words as written, e.g. "2 rotis". */
   text: string;
@@ -108,4 +110,19 @@ export function matchFood<T extends Matchable>(name: string, foods: T[]): T | nu
     .filter(({ k }) => k.split(' ').every((w) => qWords.includes(w)))
     .sort((a, b) => b.k.length - a.k.length)[0];
   return contained?.f ?? null;
+}
+
+const DRINK = /\b(milk|lassi|tea|chai|coffee|chaas|buttermilk|juice|shake|smoothie|water)\b/i;
+
+/**
+ * About how much one portion weighs, e.g. "≈ 300 g" or "≈ 240 ml", from the starter list's sourced
+ * gram weights (matched by source, so foods copied into "my foods" keep it). Portions that already
+ * say their weight, like "1 katori (150 g)", and foods without a known weight give null.
+ */
+export function portionWeight(f: { name?: string | null; portion?: string | null; source?: string | null }): string | null {
+  if (!f.portion || /\d\s*(g|gm|grams?|ml)\b/i.test(f.portion)) return null;
+  const s = f.source ? STARTER_FOODS.find((x) => x.source === f.source) : undefined;
+  if (!s || s.portion !== f.portion) return null;
+  const liquid = /glass|tea cup/i.test(s.portion) || DRINK.test(s.name);
+  return `≈ ${s.grams} ${liquid ? 'ml' : 'g'}`;
 }

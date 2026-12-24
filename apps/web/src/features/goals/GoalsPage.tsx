@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Check, ChevronDown, ListChecks, Mountain, Pause, Pencil, Play, Plus, Sun, Trash2, Trophy } from 'lucide-react';
+import { Check, ChevronDown, ListChecks, Mountain, Pause, Pencil, Play, Plus, Sun, Trash2, Trophy, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { localDate, type Goal } from '@lp/shared';
 import { api } from '@/lib/api';
@@ -13,20 +13,89 @@ import { cn } from '@/lib/cn';
 import { FutureNote, GoalTrail, LetterModal } from './GoalVisuals';
 
 /**
- * A goal is a title, a "why" and one next step. Steps are stored as milestones; only the first
- * unfinished one is shown, and finishing it asks for the next. No categories, no percentages.
+ * A goal is a title, a "why" and small steps. Steps are stored as milestones, in order: the first
+ * unfinished one is the "next step", the rest wait below it. No categories, no percentages.
  */
 function nextStep(g: Goal) {
   return g.milestones.find((m) => !m.done) ?? null;
 }
 
+/** "Buy shoes\n- Walk 2 km, Run 1 km" → one step per line (bullets and numbering dropped). */
+export function parseSteps(text: string): string[] {
+  const seen = new Set<string>();
+  return text
+    .split(/\r?\n/)
+    .map((l) =>
+      l
+        .replace(/^\s*(?:[-*•·]|\d+[.)])\s*/, '')
+        .trim()
+        .slice(0, 200),
+    )
+    .filter((l) => l && !seen.has(l.toLowerCase()) && seen.add(l.toLowerCase()))
+    .slice(0, 20);
+}
+
+/** Add steps one after another, so they keep the order they were written in. */
+async function addSteps(goalId: string, steps: string[]) {
+  for (const title of steps) await api.post(`/goals/${goalId}/milestones`, { title });
+}
+
+function AddSteps({ goalId, first, onAdded }: { goalId: string; first: boolean; onAdded: () => void }) {
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const steps = parseSteps(draft);
+  const save = async () => {
+    if (!steps.length) return;
+    setBusy(true);
+    try {
+      await addSteps(goalId, steps);
+      setDraft('');
+      onAdded();
+      if (steps.length > 1) toast.success(`${steps.length} steps added`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form
+      className="flex items-start gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <Textarea
+        value={draft}
+        rows={Math.min(5, Math.max(1, draft.split('\n').length))}
+        maxLength={4000}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          // Enter adds; Shift+Enter starts another step.
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            void save();
+          }
+        }}
+        placeholder={first ? "What's the next small step? (Shift+Enter for another)" : 'Add more small steps, one per line'}
+        aria-label="Add small steps"
+        className="min-h-9 resize-none py-1.5 text-sm"
+      />
+      <Button size="sm" type="submit" loading={busy} disabled={!steps.length} aria-label={steps.length > 1 ? `Add ${steps.length} steps` : 'Add step'}>
+        {steps.length > 1 ? `Add ${steps.length}` : <Plus className="h-4 w-4" />}
+      </Button>
+    </form>
+  );
+}
+
 function GoalCard({ goal, onEdit, onAchieved }: { goal: Goal; onEdit: () => void; onAchieved: (g: Goal) => void }) {
   const invalidate = useInvalidate();
-  const [draft, setDraft] = useState('');
   const tz = useTimeZone();
   const today = useToday();
   const [showDone, setShowDone] = useState(false);
   const step = nextStep(goal);
+  const later = goal.milestones.filter((m) => !m.done && m.id !== step?.id);
   const doneSteps = goal.milestones.filter((m) => m.done).sort((a, b) => (b.doneAt ?? '').localeCompare(a.doneAt ?? ''));
   const stepsDone = doneSteps.length;
   const plan = useMutation({
@@ -43,16 +112,13 @@ function GoalCard({ goal, onEdit, onAchieved }: { goal: Goal; onEdit: () => void
     mutationFn: (id: string) => api.put(`/milestones/${id}`, { done: true }),
     onSuccess: () => {
       invalidate(qk.goals, ['tasks'], ['reminders']);
-      toast.success('Step done — what comes next?');
+      toast.success(later.length ? 'Step done. On to the next one.' : 'Step done — what comes next?');
     },
     onError: onErr,
   });
-  const add = useMutation({
-    mutationFn: (title: string) => api.post(`/goals/${goal.id}/milestones`, { title }),
-    onSuccess: () => {
-      setDraft('');
-      refresh();
-    },
+  const removeStep = useMutation({
+    mutationFn: (id: string) => api.del(`/milestones/${id}`),
+    onSuccess: () => invalidate(qk.goals, ['tasks']),
     onError: onErr,
   });
   const status = useMutation({
@@ -85,57 +151,91 @@ function GoalCard({ goal, onEdit, onAchieved }: { goal: Goal; onEdit: () => void
       <GoalTrail goal={goal} />
       {goal.futureNote && <FutureNote note={goal.futureNote} open={goal.status === 'achieved'} />}
 
-      {goal.status === 'active' &&
-        (step ? (
-          <div className="flex items-start gap-3 rounded-xl bg-primary-soft px-3 py-2.5">
-            <button
-              onClick={() => finish.mutate(step.id)}
-              aria-label={`Done: ${step.title}`}
-              className="mt-1 grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-md border-2 border-primary text-primary hover:bg-primary hover:text-on-primary"
-            >
-              <Check className="h-3.5 w-3.5" />
-            </button>
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">Next step</p>
-              <p className="truncate text-sm font-semibold">{step.title}</p>
-              {step.task ? (
-                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted">
-                  <ListChecks className="h-3 w-3" />
-                  <Link to="/plan/tasks" className="font-semibold text-primary hover:underline">
-                    {step.task.dueAt && localDate(new Date(step.task.dueAt), tz) === today ? "In today's tasks" : step.task.dueAt ? 'In your tasks' : 'In your tasks · someday'}
-                  </Link>
-                  {!(step.task.dueAt && localDate(new Date(step.task.dueAt), tz) === today) && (
-                    <button onClick={() => plan.mutate({ id: step.id, when: 'today' })} className="cursor-pointer font-semibold text-primary hover:underline">
-                      Do it today
-                    </button>
-                  )}
-                </p>
-              ) : (
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  <Button size="sm" variant="outline" className="h-7 px-2 text-xs" loading={plan.isPending && plan.variables?.when === 'today'} onClick={() => plan.mutate({ id: step.id, when: 'today' })}>
-                    <Sun className="h-3 w-3" /> Do it today
-                  </Button>
-                  <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" loading={plan.isPending && plan.variables?.when === 'someday'} onClick={() => plan.mutate({ id: step.id, when: 'someday' })}>
-                    <ListChecks className="h-3 w-3" /> Add to tasks · someday
-                  </Button>
-                </div>
-              )}
-            </div>
-          </div>
-        ) : (
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (draft.trim()) add.mutate(draft.trim());
-            }}
+      {goal.status === 'active' && step && (
+        <div className="flex items-start gap-3 rounded-xl bg-primary-soft px-3 py-2.5">
+          <button
+            onClick={() => finish.mutate(step.id)}
+            aria-label={`Done: ${step.title}`}
+            className="mt-1 grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-md border-2 border-primary text-primary hover:bg-primary hover:text-on-primary"
           >
-            <Input value={draft} maxLength={200} onChange={(e) => setDraft(e.target.value)} placeholder="What's the next small step?" aria-label={`Next step for ${goal.title}`} className="h-9" />
-            <Button size="sm" type="submit" loading={add.isPending} aria-label="Save next step">
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-          </form>
-        ))}
+            <Check className="h-3.5 w-3.5" />
+          </button>
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">Next step</p>
+            <p className="truncate text-sm font-semibold">{step.title}</p>
+            {step.task ? (
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted">
+                <ListChecks className="h-3 w-3" />
+                <Link to="/plan/tasks" className="font-semibold text-primary hover:underline">
+                  {step.task.dueAt && localDate(new Date(step.task.dueAt), tz) === today ? "In today's tasks" : step.task.dueAt ? 'In your tasks' : 'In your tasks · someday'}
+                </Link>
+                {!(step.task.dueAt && localDate(new Date(step.task.dueAt), tz) === today) && (
+                  <button onClick={() => plan.mutate({ id: step.id, when: 'today' })} className="cursor-pointer font-semibold text-primary hover:underline">
+                    Do it today
+                  </button>
+                )}
+              </p>
+            ) : (
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2 text-xs"
+                  loading={plan.isPending && plan.variables?.when === 'today'}
+                  onClick={() => plan.mutate({ id: step.id, when: 'today' })}
+                >
+                  <Sun className="h-3 w-3" /> Do it today
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2 text-xs"
+                  loading={plan.isPending && plan.variables?.when === 'someday'}
+                  onClick={() => plan.mutate({ id: step.id, when: 'someday' })}
+                >
+                  <ListChecks className="h-3 w-3" /> Add to tasks · someday
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {goal.status === 'active' && later.length > 0 && (
+        <ol className="space-y-1" aria-label={`Later steps for ${goal.title}`}>
+          {later.map((m, k) => (
+            <li key={m.id} className="group flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-surface-2">
+              <button
+                onClick={() => finish.mutate(m.id)}
+                aria-label={`Done: ${m.title}`}
+                className="grid h-5 w-5 shrink-0 cursor-pointer place-items-center rounded border-2 border-border text-transparent hover:border-primary hover:text-primary"
+              >
+                <Check className="h-3 w-3" />
+              </button>
+              <span className="w-4 shrink-0 text-[11px] font-semibold text-muted">{k + 2}.</span>
+              <span className="min-w-0 flex-1 truncate text-sm">{m.title}</span>
+              {m.task ? (
+                <span className="shrink-0 text-[11px] text-muted">{m.task.dueAt && localDate(new Date(m.task.dueAt), tz) === today ? 'today' : 'in tasks'}</span>
+              ) : (
+                <button
+                  onClick={() => plan.mutate({ id: m.id, when: 'today' })}
+                  className="shrink-0 cursor-pointer text-[11px] font-semibold text-primary opacity-70 hover:underline group-hover:opacity-100"
+                  aria-label={`Do “${m.title}” today`}
+                >
+                  Do today
+                </button>
+              )}
+              <button
+                onClick={() => removeStep.mutate(m.id)}
+                aria-label={`Remove step: ${m.title}`}
+                className="shrink-0 cursor-pointer rounded p-0.5 text-muted opacity-0 hover:text-danger focus:opacity-100 group-hover:opacity-100"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+      {goal.status === 'active' && <AddSteps goalId={goal.id} first={!step} onAdded={refresh} />}
 
       {showDone && doneSteps.length > 0 && (
         <ul className="space-y-1 rounded-xl bg-surface-2 px-3 py-2" aria-label={`Steps done for ${goal.title}`}>
@@ -179,7 +279,7 @@ function GoalDialog({ open, goal, onClose }: { open: boolean; goal: Goal | null;
   const invalidate = useInvalidate();
   const [title, setTitle] = useState('');
   const [why, setWhy] = useState('');
-  const [step, setStep] = useState('');
+  const [steps, setSteps] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
@@ -188,7 +288,7 @@ function GoalDialog({ open, goal, onClose }: { open: boolean; goal: Goal | null;
     if (!open) return;
     setTitle(goal?.title ?? '');
     setWhy(goal?.description ?? '');
-    setStep('');
+    setSteps('');
     setNote(goal?.futureNote ?? '');
     setError(null);
     setConfirmDelete(false);
@@ -199,9 +299,13 @@ function GoalDialog({ open, goal, onClose }: { open: boolean; goal: Goal | null;
     setSaving(true);
     setError(null);
     try {
-      const body = { title: title.trim(), description: why.trim() || null, futureNote: note.trim() || null };
+      const body = {
+        title: title.trim(),
+        description: why.trim() || null,
+        futureNote: note.trim() || null,
+      };
       const g = goal ? await api.put<Goal>(`/goals/${goal.id}`, body) : await api.post<Goal>('/goals', body);
-      if (!goal && step.trim()) await api.post(`/goals/${g.id}/milestones`, { title: step.trim() });
+      await addSteps(g.id, parseSteps(steps));
       invalidate(qk.goals);
       toast.success(goal ? 'Goal updated' : 'Goal added');
       onClose();
@@ -263,7 +367,14 @@ function GoalDialog({ open, goal, onClose }: { open: boolean; goal: Goal | null;
         <Field label="Note from future me" hint="Optional — write as if you've already done it. It opens like a letter when you mark the goal achieved.">
           {(id) => <Textarea id={id} rows={3} maxLength={1000} placeholder="Hey, you did it! Remember how hard the first 2 km felt?" value={note} onChange={(e) => setNote(e.target.value)} />}
         </Field>
-        {!goal && <Field label="First small step" hint="Optional">{(id) => <Input id={id} maxLength={200} placeholder="Buy running shoes" value={step} onChange={(e) => setStep(e.target.value)} />}</Field>}
+        <Field
+          label={goal ? 'Add small steps' : 'Small steps'}
+          hint={`Optional — one per line, in the order you'll do them${parseSteps(steps).length > 1 ? ` · ${parseSteps(steps).length} steps` : ''}`}
+        >
+          {(id) => (
+            <Textarea id={id} rows={4} maxLength={4000} placeholder={'Buy running shoes\nWalk 2 km three times\nRun 1 km without stopping'} value={steps} onChange={(e) => setSteps(e.target.value)} />
+          )}
+        </Field>
         <ErrorNote error={error} />
         <button type="submit" hidden />
       </form>

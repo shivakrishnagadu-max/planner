@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FoodLogInput } from './schemas';
-import { bmiOf, restingEnergy, suggestTargets } from './body';
+import { bmiOf, glassesFor, healthyWeightRange, restingEnergy, smallWins, suggestTargets, suggestWaterMl, weightProgress, type DaySummary } from './body';
 
 describe('body targets', () => {
   it('uses Mifflin–St Jeor for resting energy', () => {
@@ -51,5 +51,108 @@ describe('food log input', () => {
     expect(FoodLogInput.safeParse({ ...base, food: { name: 'Dal', kcal: 180, proteinG: 9, fiberG: 4 } }).success).toBe(true);
     expect(FoodLogInput.safeParse(base).success).toBe(false);
     expect(FoodLogInput.safeParse({ ...base, foodId: '7f1c2c1e-1111-4a4a-8b8b-123456789abc', food: { name: 'Dal', kcal: 180 } }).success).toBe(false);
+  });
+});
+
+describe('water, healthy range and progress', () => {
+  it('suggests about 35 ml per kg and counts glasses for any glass size', () => {
+    expect(suggestWaterMl(78)).toBe(2750);
+    expect(suggestWaterMl(30)).toBe(1500); // floor
+    expect(suggestWaterMl(150)).toBe(4000); // ceiling
+    expect(glassesFor(2750, 250)).toBe(11);
+    expect(glassesFor(2750, 300)).toBe(10); // 9.17 → 10: the last glass tops it up
+    expect(glassesFor(2000, 500)).toBe(4);
+  });
+
+  it('gives the BMI 18.5–24.9 weights for a height', () => {
+    expect(healthyWeightRange(165)).toEqual({ low: 50.5, high: 68 });
+  });
+
+  it('tracks the way from the first weigh-in to the target', () => {
+    const w = [
+      { date: '2026-11-01', kg: 84 },
+      { date: '2026-12-01', kg: 80 },
+      { date: '2026-12-20', kg: 78 },
+    ];
+    const p = weightProgress('lose', 72, w)!;
+    expect(p.done).toBeCloseTo(0.5);
+    expect(p.leftKg).toBe(6);
+    expect(p.reached).toBe(false);
+    expect(weightProgress('lose', 79, w)!.reached).toBe(true);
+    expect(weightProgress('maintain', 72, w)).toBeNull();
+    expect(weightProgress('lose', null, w)).toBeNull();
+  });
+});
+
+describe('small wins', () => {
+  const days = (over: Partial<DaySummary> = {}): DaySummary[] =>
+    Array.from({ length: 7 }, (_, k) => ({
+      date: `2026-12-${String(17 + k).padStart(2, '0')}`,
+      kcal: 1800,
+      proteinG: 70,
+      waterMl: 2800,
+      foodLogged: true,
+      ...over,
+    }));
+  const targets = { calories: 1800, proteinG: 70, waterMl: 2750 };
+
+  it('celebrates progress and habits from the data, wins first', () => {
+    const wins = smallWins({
+      today: '2026-12-23',
+      goal: 'lose',
+      targetWeightKg: 72,
+      heightCm: 165,
+      weights: [
+        { date: '2026-11-01', kg: 84 },
+        { date: '2026-12-20', kg: 78 },
+      ],
+      days: days(),
+      targets,
+    });
+    expect(wins[0]!.id).toBe('half');
+    expect(wins.map((w) => w.id)).toEqual(expect.arrayContaining(['protein', 'water']));
+    expect(wins.length).toBeLessThanOrEqual(4);
+    expect(wins.every((w) => w.tone === 'win')).toBe(true);
+  });
+
+  it('nudges gently, at most once, and has a starter message when nothing is logged', () => {
+    const wins = smallWins({
+      today: '2026-12-23',
+      goal: 'maintain',
+      targetWeightKg: 70,
+      heightCm: 170,
+      weights: [{ date: '2026-12-01', kg: 72.5 }],
+      days: days({ foodLogged: false, kcal: 0, proteinG: 0, waterMl: 0 }),
+      targets,
+    });
+    expect(wins.filter((w) => w.tone === 'nudge')).toHaveLength(1);
+    expect(
+      smallWins({
+        today: '2026-12-23',
+        goal: 'maintain',
+        targetWeightKg: null,
+        heightCm: null,
+        weights: [],
+        days: [],
+        targets: null,
+      })[0]!.id,
+    ).toBe('start');
+  });
+
+  it('notices a steady weight when maintaining', () => {
+    const wins = smallWins({
+      today: '2026-12-23',
+      goal: 'maintain',
+      targetWeightKg: 70,
+      heightCm: 170,
+      weights: [
+        { date: '2026-12-01', kg: 70.4 },
+        { date: '2026-12-15', kg: 69.8 },
+        { date: '2026-12-22', kg: 70.2 },
+      ],
+      days: [],
+      targets: null,
+    });
+    expect(wins[0]!.id).toBe('steady');
   });
 });

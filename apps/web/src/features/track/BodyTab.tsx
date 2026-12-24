@@ -6,13 +6,29 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
-import { BookOpen, Minus, Pencil, Plus, Ruler, Scale, Target, Trash2, Utensils, X } from 'lucide-react';
+import { BookOpen, Flag, Minus, Pencil, Plus, Ruler, Scale, Sparkles, Target, Trash2, Utensils, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { ACTIVITY_LEVELS, BMI_BAND_LABEL, BODY_GOALS, MEALS_OF_DAY, MEAL_LABEL, STARTER_FOODS, type BodyDay, type BodyProfile, type Food, type FoodLog, type MealOfDay } from '@lp/shared';
+import {
+  ACTIVITY_LEVELS,
+  BMI_BAND_LABEL,
+  BODY_GOALS,
+  MEALS_OF_DAY,
+  MEAL_LABEL,
+  STARTER_FOODS,
+  healthyWeightRange,
+  portionWeight,
+  smallWins,
+  weightProgress,
+  type BodyDay,
+  type BodyProfile,
+  type Food,
+  type FoodLog,
+  type MealOfDay,
+} from '@lp/shared';
 import { api } from '@/lib/api';
 import { useInvalidate, useUpdatePreferences } from '@/hooks/useMe';
 import { fmtDate, useToday } from '@/lib/dates';
-import { Button, Card, CardHeader, Field, Input, Modal, Select, Skeleton, Switch } from '@/components/ui';
+import { Button, Card, CardHeader, Field, Input, Modal, ProgressBar, Select, Skeleton, Switch } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { Thali, WeightTrend } from './BodyVisuals';
 import { DescribeIt, StarterBrowser } from './FoodFinder';
@@ -53,7 +69,11 @@ function ProfileForm({ day, onDone, first }: { day: BodyDay; onDone: () => void;
   const [activity, setActivity] = useState<BodyProfile['activity']>(p?.activity ?? 'light');
   const [goal, setGoal] = useState<BodyProfile['goal']>(p?.goal ?? 'maintain');
   const [showBmi, setShowBmi] = useState(p?.showBmi ?? true);
+  const [target, setTarget] = useState(p?.targetWeightKg ? String(p.targetWeightKg) : '');
   const [err, setErr] = useState<string | null>(null);
+  const hNum = num(height);
+  const range = hNum && hNum >= 50 && hNum <= 250 ? healthyWeightRange(hNum) : null;
+  const nowKg = num(weight) ?? day.weight.latest?.kg ?? null;
   const year = new Date().getFullYear();
 
   const save = async () => {
@@ -63,9 +83,30 @@ function ProfileForm({ day, onDone, first }: { day: BodyDay; onDone: () => void;
     if (!h || h < 50 || h > 250) return setErr('Enter your height in cm (50–250).');
     if (first && (!w || w < 2 || w > 500)) return setErr('Enter your weight in kg.');
     if (by !== null && (by < 1900 || by > year - 2)) return setErr('Check the birth year.');
+    const tw = num(target);
+    if (tw !== null && (tw < 20 || tw > 300)) return setErr('Enter the target weight in kg.');
+    if (tw !== null && nowKg !== null && goal === 'lose' && tw >= nowKg) return setErr(`To lose a little, the target should be below your weight now (${nowKg} kg).`);
+    if (tw !== null && nowKg !== null && goal === 'gain' && tw <= nowKg) return setErr(`To gain a little, the target should be above your weight now (${nowKg} kg).`);
     setErr(null);
-    await write.mutateAsync({ method: 'put', path: '/body/profile', body: { heightCm: h, birthYear: by, sex, activity, goal, showBmi } });
-    if (first && w) await write.mutateAsync({ method: 'put', path: '/body/weight', body: { date: day.date, weightKg: w } });
+    await write.mutateAsync({
+      method: 'put',
+      path: '/body/profile',
+      body: {
+        heightCm: h,
+        birthYear: by,
+        sex,
+        activity,
+        goal,
+        showBmi,
+        targetWeightKg: tw,
+      },
+    });
+    if (first && w)
+      await write.mutateAsync({
+        method: 'put',
+        path: '/body/weight',
+        body: { date: day.date, weightKg: w },
+      });
     toast.success(first ? 'All set — here are your daily targets' : 'Saved');
     onDone();
   };
@@ -112,6 +153,38 @@ function ProfileForm({ day, onDone, first }: { day: BodyDay; onDone: () => void;
               {g.label}
             </button>
           ))}
+        </div>
+        <div className="mt-3 grid items-end gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
+          <Field label={goal === 'maintain' ? 'Weight to stay around (kg)' : 'Target weight (kg)'} hint="Optional">
+            {(id) => (
+              <Input
+                id={id}
+                inputMode="decimal"
+                placeholder={nowKg ? String(goal === 'lose' ? Math.round(nowKg - 3) : goal === 'gain' ? Math.round(nowKg + 3) : nowKg) : '65'}
+                value={target}
+                onChange={(e) => setTarget(e.target.value)}
+              />
+            )}
+          </Field>
+          {range && (
+            <p className="pb-2 text-xs text-muted">
+              A healthy range for {hNum} cm is{' '}
+              <span className="font-semibold text-text">
+                {range.low}–{range.high} kg
+              </span>{' '}
+              (BMI 18.5–24.9). {goal === 'lose' && 'Aim for about 0.5 kg a week; it lasts longer.'}
+              {goal === 'gain' && 'Aim for about 0.25–0.5 kg a week.'}
+              {range && nowKg !== null && goal !== 'maintain' && !target && (
+                <button
+                  type="button"
+                  onClick={() => setTarget(String(goal === 'lose' ? Math.max(range.high, Math.round(nowKg - 5)) : Math.min(range.low, Math.round(nowKg + 3))))}
+                  className="ml-1 cursor-pointer font-semibold text-primary hover:underline"
+                >
+                  Suggest one
+                </button>
+              )}
+            </p>
+          )}
         </div>
       </div>
       <label className="flex items-center justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2 text-sm">
@@ -185,7 +258,8 @@ function Overview({ day, onEditProfile }: { day: BodyDay; onEditProfile: () => v
           </p>
         </div>
       </div>
-      <WeightTrend points={day.weight.history.slice(-30)} />
+      <TargetProgress day={day} />
+      <WeightTrend points={day.weight.history.slice(-30)} target={day.profile!.targetWeightKg} />
       {day.profile!.showBmi && day.bmi && (
         <p className="mt-1 text-sm">
           <span className="font-semibold">BMI {day.bmi.value}</span> <span className="text-muted">· {BMI_BAND_LABEL[day.bmi.band]}</span>
@@ -215,6 +289,91 @@ function Overview({ day, onEditProfile }: { day: BodyDay; onEditProfile: () => v
   );
 }
 
+/** Start → now → target, as words and a bar. */
+function TargetProgress({ day }: { day: BodyDay }) {
+  const p = day.profile!;
+  const target = p.targetWeightKg;
+  if (!target) return null;
+  const now = day.weight.latest!.kg;
+  if (p.goal === 'maintain') {
+    const off = Math.round((now - target) * 10) / 10;
+    return (
+      <p className="mt-3 flex items-center gap-1.5 text-sm">
+        <Flag className="h-3.5 w-3.5 text-primary" />
+        Staying around <span className="font-semibold">{target} kg</span>
+        <span className="text-muted">· {Math.abs(off) <= 1 ? 'right on track' : `${off > 0 ? '+' : '−'}${Math.abs(off)} kg`}</span>
+      </p>
+    );
+  }
+  const prog = weightProgress(p.goal, target, day.weight.history.length ? day.weight.history : [day.weight.latest!]);
+  if (!prog) return null;
+  return (
+    <div className="mt-3 rounded-2xl bg-surface-2 p-3">
+      <p className="flex flex-wrap items-center gap-x-1.5 text-sm">
+        <Flag className="h-3.5 w-3.5 text-primary" />
+        Target <span className="font-semibold">{target} kg</span>
+        <span className="text-muted">· {prog.reached ? 'reached 🎉' : `${prog.leftKg} kg to go`}</span>
+      </p>
+      <ProgressBar className="mt-2" value={prog.done} color="var(--success)" />
+      <p className="mt-1 flex justify-between text-[11px] text-muted">
+        <span>
+          {prog.start.kg} kg · {fmtDate(prog.start.date, { day: 'numeric', month: 'short' })}
+        </span>
+        <span>{Math.round(prog.done * 100)}% of the way</span>
+      </p>
+    </div>
+  );
+}
+
+/** Small wins and gentle nudges, worked out from what you logged this week. */
+function SmallWins({ day }: { day: BodyDay }) {
+  const today = useToday();
+  const wins = useMemo(
+    () =>
+      smallWins({
+        today: day.date,
+        goal: day.profile!.goal,
+        targetWeightKg: day.profile!.targetWeightKg,
+        heightCm: day.profile!.heightCm,
+        weights: day.weight.history,
+        days: day.recent,
+        targets: day.targets
+          ? {
+              calories: day.targets.calories,
+              proteinG: day.targets.proteinG,
+              waterMl: day.targets.waterMl,
+            }
+          : null,
+      }),
+    [day],
+  );
+  return (
+    <Card>
+      <CardHeader
+        title="Small wins"
+        icon={<Sparkles className="h-5 w-5" />}
+        subtitle={day.date === today ? 'From what you logged this week' : `The week up to ${fmtDate(day.date, { day: 'numeric', month: 'short' })}`}
+      />
+      <ul className="space-y-2">
+        {wins.map((w, k) => (
+          <motion.li
+            key={w.id}
+            initial={{ opacity: 0, x: -6 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: k * 0.06 }}
+            className={cn('flex items-start gap-2.5 rounded-xl px-3 py-2 text-sm', w.tone === 'win' ? 'bg-success/10' : w.tone === 'nudge' ? 'bg-accent-2/10' : 'bg-surface-2')}
+          >
+            <span className="text-lg leading-tight" aria-hidden>
+              {w.emoji}
+            </span>
+            <span>{w.text}</span>
+          </motion.li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 // ---------------------------------------------------------------- targets
 function TargetsForm({ day, onDone }: { day: BodyDay; onDone: () => void }) {
   const t = day.targets!;
@@ -229,11 +388,23 @@ function TargetsForm({ day, onDone }: { day: BodyDay; onDone: () => void }) {
     { label: 'Protein (g)', value: pro, set: setPro, suggested: t.suggested.proteinG },
     { label: 'Fibre (g)', value: fib, set: setFib, suggested: t.suggested.fiberG },
   ];
+  const [waterAuto, setWaterAuto] = useState(false);
   const save = async () => {
     const litres = Number(water);
-    if (!(litres >= 0.5 && litres <= 6)) return toast.error('Water: 0.5 to 6 litres');
-    await write.mutateAsync({ method: 'put', path: '/body/profile', body: { caloriesTarget: num(cal), proteinTargetG: num(pro), fiberTargetG: num(fib) } });
-    await prefs.mutateAsync({ waterGoalMl: Math.round((litres * 1000) / 250) * 250 });
+    if (!waterAuto && !(litres >= 0.5 && litres <= 6)) return toast.error('Water: 0.5 to 6 litres');
+    await write.mutateAsync({
+      method: 'put',
+      path: '/body/profile',
+      body: {
+        caloriesTarget: num(cal),
+        proteinTargetG: num(pro),
+        fiberTargetG: num(fib),
+      },
+    });
+    const ml = Math.round((litres * 1000) / 50) * 50;
+    // An unchanged box keeps the goal following your weight; a new number becomes your own goal.
+    if (waterAuto) await prefs.mutateAsync({ waterGoalAuto: true });
+    else if (ml !== t.waterMl) await prefs.mutateAsync({ waterGoalMl: ml });
     toast.success('Targets saved');
     onDone();
   };
@@ -251,8 +422,24 @@ function TargetsForm({ day, onDone }: { day: BodyDay; onDone: () => void }) {
           {(id) => <Input id={id} inputMode="numeric" placeholder={String(r.suggested)} value={r.value} onChange={(e) => r.set(e.target.value)} />}
         </Field>
       ))}
-      <Field label="Water (litres)" hint={`Suggested ${(t.suggested.waterMl / 1000).toFixed(2).replace(/0$/, '')} L · shared with the water glass on Today`}>
-        {(id) => <Input id={id} inputMode="decimal" value={water} onChange={(e) => setWater(e.target.value)} />}
+      <Field label="Water (litres)" hint={`Suggested ${+(t.suggested.waterMl / 1000).toFixed(2)} L (about 35 ml per kg) · shared with the fish bowl in Track`}>
+        {(id) => (
+          <div className="flex items-center gap-2">
+            <Input id={id} inputMode="decimal" value={water} disabled={waterAuto} onChange={(e) => setWater(e.target.value)} />
+            <Button
+              type="button"
+              size="sm"
+              variant={waterAuto ? 'soft' : 'ghost'}
+              onClick={() => {
+                setWaterAuto((a) => !a);
+                setWater(String(t.suggested.waterMl / 1000));
+              }}
+              aria-pressed={waterAuto}
+            >
+              Follow my weight
+            </Button>
+          </div>
+        )}
       </Field>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onDone}>
@@ -297,7 +484,9 @@ function ThaliCard({ day, onTargets }: { day: BodyDay; onTargets: () => void }) 
         <Button size="sm" variant="outline" className="h-7 px-2" onClick={() => addGlass.mutate(-1)} disabled={day.intake.waterMl <= 0} aria-label="Take back a glass">
           <Minus className="h-3.5 w-3.5" />
         </Button>
-        <span className="tabular-nums">{Math.round(day.intake.waterMl / 250)} glasses</span>
+        <span className="tabular-nums">
+          {Math.round(day.intake.waterMl / day.glassMl)} of {Math.max(1, Math.ceil(t.waterMl / day.glassMl))} glasses ({day.glassMl} ml)
+        </span>
         <Button size="sm" variant="outline" className="h-7 px-2" onClick={() => addGlass.mutate(1)} aria-label="Add a glass">
           <Plus className="h-3.5 w-3.5" />
         </Button>
@@ -460,7 +649,7 @@ function FoodLogCard({ day }: { day: BodyDay }) {
               whileTap={{ scale: 0.92 }}
               onClick={() => quickAdd(f)}
               disabled={write.isPending}
-              title={`${f.portion ? `${f.portion} · ` : ''}${f.kcal} kcal · ${f.proteinG} g protein · ${f.fiberG} g fibre${f.source ? ` · ${f.source}` : ''}`}
+              title={`${f.portion ? `${f.portion}${portionWeight(f) ? ` (${portionWeight(f)})` : ''} · ` : ''}${f.kcal} kcal · ${f.proteinG} g protein · ${f.fiberG} g fibre${f.source ? ` · ${f.source}` : ''}`}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-semibold hover:border-primary disabled:opacity-60"
               style={{ background: soft('var(--primary)', 6) }}
             >
@@ -539,7 +728,10 @@ export function BodyTab({ date }: { date: string }) {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] lg:items-start">
-        <Overview day={day} onEditProfile={() => setDialog('profile')} />
+        <div className="min-w-0 space-y-5">
+          <Overview day={day} onEditProfile={() => setDialog('profile')} />
+          <SmallWins day={day} />
+        </div>
         <ThaliCard day={day} onTargets={() => setDialog('targets')} />
       </div>
       <FoodLogCard day={day} />

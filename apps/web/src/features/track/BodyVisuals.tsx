@@ -122,25 +122,65 @@ export function Thali({ kcal, protein, fiber, water, onWater }: ThaliProps) {
   );
 }
 
-export function WeightTrend({ points }: { points: { date: string; kg: number }[] }) {
+export function WeightTrend({ points, target }: { points: { date: string; kg: number }[]; target?: number | null }) {
   if (points.length < 2) return null;
-  const W = 220;
-  const H = 54;
+  const W = 300;
+  const H = 86;
+  const L = 34; // room for the kg labels
+  const R = 8;
+  const T = 10;
+  const B = 18; // room for the dates
   const t0 = Date.parse(points[0]!.date);
   const t1 = Date.parse(points.at(-1)!.date);
-  const lo = Math.min(...points.map((p) => p.kg));
-  const hi = Math.max(...points.map((p) => p.kg));
-  const span = Math.max(1, hi - lo);
-  const x = (d: string) => (t1 === t0 ? W / 2 : ((Date.parse(d) - t0) / (t1 - t0)) * (W - 8) + 4);
-  const y = (kg: number) => H - 6 - ((kg - lo) / span) * (H - 14);
+  const all = [...points.map((p) => p.kg), ...(target ? [target] : [])];
+  const lo = Math.floor(Math.min(...all) - 0.5);
+  const hi = Math.ceil(Math.max(...all) + 0.5);
+  const x = (d: string) => (t1 === t0 ? (L + W - R) / 2 : L + ((Date.parse(d) - t0) / (t1 - t0)) * (W - L - R));
+  const y = (kg: number) => T + (1 - (kg - lo) / (hi - lo)) * (H - T - B);
   const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)} ${y(p.kg).toFixed(1)}`).join(' ');
+  const first = points[0]!;
   const last = points.at(-1)!;
+  const day = (iso: string) =>
+    new Date(`${iso}T12:00:00Z`).toLocaleDateString(undefined, {
+      day: 'numeric',
+      month: 'short',
+    });
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-14 w-full" role="img" aria-label={`Weight trend: ${points.length} weigh-ins from ${points[0]!.kg} to ${last.kg} kg`}>
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      className="mt-3 h-auto w-full"
+      role="img"
+      aria-label={`Weight: ${points.length} weigh-ins, from ${first.kg} kg on ${day(first.date)} to ${last.kg} kg on ${day(last.date)}${target ? `; target ${target} kg` : ''}`}
+    >
+      {[hi, lo].map((v) => (
+        <g key={v}>
+          <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="var(--border)" strokeWidth={1} />
+          <text x={L - 6} y={y(v) + 3} textAnchor="end" fontSize={9} fill="var(--muted)">
+            {v}
+          </text>
+        </g>
+      ))}
+      {target && (
+        <g>
+          <line x1={L} x2={W - R} y1={y(target)} y2={y(target)} stroke="var(--success)" strokeWidth={1.5} strokeDasharray="4 3" />
+          <text x={W - R} y={y(target) - 3} textAnchor="end" fontSize={9} fontWeight={700} fill="var(--success)">
+            target {target}
+          </text>
+        </g>
+      )}
       <path d={d} fill="none" stroke="var(--primary)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
       {points.map((p) => (
-        <circle key={p.date} cx={x(p.date)} cy={y(p.kg)} r={p === last ? 3.5 : 2} fill="var(--primary)" />
+        <circle key={p.date} cx={x(p.date)} cy={y(p.kg)} r={p === last ? 3.5 : 2.2} fill="var(--primary)" />
       ))}
+      <text x={x(last.date)} y={y(last.kg) - 7} textAnchor="end" fontSize={10} fontWeight={700} fill="var(--text)">
+        {last.kg}
+      </text>
+      <text x={L} y={H - 4} fontSize={9} fill="var(--muted)">
+        {day(first.date)}
+      </text>
+      <text x={W - R} y={H - 4} textAnchor="end" fontSize={9} fill="var(--muted)">
+        {day(last.date)}
+      </text>
     </svg>
   );
 }

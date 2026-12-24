@@ -1,4 +1,4 @@
-import { PreferencesInput, ProfileInput, WIDGET_IDS, nextOccurrence, type DashboardLayout, type Me, type Preferences } from '@lp/shared';
+import { PreferencesInput, ProfileInput, WIDGET_IDS, nextOccurrence, suggestWaterMl, type DashboardLayout, type Me, type Preferences } from '@lp/shared';
 import { route } from '../core/http';
 import { buildUpdate, camel, camelAll, withSystem, type Db } from '../core/db';
 import { aiConfigured, speechConfigured, storageConfigured } from '../core/config';
@@ -24,10 +24,17 @@ function normaliseLayout(stored: DashboardLayout | null | undefined): DashboardL
 export async function getPreferences(db: Db, userId: string): Promise<Preferences> {
   const row = await db.one<Record<string, unknown>>('SELECT * FROM user_preferences WHERE user_id = $1', [userId]);
   const p = camel<Record<string, unknown>>(row ?? {});
+  const waterGoalAuto = (p.waterGoalAuto as boolean) ?? true;
+  let waterGoalMl = (p.waterGoalMl as number) ?? 2500;
+  if (waterGoalAuto) {
+    // Follows your latest weight (35 ml per kg) until you set a goal yourself.
+    const w = await db.one<{ kg: number }>('SELECT weight_kg AS kg FROM weight_logs WHERE user_id = $1 ORDER BY log_date DESC LIMIT 1', [userId]);
+    if (w) waterGoalMl = suggestWaterMl(Number(w.kg));
+  }
   return {
     theme: (p.theme as Preferences['theme']) ?? 'balloons',
     dashboardLayout: normaliseLayout(p.dashboardLayout as DashboardLayout),
-    waterGoalMl: (p.waterGoalMl as number) ?? 2500,
+    waterGoalMl,
     sleepGoalMinutes: (p.sleepGoalMinutes as number) ?? 480,
     dayStart: String(p.dayStart ?? '07:00').slice(0, 5),
     dayEnd: String(p.dayEnd ?? '22:00').slice(0, 5),
@@ -35,6 +42,8 @@ export async function getPreferences(db: Db, userId: string): Promise<Preference
     inAppNotifications: (p.inAppNotifications as boolean) ?? true,
     currency: (p.currency as string | null) ?? null,
     trackWater: (p.trackWater as boolean) ?? false,
+    waterGoalAuto,
+    glassMl: (p.glassMl as number) ?? 250,
   };
 }
 
@@ -80,6 +89,8 @@ route('mePreferences', ['PUT'], 'me/preferences', async (ctx) => {
   const input = await ctx.body(PreferencesInput);
   const data = await ctx.db(async (db) => {
     const patch: Record<string, unknown> = { ...input };
+    // Setting a water goal yourself stops it following your weight.
+    if (input.waterGoalMl !== undefined && input.waterGoalAuto === undefined) patch.waterGoalAuto = false;
     if (input.dashboardLayout) patch.dashboardLayout = JSON.stringify(normaliseLayout(input.dashboardLayout));
     const { sql, values } = buildUpdate(
       patch,
@@ -94,6 +105,8 @@ route('mePreferences', ['PUT'], 'me/preferences', async (ctx) => {
         inAppNotifications: 'in_app_notifications',
         currency: 'currency',
         trackWater: 'track_water',
+        waterGoalAuto: 'water_goal_auto',
+        glassMl: 'glass_ml',
       },
       2,
     );

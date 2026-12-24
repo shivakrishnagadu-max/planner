@@ -1,17 +1,18 @@
 /**
- * Habits & hobbies as a compact list: one row per habit. Ticking a day pops the habit's emoji
- * into that day's circle; the week reads as a row of little emoji. Hobby ideas add a new hobby in one tap.
+ * Habits & hobbies as a compact list: one row per habit, showing this week from Monday to Sunday.
+ * Ticking a day pops the habit's emoji into that day's circle; tap the name (or the calendar) for
+ * the whole month. Hobby ideas add a new hobby in one tap.
  * No streak counters or percentages — just whether you showed up.
  */
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Archive, ArchiveRestore, Check, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, CalendarDays, Check, ChevronLeft, ChevronRight, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { isScheduledOn, type Habit } from '@lp/shared';
+import { isScheduledOn, weekStart, type Habit } from '@lp/shared';
 import { api, qs } from '@/lib/api';
 import { qk, useInvalidate } from '@/hooks/useMe';
-import { addDays, fmtDate, useToday } from '@/lib/dates';
+import { addDays, fmtDate, monthMatrix, useToday } from '@/lib/dates';
 import { Skeleton, Switch } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { HabitDialog, describeHabit } from './HabitDialog';
@@ -33,6 +34,7 @@ const HOBBY_IDEAS = [
 ];
 
 const LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const WEEK_HEAD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 function missedYesterday(h: Habit, date: string) {
   if (h.frequency === 'weekly' || h.doneDates.includes(date)) return false;
@@ -60,12 +62,119 @@ function Burst({ color }: { color: string }) {
   );
 }
 
-/** One habit as a list row: emoji · name · the last 7 days · a round tick button. */
-function HabitRow({ habit, date, today, onToggle, onEdit, onArchive, onDelete }: { habit: Habit; date: string; today: string; onToggle: (day: string, done: boolean) => void; onEdit: () => void; onArchive: () => void; onDelete: () => void }) {
+/** The habit's whole month: done days show its emoji; past days can be ticked or unticked. */
+function HabitMonth({ habit, today, onToggle }: { habit: Habit; today: string; onToggle: (day: string, done: boolean) => void }) {
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [y, m] = month.split('-').map(Number);
+  const days = monthMatrix(y!, m!);
+  const first = `${month}-01`;
+  const last = addDays(`${m === 12 ? y! + 1 : y}-${String(m === 12 ? 1 : m! + 1).padStart(2, '0')}-01`, -1);
+  const q = useQuery({
+    queryKey: [...qk.habits(first, last), 'month'],
+    queryFn: () => api.get<Habit[]>(`/habits${qs({ from: first, to: last, archived: habit.archived ? 'true' : 'false' })}`),
+  });
+  const done = new Set(q.data?.find((h) => h.id === habit.id)?.doneDates ?? []);
+  const color = habit.color ?? '#6366f1';
+  const emoji = habit.icon || '✨';
+  const inMonth = (d: string) => d.startsWith(month);
+  const planned = days.filter((d) => inMonth(d) && d <= today && isScheduledOn(habit, d) && habit.createdAt.slice(0, 10) <= d);
+  const count = days.filter((d) => inMonth(d) && done.has(d)).length;
+  const shift = (n: number) => {
+    const d = new Date(Date.UTC(y!, m! - 1 + n, 1));
+    setMonth(d.toISOString().slice(0, 7));
+  };
+  // Trim the trailing week if it's entirely next month.
+  const rows = days.slice(35).some(inMonth) ? days : days.slice(0, 35);
+
+  return (
+    <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="order-last w-full basis-full overflow-hidden">
+      <div className="mt-1 rounded-2xl border border-border bg-surface-2/60 p-3 sm:ml-[3.25rem]">
+        <div className="mb-2 flex items-center gap-2">
+          <button onClick={() => shift(-1)} aria-label="Previous month" className="grid h-7 w-7 cursor-pointer place-items-center rounded-lg hover:bg-surface">
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <p className="min-w-0 flex-1 text-center text-sm font-bold">{fmtDate(first, { month: 'long', year: 'numeric' })}</p>
+          <button
+            onClick={() => shift(1)}
+            disabled={month >= today.slice(0, 7)}
+            aria-label="Next month"
+            className="grid h-7 w-7 cursor-pointer place-items-center rounded-lg hover:bg-surface disabled:cursor-default disabled:opacity-30"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-muted">
+          {WEEK_HEAD.map((w) => (
+            <span key={w}>{w}</span>
+          ))}
+        </div>
+        <div className="mt-1 grid grid-cols-7 gap-1" role="group" aria-label={`${habit.name}, ${fmtDate(first, { month: 'long', year: 'numeric' })}`}>
+          {rows.map((d) => {
+            const isDone = done.has(d);
+            const scheduled = isScheduledOn(habit, d) && habit.createdAt.slice(0, 10) <= d;
+            const label = `${fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short' })}: ${isDone ? 'done' : scheduled ? 'not done' : 'not planned'}`;
+            if (!inMonth(d)) return <span key={d} />;
+            return (
+              <button
+                key={d}
+                type="button"
+                disabled={d > today || habit.archived || q.isLoading}
+                onClick={() => onToggle(d, !isDone)}
+                aria-pressed={isDone}
+                aria-label={label}
+                title={label}
+                className={cn(
+                  'mx-auto grid aspect-square w-full max-w-10 cursor-pointer place-items-center rounded-full border text-[11px] font-semibold transition hover:scale-105 disabled:cursor-default disabled:hover:scale-100',
+                  isDone ? 'border-transparent' : 'border-dashed border-border bg-surface/70 text-muted',
+                  !scheduled && !isDone && 'opacity-40',
+                  d > today && 'opacity-30',
+                  d === today && !isDone && 'border-solid border-primary text-primary',
+                )}
+                style={
+                  isDone
+                    ? {
+                        background: `color-mix(in srgb, ${color} 30%, var(--surface))`,
+                      }
+                    : undefined
+                }
+              >
+                {isDone ? <span className="text-sm leading-none">{emoji}</span> : Number(d.slice(8))}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-center text-xs text-muted">
+          {q.isLoading ? 'Loading…' : `${count} day${count === 1 ? '' : 's'} this month${habit.frequency !== 'weekly' && planned.length ? ` · ${planned.length} planned so far` : ''}`}
+        </p>
+      </div>
+    </motion.div>
+  );
+}
+
+/** One habit as a list row: emoji · name · this week (Mon–Sun) · a round tick button; the month opens below. */
+function HabitRow({
+  habit,
+  date,
+  today,
+  onToggle,
+  onEdit,
+  onArchive,
+  onDelete,
+}: {
+  habit: Habit;
+  date: string;
+  today: string;
+  onToggle: (day: string, done: boolean) => void;
+  onEdit: () => void;
+  onArchive: () => void;
+  onDelete: () => void;
+}) {
   const done = new Set(habit.doneDates);
   const color = habit.color ?? '#6366f1';
   const emoji = habit.icon || '✨';
-  const days = Array.from({ length: 7 }, (_, i) => addDays(date, i - 6));
+  const monday = weekStart(date);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+  const [showMonth, setShowMonth] = useState(false);
   const doneOnDate = done.has(date);
   const [burst, setBurst] = useState(0);
   const nudge = !habit.archived && missedYesterday(habit, date);
@@ -77,7 +186,7 @@ function HabitRow({ habit, date, today, onToggle, onEdit, onArchive, onDelete }:
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, height: 0 }}
-      className={cn('relative flex flex-wrap items-center gap-x-3 gap-y-2 py-3 pl-4 pr-3 transition-colors sm:flex-nowrap sm:pr-4', habit.archived && 'opacity-60')}
+      className={cn('relative flex flex-wrap items-center gap-x-3 gap-y-2 py-3 pl-4 pr-3 transition-colors sm:pr-4', !showMonth && 'sm:flex-nowrap', habit.archived && 'opacity-60')}
       style={doneOnDate ? { background: `color-mix(in srgb, ${color} 10%, transparent)` } : undefined}
     >
       {/* colour edge */}
@@ -85,13 +194,13 @@ function HabitRow({ habit, date, today, onToggle, onEdit, onArchive, onDelete }:
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-xl" style={{ background: `color-mix(in srgb, ${color} 24%, var(--surface))` }} aria-hidden>
         {emoji}
       </span>
-      <div className="min-w-0 flex-1">
+      <button onClick={() => setShowMonth((v) => !v)} aria-expanded={showMonth} title="Show the month" className="min-w-0 flex-1 cursor-pointer text-left">
         <p className="truncate font-semibold leading-tight">{habit.name}</p>
         <p className="truncate text-xs text-muted">{nudge ? <span className="font-semibold text-primary">Back at it today?</span> : `${describeHabit(habit)} · ${weekDone} this week`}</p>
-      </div>
+      </button>
 
       {/* the week: done days show the habit's emoji (below the name on phones) */}
-      <div className="order-last flex w-full justify-between gap-1 pl-[3.25rem] sm:order-none sm:w-auto sm:justify-start sm:pl-0" role="group" aria-label={`${habit.name}, last 7 days`}>
+      <div className="order-last flex w-full justify-between gap-1 pl-[3.25rem] sm:order-none sm:w-auto sm:justify-start sm:pl-0" role="group" aria-label={`${habit.name}, this week`}>
         {days.map((d) => {
           const isDone = done.has(d);
           const scheduled = isScheduledOn(habit, d) && habit.createdAt.slice(0, 10) <= d;
@@ -111,6 +220,7 @@ function HabitRow({ habit, date, today, onToggle, onEdit, onArchive, onDelete }:
                 isDone ? 'border-transparent' : 'border-dashed border-border bg-surface/60 text-muted',
                 !scheduled && !isDone && 'opacity-40',
                 d === date && !isDone && 'border-solid border-primary',
+                d > today && 'opacity-30',
               )}
               style={isDone ? { background: `color-mix(in srgb, ${color} 30%, var(--surface))` } : undefined}
             >
@@ -151,6 +261,15 @@ function HabitRow({ habit, date, today, onToggle, onEdit, onArchive, onDelete }:
       )}
 
       <div className="flex shrink-0">
+        <button
+          onClick={() => setShowMonth((v) => !v)}
+          aria-pressed={showMonth}
+          aria-label={`${showMonth ? 'Hide' : 'Show'} the month for ${habit.name}`}
+          title="Month view"
+          className={cn('cursor-pointer rounded-lg p-1.5 hover:bg-surface-2 hover:text-text', showMonth ? 'text-primary' : 'text-muted')}
+        >
+          <CalendarDays className="h-3.5 w-3.5" />
+        </button>
         {!habit.archived && (
           <button onClick={onEdit} aria-label={`Edit ${habit.name}`} className="cursor-pointer rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text">
             <Pencil className="h-3.5 w-3.5" />
@@ -165,6 +284,7 @@ function HabitRow({ habit, date, today, onToggle, onEdit, onArchive, onDelete }:
           </button>
         )}
       </div>
+      <AnimatePresence initial={false}>{showMonth && <HabitMonth key="month" habit={habit} today={today} onToggle={onToggle} />}</AnimatePresence>
     </motion.li>
   );
 }
@@ -176,10 +296,12 @@ export function HabitGarden({ date }: { date: string }) {
   const [editing, setEditing] = useState<Habit | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [showIdeas, setShowIdeas] = useState(false);
-  const from = addDays(date, -6);
+  // This week, Monday to Sunday (days after today stay empty).
+  const from = weekStart(date);
+  const to = addDays(from, 6);
   const habits = useQuery({
-    queryKey: [...qk.habits(from, date), archived ? 'archived' : 'active'],
-    queryFn: () => api.get<Habit[]>(`/habits${qs({ from, to: date, archived: archived ? 'true' : 'false' })}`),
+    queryKey: [...qk.habits(from, to), archived ? 'archived' : 'active'],
+    queryFn: () => api.get<Habit[]>(`/habits${qs({ from, to, archived: archived ? 'true' : 'false' })}`),
   });
   const refresh = () => invalidate(['habits']);
   const onErr = (e: unknown) => toast.error((e as Error).message);

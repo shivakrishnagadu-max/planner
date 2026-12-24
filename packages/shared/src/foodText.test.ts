@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { matchFood, normaliseFood, parseItem, servingsFor, splitFoods } from './foodText';
+import { matchFood, normaliseFood, parseItem, portionWeight, servingsFor, splitFoods } from './foodText';
+import { STARTER_FOODS } from './starterFoods';
 
 describe('describe it: splitting and amounts', () => {
   it('splits a meal into foods', () => {
@@ -61,5 +62,40 @@ describe('describe it: matching', () => {
     expect(matchFood('masala dosa', foods)?.name).toBe('Masala dosa');
     expect(matchFood('masala dosa with chutney', foods)?.name).toBe('Masala dosa');
     expect(matchFood('pav bhaji', foods)).toBeNull();
+  });
+});
+
+describe('portion weights', () => {
+  const byName = (n: RegExp) => STARTER_FOODS.find((f) => n.test(f.name))!;
+  it('shows the sourced weight of a starter portion, in ml for drinks', () => {
+    const rice = byName(/^White rice/);
+    expect(portionWeight(rice)).toBe(`≈ ${rice.grams} g`);
+    const lassi = STARTER_FOODS.find((f) => /glass/.test(f.portion))!;
+    expect(portionWeight(lassi)).toBe(`≈ ${lassi.grams} ml`);
+  });
+  it('keeps it for foods copied into "my foods", but not once the portion is changed', () => {
+    const rice = byName(/^White rice/);
+    expect(
+      portionWeight({
+        name: 'My rice',
+        portion: rice.portion,
+        source: rice.source,
+      }),
+    ).toBe(`≈ ${rice.grams} g`);
+    expect(
+      portionWeight({
+        name: 'My rice',
+        portion: '1 big plate',
+        source: rice.source,
+      }),
+    ).toBeNull();
+    expect(
+      portionWeight({
+        name: 'Poha',
+        portion: '1 katori (150 g)',
+        source: 'AI estimate',
+      }),
+    ).toBeNull();
+    expect(portionWeight({ name: 'Mine', portion: '1 bowl', source: null })).toBeNull();
   });
 });

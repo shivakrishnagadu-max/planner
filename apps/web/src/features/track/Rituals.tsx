@@ -14,7 +14,7 @@ import { Minus, Plus, Settings2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { MealId, RitualsDay } from '@lp/shared';
 import { api } from '@/lib/api';
-import { DERIVED } from '@/hooks/useMe';
+import { DERIVED, useUpdatePreferences } from '@/hooks/useMe';
 import { fmtDate, useTimeZone, useToday } from '@/lib/dates';
 import { cn } from '@/lib/cn';
 
@@ -40,7 +40,7 @@ function useRitualWrite(date: string) {
 
 const soft = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, var(--surface))`;
 
-function RitualCard({ title, text, children, bg, className }: { title: string; text: ReactNode; children: ReactNode; bg: string; className?: string }) {
+function RitualCard({ title, text, children, bg, className, footnote }: { title: string; text: ReactNode; children: ReactNode; bg: string; className?: string; footnote?: ReactNode }) {
   return (
     <article className={cn('flex flex-col', className)}>
       <div className="relative h-72 overflow-hidden rounded-3xl border border-border shadow-sm" style={{ background: bg }}>
@@ -48,14 +48,72 @@ function RitualCard({ title, text, children, bg, className }: { title: string; t
       </div>
       <h3 className="mt-3 font-display text-xl font-bold">{title}</h3>
       <div className="mt-0.5 text-sm text-muted">{text}</div>
+      {footnote && <div className="mt-1 text-[11px] text-muted">{footnote}</div>}
     </article>
   );
 }
 
 // ---------------------------------------------------------------- water: fish bowl
+const GLASS_SIZES = [150, 200, 250, 300, 350, 500];
+const litres = (ml: number) => `${+(ml / 1000).toFixed(2)} L`;
+
+/** Pick your glass: the goal is then counted in glasses of that size. */
+function GlassSize({ glassMl }: { glassMl: number }) {
+  const [open, setOpen] = useState(false);
+  const prefs = useUpdatePreferences();
+  const qc = useQueryClient();
+  return (
+    <div className="absolute right-3 top-3 z-10 text-right">
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="cursor-pointer rounded-full bg-white/70 px-2.5 py-1 text-[11px] font-semibold text-[#1f6f93] shadow-sm hover:bg-white">
+        🥛 {glassMl} ml glass ▾
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            className="mt-1 w-44 rounded-2xl border border-border bg-surface p-2 text-left shadow-lg"
+            role="radiogroup"
+            aria-label="Glass size"
+          >
+            <p className="px-1 pb-1 text-[11px] text-muted">How big is your glass?</p>
+            <div className="grid grid-cols-3 gap-1">
+              {GLASS_SIZES.map((ml) => (
+                <button
+                  key={ml}
+                  role="radio"
+                  aria-checked={ml === glassMl}
+                  onClick={() =>
+                    prefs.mutate(
+                      { glassMl: ml },
+                      {
+                        onSuccess: () => {
+                          setOpen(false);
+                          void qc.invalidateQueries({ queryKey: ['rituals'] });
+                          void qc.invalidateQueries({ queryKey: ['body'] });
+                        },
+                        onError: (e) => toast.error((e as Error).message),
+                      },
+                    )
+                  }
+                  className={cn('cursor-pointer rounded-lg border px-1 py-1 text-xs font-semibold', ml === glassMl ? 'border-primary bg-primary-soft' : 'border-border hover:bg-surface-2')}
+                >
+                  {ml}
+                </button>
+              ))}
+            </div>
+            <p className="px-1 pt-1 text-[10px] text-muted">A tea cup is about 150 ml, a tumbler 250–300 ml, a bottle 500 ml.</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 export function WaterCard({ date, day }: { date: string; day: RitualsDay }) {
   const write = useRitualWrite(date);
-  const { glasses, goalGlasses } = day.water;
+  const { glasses, goalGlasses, glassMl, totalMl, goalMl, goalAuto } = day.water;
   const f = Math.min(1, glasses / goalGlasses);
   // A puddle is always left so the fish is never stranded; it rises to the rim at your goal.
   const level = 0.14 + 0.78 * f;
@@ -76,12 +134,23 @@ export function WaterCard({ date, day }: { date: string; day: RitualsDay }) {
           `Each glass you drink tops up the bowl. ${goalGlasses - glasses} more to the rim.`
         )
       }
+      footnote={
+        <>
+          Goal {litres(goalMl)} = {goalGlasses} glasses of {glassMl} ml · {goalAuto ? 'about 35 ml per kg of your weight' : 'your own goal'}
+        </>
+      }
       bg={`linear-gradient(170deg, ${soft('#5fd0e8', 34)}, ${soft('#d7f6ff', 22)})`}
     >
-      <p className="absolute left-5 top-4 font-display text-3xl font-bold text-text">
-        {glasses}
-        <span className="text-base font-semibold text-muted"> of {goalGlasses}</span>
-      </p>
+      <div className="absolute left-5 top-4">
+        <p className="font-display text-3xl font-bold text-text">
+          {glasses}
+          <span className="text-base font-semibold text-muted"> of {goalGlasses}</span>
+        </p>
+        <p className="text-[11px] font-semibold text-muted">
+          {litres(totalMl)} of {litres(goalMl)}
+        </p>
+      </div>
+      <GlassSize glassMl={glassMl} />
       <svg viewBox="0 0 200 200" className="absolute left-1/2 top-11 h-44 -translate-x-1/2" role="img" aria-label={`Fish bowl: ${glasses} of ${goalGlasses} glasses`}>
         <defs>
           <clipPath id="bowl-clip">
@@ -152,7 +221,7 @@ export function WaterCard({ date, day }: { date: string; day: RitualsDay }) {
           disabled={write.isPending}
           className="flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#1f8fbf] text-sm font-semibold text-white shadow hover:brightness-110 disabled:opacity-70"
         >
-          <Plus className="h-4 w-4" /> Pour a glass
+          <Plus className="h-4 w-4" /> Pour a glass <span className="font-normal opacity-80">· {glassMl} ml</span>
         </button>
         {glasses > 0 && (
           <button

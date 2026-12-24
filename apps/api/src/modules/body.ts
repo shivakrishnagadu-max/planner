@@ -39,8 +39,28 @@ import { buildUpdate, camel, camelAll, type Db } from '../core/db';
 import { badRequest, notFound } from '../core/errors';
 import { getPreferences } from './me';
 
-const PROFILE_COLS = { heightCm: 'height_cm', sex: 'sex', birthYear: 'birth_year', activity: 'activity', goal: 'goal', caloriesTarget: 'calories_target', proteinTargetG: 'protein_target_g', fiberTargetG: 'fiber_target_g', showBmi: 'show_bmi' };
-const FOOD_COLS = { name: 'name', portion: 'portion', emoji: 'emoji', kcal: 'kcal', proteinG: 'protein_g', fiberG: 'fiber_g', archived: 'archived', source: 'source' };
+const PROFILE_COLS = {
+  heightCm: 'height_cm',
+  sex: 'sex',
+  birthYear: 'birth_year',
+  activity: 'activity',
+  goal: 'goal',
+  caloriesTarget: 'calories_target',
+  proteinTargetG: 'protein_target_g',
+  fiberTargetG: 'fiber_target_g',
+  showBmi: 'show_bmi',
+  targetWeightKg: 'target_weight_kg',
+};
+const FOOD_COLS = {
+  name: 'name',
+  portion: 'portion',
+  emoji: 'emoji',
+  kcal: 'kcal',
+  proteinG: 'protein_g',
+  fiberG: 'fiber_g',
+  archived: 'archived',
+  source: 'source',
+};
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 function notFuture(date: string, tz: string) {
@@ -48,7 +68,9 @@ function notFuture(date: string, tz: string) {
 }
 
 export async function bodyDay(db: Db, userId: string, date: string, tz: string): Promise<BodyDay> {
-  const row = await db.one('SELECT height_cm, sex, birth_year, activity, goal, calories_target, protein_target_g, fiber_target_g, show_bmi FROM body_profiles WHERE user_id = $1', [userId]);
+  const row = await db.one('SELECT height_cm, sex, birth_year, activity, goal, calories_target, protein_target_g, fiber_target_g, show_bmi, target_weight_kg FROM body_profiles WHERE user_id = $1', [
+    userId,
+  ]);
   const profile = row ? camel<BodyProfile>(row) : null;
 
   // The weight that applies on `date` is the latest one logged on or before it.
@@ -87,6 +109,33 @@ export async function bodyDay(db: Db, userId: string, date: string, tz: string):
   const { start, end } = dayRangeUtc(date, tz);
   const waterMl = (await db.one<{ ml: number }>('SELECT coalesce(sum(amount_ml), 0)::int AS ml FROM water_logs WHERE logged_at >= $1 AND logged_at < $2', [start, end]))!.ml;
 
+  // The 7 days ending on `date`, for small wins: food per day, and water per local day.
+  const from = addDays(date, -6);
+  const food = await db.query<{
+    date: string;
+    kcal: number;
+    protein: number;
+    n: number;
+  }>("SELECT to_char(log_date, 'YYYY-MM-DD') AS date, sum(kcal)::int AS kcal, sum(protein_g)::float AS protein, count(*)::int AS n FROM food_logs WHERE log_date BETWEEN $1 AND $2 GROUP BY log_date", [
+    from,
+    date,
+  ]);
+  const water = await db.query<{ date: string; ml: number }>(
+    "SELECT to_char((logged_at AT TIME ZONE $3)::date, 'YYYY-MM-DD') AS date, sum(amount_ml)::int AS ml FROM water_logs WHERE logged_at >= $1 AND logged_at < $2 GROUP BY 1",
+    [dayRangeUtc(from, tz).start, end, tz],
+  );
+  const recent = Array.from({ length: 7 }, (_, k) => {
+    const d = addDays(from, k);
+    const f = food.find((x) => x.date === d);
+    return {
+      date: d,
+      kcal: f?.kcal ?? 0,
+      proteinG: r1(f?.protein ?? 0),
+      waterMl: water.find((x) => x.date === d)?.ml ?? 0,
+      foodLogged: Boolean(f?.n),
+    };
+  });
+
   return {
     date,
     profile,
@@ -99,6 +148,8 @@ export async function bodyDay(db: Db, userId: string, date: string, tz: string):
       fiberG: r1(logs.reduce((s, l) => s + l.fiberG, 0)),
       waterMl,
     },
+    recent,
+    glassMl: prefs.glassMl,
     logs,
     foods,
   };
@@ -118,11 +169,21 @@ route('bodyProfile', ['PUT'], 'body/profile', async (ctx) => {
   if (input.birthYear && input.birthYear > new Date().getFullYear()) throw badRequest('Birth year is in the future');
   const data = await ctx.db(async (db) => {
     // Create the row with defaults the first time, then apply only what was sent.
-    const defaults = BodyProfileInput.parse({ heightCm: null, sex: null, birthYear: null, caloriesTarget: null, proteinTargetG: null, fiberTargetG: null });
-    await db.query(
-      `INSERT INTO body_profiles (user_id, activity, goal, show_bmi) VALUES ($1,$2,$3,$4) ON CONFLICT (user_id) DO NOTHING`,
-      [ctx.user.id, defaults.activity, defaults.goal, defaults.showBmi],
-    );
+    const defaults = BodyProfileInput.parse({
+      heightCm: null,
+      sex: null,
+      birthYear: null,
+      caloriesTarget: null,
+      proteinTargetG: null,
+      fiberTargetG: null,
+      targetWeightKg: null,
+    });
+    await db.query(`INSERT INTO body_profiles (user_id, activity, goal, show_bmi) VALUES ($1,$2,$3,$4) ON CONFLICT (user_id) DO NOTHING`, [
+      ctx.user.id,
+      defaults.activity,
+      defaults.goal,
+      defaults.showBmi,
+    ]);
     const { sql, values } = buildUpdate(input, PROFILE_COLS, 2);
     if (sql) await db.query(`UPDATE body_profiles SET ${sql}, updated_at = now() WHERE user_id = $1`, [ctx.user.id, ...values]);
     return bodyDay(db, ctx.user.id, today(tz), tz);

@@ -24,7 +24,6 @@ export const MOODS = [
   { value: 4, emoji: '🙂', label: 'Good' },
   { value: 5, emoji: '😄', label: 'Great' },
 ];
-const GLASS_ML = 250;
 
 export const checkinKey = (date: string) => ['checkins', date] as const;
 
@@ -68,6 +67,8 @@ export function TodayCheckins({ date, view }: { date: string; view?: 'morning' |
   const tz = useTimeZone();
   const today = useToday();
   const me = useMe();
+  const GLASS_ML = me.data?.preferences.glassMl ?? 250;
+  const goalMl = me.data?.preferences.waterGoalMl ?? 2500;
   const invalidate = useInvalidate();
   const trackWater = me.data?.preferences.trackWater ?? false;
 
@@ -153,7 +154,10 @@ export function TodayCheckins({ date, view }: { date: string; view?: 'morning' |
         <div className="flex items-center gap-2">
           <GlassWater className="h-4 w-4 text-primary" />
           <span className="flex-1 text-sm font-semibold">
-            Water <span className="font-normal text-muted">· {water.data?.totalMl ?? 0} ml</span>
+            Water{' '}
+            <span className="font-normal text-muted">
+              · {Math.round((water.data?.totalMl ?? 0) / GLASS_ML)} of {Math.max(1, Math.ceil(goalMl / GLASS_ML))} glasses
+            </span>
           </span>
           {lastWater && (
             <Button size="iconSm" variant="ghost" aria-label="Remove last glass" disabled={removeGlass.isPending} onClick={() => removeGlass.mutate(lastWater.id)}>

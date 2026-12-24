@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bell, CheckCircle2, CheckSquare, Circle, Plus, Search, Star, Target } from 'lucide-react';
+import { Bell, CheckCircle2, CheckSquare, Circle, Plus, Search, Star, Sun, Target } from 'lucide-react';
 import { toast } from 'sonner';
-import { MAX_MUST_DO, type Task } from '@lp/shared';
+import { MAX_MUST_DO, localDate, type Task } from '@lp/shared';
 import { api, qs } from '@/lib/api';
 import { qk, useInvalidate, useMe } from '@/hooks/useMe';
 import { useTimeZone, useToday } from '@/lib/dates';
@@ -23,6 +23,8 @@ export function TaskRow({ task, onOpen, compact }: { task: Task; onOpen: () => v
   const invalidate = useInvalidate();
   const done = task.status === 'completed';
   const overdue = !done && task.dueAt && new Date(task.dueAt) < new Date();
+  // Due later today: stands out like overdue does, in the primary colour instead of red.
+  const dueToday = !done && !overdue && task.dueAt && localDate(new Date(task.dueAt), tz) === today;
   const put = async (body: Partial<Task>, msg?: string) => {
     try {
       await api.put(`/tasks/${task.id}`, body);
@@ -34,7 +36,18 @@ export function TaskRow({ task, onOpen, compact }: { task: Task; onOpen: () => v
     }
   };
   return (
-    <motion.li layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -20 }} className={cn('flex items-center gap-3 rounded-2xl border border-border bg-surface px-3', compact ? 'py-2' : 'py-3')}>
+    <motion.li
+      layout
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, x: -20 }}
+      className={cn(
+        'relative flex items-center gap-3 overflow-hidden rounded-2xl border bg-surface px-3',
+        compact ? 'py-2' : 'py-3',
+        dueToday ? 'border-primary/40 bg-primary-soft/40' : overdue ? 'border-danger/30' : 'border-border',
+      )}
+    >
+      {(dueToday || overdue) && <span aria-hidden className={cn('absolute inset-y-0 left-0 w-1', dueToday ? 'bg-primary' : 'bg-danger')} />}
       <button
         onClick={() => put({ status: done ? 'pending' : 'completed' }, done ? undefined : `Done: “${task.title}”`)}
         className="shrink-0 cursor-pointer text-primary"
@@ -45,8 +58,9 @@ export function TaskRow({ task, onOpen, compact }: { task: Task; onOpen: () => v
       <button onClick={onOpen} className="min-w-0 flex-1 cursor-pointer text-left">
         <p className={cn('truncate font-semibold', done && 'text-muted line-through')}>{task.title}</p>
         {(task.dueAt || task.remind) && !done && (
-          <p className={cn('mt-0.5 flex items-center gap-1 text-xs', overdue ? 'font-semibold text-danger' : 'text-muted')}>
+          <p className={cn('mt-0.5 flex items-center gap-1 text-xs', overdue ? 'font-semibold text-danger' : dueToday ? 'font-bold text-primary' : 'text-muted')}>
             {task.remind && <Bell className="h-3 w-3" aria-label="Reminder on" />}
+            {dueToday && !task.remind && <Sun className="h-3 w-3" aria-hidden />}
             {task.dueAt && `${overdue ? 'Overdue · ' : ''}${fmtDue(task.dueAt, tz, today, dayEnd)}`}
           </p>
         )}
