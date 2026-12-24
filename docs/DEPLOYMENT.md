@@ -24,7 +24,7 @@ Bicep template with different parameter files.
 4. Create a **sign-up and sign-in user flow** (email + password, with self-service password reset) and
    add the SPA app to it.
 5. Note the values:
-   - `ENTRA_ISSUER` = `https://<tenant-subdomain>.ciamlogin.com/<tenant-id>/v2.0`
+   - `ENTRA_ISSUER` = `https://<tenant-id>.ciamlogin.com/<tenant-id>/v2.0` (External ID tokens use the tenant id as the subdomain; check the `issuer` in `https://<tenant-subdomain>.ciamlogin.com/<tenant-id>/v2.0/.well-known/openid-configuration`)
    - `VITE_ENTRA_AUTHORITY` = `https://<tenant-subdomain>.ciamlogin.com/<tenant-id>`
    - `VITE_API_SCOPE` = `api://<api-client-id>/access_as_user`
 

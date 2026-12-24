@@ -25,12 +25,25 @@ param pgAdminObjectId string
 param pgAdminPrincipalName string
 @allowed(['User', 'Group', 'ServicePrincipal'])
 param pgAdminPrincipalType string = 'Group'
+@description('Region for PostgreSQL and the Function App (kept together so queries stay fast). Some subscriptions cannot create low-cost PostgreSQL in every region.')
+param computeLocation string = location
+@description('PostgreSQL server name; change it if a failed create has left the default name reserved.')
+param pgServerName string = 'psql-${appName}-${env}-${suffix}'
+@description('PostgreSQL compute size for dev (Burstable). Some subscriptions cannot create Standard_B1ms in some regions.')
+param pgDevSku string = 'Standard_B1ms'
+@description('PostgreSQL availability zone (1, 2 or 3); empty lets Azure choose.')
+param pgAvailabilityZone string = ''
 
 param deployOpenAi bool = true
 param openAiModel string = 'gpt-4.1-mini'
 param openAiModelVersion string = '2025-04-14'
 param openAiCapacity int = 30
+@description('Region for Azure OpenAI; some regions only offer the models on provisioned (reserved) capacity.')
+param openAiLocation string = location
 param deploySpeech bool = true
+
+@description('Static Web Apps region: one of westus2, centralus, eastus2, westeurope, eastasia.')
+param swaLocation string = 'westeurope'
 
 @description('Extra CORS origins (e.g. a custom domain). The Static Web App URL is always allowed.')
 param extraCorsOrigins array = []
@@ -132,12 +145,13 @@ resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
 
 // ---------- PostgreSQL Flexible Server (Entra auth only) ----------
 resource pg 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
-  name: 'psql-${base}-${suffix}'
-  location: location
+  name: pgServerName
+  location: computeLocation
   tags: tags
-  sku: isProd ? { name: 'Standard_D2ds_v5', tier: 'GeneralPurpose' } : { name: 'Standard_B1ms', tier: 'Burstable' }
+  sku: isProd ? { name: 'Standard_D2ds_v5', tier: 'GeneralPurpose' } : { name: pgDevSku, tier: 'Burstable' }
   properties: {
     version: '17'
+    availabilityZone: empty(pgAvailabilityZone) ? null : pgAvailabilityZone
     storage: { storageSizeGB: isProd ? 64 : 32, autoGrow: 'Enabled' }
     backup: { backupRetentionDays: isProd ? 35 : 7, geoRedundantBackup: isProd ? 'Enabled' : 'Disabled' }
     highAvailability: { mode: isProd ? 'ZoneRedundant' : 'Disabled' }
@@ -156,12 +170,14 @@ resource pgDb 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2024-08-01' =
   parent: pg
   name: 'lifeplanner'
   properties: { charset: 'UTF8', collation: 'en_US.utf8' }
+  dependsOn: [pgAdmin] // PostgreSQL accepts one change at a time, so these run in sequence
 }
 
 resource pgExtensions 'Microsoft.DBforPostgreSQL/flexibleServers/configurations@2024-08-01' = {
   parent: pg
   name: 'azure.extensions'
   properties: { value: 'PGCRYPTO,PG_TRGM', source: 'user-override' }
+  dependsOn: [pgDb]
 }
 
 // Allow Azure-hosted services (Functions Flex outbound). For stricter isolation use VNet integration + private endpoint.
@@ -169,12 +185,13 @@ resource pgAllowAzure 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRules@2
   parent: pg
   name: 'AllowAzureServices'
   properties: { startIpAddress: '0.0.0.0', endIpAddress: '0.0.0.0' }
+  dependsOn: [pgExtensions]
 }
 
 // ---------- AI ----------
 resource openai 'Microsoft.CognitiveServices/accounts@2024-10-01' = if (deployOpenAi) {
   name: 'oai-${base}-${suffix}'
-  location: location
+  location: openAiLocation
   tags: tags
   kind: 'OpenAI'
   sku: { name: 'S0' }
@@ -200,7 +217,7 @@ resource speech 'Microsoft.CognitiveServices/accounts@2024-10-01' = if (deploySp
 // ---------- frontend ----------
 resource swa 'Microsoft.Web/staticSites@2023-12-01' = {
   name: 'stapp-${base}-${suffix}'
-  location: 'westeurope' // SWA has a limited region list; content is served from the global edge
+  location: swaLocation // SWA has a limited region list; content is served from the global edge
   tags: tags
   sku: { name: isProd ? 'Standard' : 'Free', tier: isProd ? 'Standard' : 'Free' }
   properties: {}
@@ -209,7 +226,7 @@ resource swa 'Microsoft.Web/staticSites@2023-12-01' = {
 // ---------- Functions (Flex Consumption) ----------
 resource plan 'Microsoft.Web/serverfarms@2024-04-01' = {
   name: 'asp-${base}-${suffix}'
-  location: location
+  location: computeLocation
   tags: tags
   kind: 'functionapp'
   sku: { tier: 'FlexConsumption', name: 'FC1' }
@@ -220,7 +237,7 @@ var funcName = 'func-${base}-${suffix}'
 
 resource func 'Microsoft.Web/sites@2024-04-01' = {
   name: funcName
-  location: location
+  location: computeLocation
   tags: tags
   kind: 'functionapp,linux'
   identity: { type: 'SystemAssigned' }

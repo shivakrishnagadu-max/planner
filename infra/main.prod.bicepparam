@@ -1,7 +1,7 @@
 using './main.bicep'
 
 param env = 'prod'
-param entraIssuer = 'https://<tenant-subdomain>.ciamlogin.com/<tenant-id>/v2.0'
+param entraIssuer = 'https://<tenant-id>.ciamlogin.com/<tenant-id>/v2.0'
 param entraAudience = '<api-app-client-id>'
 param pgAdminObjectId = '<entra-admin-group-object-id>'
 param pgAdminPrincipalName = '<entra-admin-group-name>'
