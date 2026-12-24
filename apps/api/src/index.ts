@@ -19,5 +19,6 @@ import './modules/money';
 import './modules/rituals';
 import './modules/focus';
 import './modules/body';
+import './modules/saved';
 import './assistant/assistant';
 import './jobs/jobs';

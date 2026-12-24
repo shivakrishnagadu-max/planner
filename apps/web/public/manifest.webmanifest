@@ -1,0 +1,25 @@
+{
+  "name": "My Life Planner",
+  "short_name": "Planner",
+  "description": "Your colourful personal life companion.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f8fc",
+  "theme_color": "#7cc4f5",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "share_target": {
+    "action": "/share",
+    "method": "GET",
+    "params": { "title": "title", "text": "text", "url": "url" }
+  },
+  "shortcuts": [
+    { "name": "Save something to try", "url": "/plan/saved?add=1", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Plan", "url": "/plan" }
+  ]
+}

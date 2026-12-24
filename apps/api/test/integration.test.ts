@@ -567,6 +567,79 @@ describe.skipIf(!up)('API integration', () => {
     expect((await erin('POST', '/goals', { title: 'x', futureNote: 'a'.repeat(1001) })).status).toBe(400);
   });
 
+  it('saved to try: links and ideas, days from the note, safe previews, tasks, suggestions and the assistant', async () => {
+    const sky = await signIn(`sky-${run}@example.test`);
+    const other = await signIn(`rook-${run}@example.test`);
+    const tomorrow = addDays(today, 1);
+
+    // A plain idea: the title comes from the note, the day and time from its words.
+    let r = await sky('POST', '/saved', { note: 'Paneer tikka recipe. Try it tomorrow evening', tags: ['recipe', '#Recipe', 'dinner'] });
+    expect(r.status).toBe(201);
+    const idea = r.body.data;
+    expect(idea).toMatchObject({ title: 'Paneer tikka recipe', tryOn: tomorrow, tryAt: '19:00', status: 'to_try', tags: ['recipe', 'dinner'], url: null, site: null });
+
+    // A link to a private address is saved, but never fetched for a preview.
+    r = await sky('POST', '/saved', { url: 'http://127.0.0.1:7071/api/health', note: 'local' });
+    expect(r.body.data).toMatchObject({ site: 'web', thumbnailUrl: null, title: '127.0.0.1/api/health' });
+    const local = r.body.data;
+    expect((await sky('POST', '/saved/preview', { url: 'http://169.254.169.254/latest/meta-data/' })).body.data).toMatchObject({ title: null, thumbnailUrl: null });
+    expect((await sky('POST', '/saved/preview', { url: 'ftp://example.com/x' })).status).toBe(400);
+    expect((await sky('POST', '/saved', {})).status).toBe(400);
+    expect((await sky('POST', '/saved', { url: 'javascript:alert(1)' })).status).toBe(400);
+
+    // Suggestions for tomorrow: the one saved for that day first.
+    const ideas = (await sky('GET', `/saved/ideas?date=${tomorrow}`)).body.data;
+    expect(ideas[0]).toMatchObject({ id: idea.id, reason: 'for_day', tryAt: '19:00' });
+
+    // Plan My Day for tomorrow offers it too.
+    const plan = (await sky('POST', '/assistant/plan-day', { date: tomorrow })).body.data;
+    expect(plan.ideas.map((i: any) => i.id)).toContain(idea.id);
+
+    // "Add to tasks": due (and slotted) on its day; finishing the task marks the idea tried.
+    r = await sky('POST', `/saved/${idea.id}/task`, {});
+    expect(r.status).toBe(201);
+    expect(r.body.data).toMatchObject({ status: 'planned', task: { status: 'pending' } });
+    const taskId = r.body.data.taskId;
+    const tasks = (await sky('GET', '/tasks?status=pending')).body.data;
+    expect(tasks.find((t: any) => t.id === taskId)).toMatchObject({ title: 'Try: Paneer tikka recipe' });
+    expect(tasks.find((t: any) => t.id === taskId).scheduledStart).toBeTruthy();
+    expect((await sky('GET', `/saved/ideas?date=${tomorrow}`)).body.data.map((i: any) => i.id)).not.toContain(idea.id);
+    await sky('PUT', `/tasks/${taskId}`, { status: 'completed' });
+    let list = (await sky('GET', '/saved')).body.data;
+    expect(list.find((i: any) => i.id === idea.id)).toMatchObject({ status: 'tried' });
+    await sky('PUT', `/tasks/${taskId}`, { status: 'pending' });
+    list = (await sky('GET', '/saved?status=planned')).body.data;
+    expect(list.map((i: any) => i.id)).toEqual([idea.id]);
+    // Deleting the task leaves the idea to try again.
+    await sky('DELETE', `/tasks/${taskId}`);
+    expect((await sky('GET', '/saved?status=to_try')).body.data.map((i: any) => i.id)).toContain(idea.id);
+
+    // Edit, filter by tag, delete.
+    r = await sky('PUT', `/saved/${local.id}`, { title: 'My local link', tags: ['learn'], tryOn: null });
+    expect(r.body.data).toMatchObject({ title: 'My local link', tags: ['learn'], tryOn: null });
+    expect((await sky('GET', '/saved?tag=LEARN')).body.data.map((i: any) => i.id)).toEqual([local.id]);
+    expect((await sky('PUT', `/saved/${local.id}`, { title: '' })).status).toBe(400);
+
+    // The assistant saves a link (after you confirm) and answers what's saved.
+    const cmd = (await sky('POST', '/assistant/command', { text: 'save https://example.com/blog/pasta try this saturday #recipe' })).body.data;
+    expect(cmd.kind).toBe('confirm');
+    expect(JSON.stringify(cmd.preview)).toContain('example.com/blog/pasta');
+    const done = (await sky('POST', '/assistant/confirm', { actionToken: cmd.actionToken })).body.data;
+    expect(done.kind).toBe('done');
+    const saved = (await sky('GET', '/saved')).body.data.find((i: any) => i.url === 'https://example.com/blog/pasta');
+    expect(saved).toMatchObject({ tags: ['recipe'], note: 'try this saturday', site: 'web' });
+    expect(saved.tryOn).toBeTruthy();
+    const q = (await sky('POST', '/assistant/command', { text: 'what did I save to try?' })).body.data;
+    expect(q.kind).toBe('answer');
+    expect(q.message).toContain('Paneer tikka recipe');
+
+    // Private to each user.
+    expect((await other('GET', '/saved')).body.data).toEqual([]);
+    expect((await other('PUT', `/saved/${local.id}`, { title: 'x' })).status).toBe(404);
+    expect((await other('POST', `/saved/${local.id}/task`, {})).status).toBe(404);
+    expect((await sky('DELETE', `/saved/${local.id}`)).status).toBe(204);
+  });
+
   it('tasks: remind me, at most 3 must-dos, and partial updates keep other fields', async () => {
     const carol = await signIn(`carol-${run}@example.test`);
     const due = new Date(Date.now() + 2 * 3600_000).toISOString();

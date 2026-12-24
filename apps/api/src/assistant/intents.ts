@@ -38,11 +38,20 @@ export const Intent = z.discriminatedUnion('intent', [
   z.object({ intent: z.literal('query_day'), date: IsoDate }),
   z.object({ intent: z.literal('query_events'), date: IsoDate }),
   z.object({ intent: z.literal('attach_photo'), date: IsoDate }),
+  z.object({
+    intent: z.literal('save_idea'),
+    url: z.string().trim().max(2000).regex(/^https?:\/\//i).nullable().optional(),
+    title: z.string().trim().max(200).nullable().optional(),
+    note: z.string().trim().max(2000).nullable().optional(),
+    tags: z.array(z.string().trim().min(1).max(30)).max(10).optional(),
+    tryOn: IsoDate.nullable().optional(),
+  }),
+  z.object({ intent: z.literal('query_ideas'), date: IsoDate.nullable().optional() }),
   z.object({ intent: z.literal('clarify'), question: z.string().min(1).max(300) }),
   z.object({ intent: z.literal('unknown') }),
 ]);
 export type Intent = z.infer<typeof Intent>;
 
-export const WRITE_INTENTS = new Set(['create_reminder', 'create_event', 'create_task', 'log_water', 'log_sleep', 'add_diary_entry', 'log_expense']);
+export const WRITE_INTENTS = new Set(['create_reminder', 'create_event', 'create_task', 'log_water', 'log_sleep', 'add_diary_entry', 'log_expense', 'save_idea']);
 /** Low-risk writes executed immediately (they are shown in the reply and easy to undo). */
 export const AUTO_EXECUTE = new Set(['log_water', 'add_diary_entry']);

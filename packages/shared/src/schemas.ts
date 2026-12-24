@@ -458,3 +458,36 @@ export interface ApiOk<T> {
   data: T;
   meta?: { page?: number; pageSize?: number; total?: number };
 }
+
+// ---------- saved to try ----------
+const HttpUrl = z
+  .string()
+  .trim()
+  .max(2000)
+  .refine((v) => /^https?:\/\//i.test(v) && URL.canParse(v), 'Use a link that starts with http:// or https://');
+const IdeaTag = z.string().trim().min(1).max(30);
+export const SavedItemInput = z
+  .object({
+    url: HttpUrl.optional().nullable(),
+    /** Filled from the link's preview when left empty. */
+    title: optionalText(200),
+    /** Your own words: "try this on Monday evening". */
+    note: optionalText(2000),
+    tags: z.array(IdeaTag).max(10).default([]),
+    /** When to try it; read from the note when not given. */
+    tryOn: IsoDate.optional().nullable(),
+    tryAt: HHmm.optional().nullable(),
+  })
+  .refine((v) => v.url || v.title || v.note, { message: 'Add a link, a title or a note' });
+export const SavedItemPatch = z.object({
+  url: HttpUrl.optional().nullable(),
+  title: optionalText(200),
+  note: optionalText(2000),
+  tags: z.array(IdeaTag).max(10).optional(),
+  tryOn: IsoDate.optional().nullable(),
+  tryAt: HHmm.optional().nullable(),
+  status: z.enum(['to_try', 'planned', 'tried']).optional(),
+});
+/** Turn an idea into a task: on its try-on day (or the day given), else today. */
+export const SavedTaskInput = z.object({ date: IsoDate.optional(), time: HHmm.optional().nullable() });
+export const LinkPreviewInput = z.object({ url: HttpUrl });

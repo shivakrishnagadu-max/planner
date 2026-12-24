@@ -24,7 +24,9 @@ function RouteError() {
 function Moved({ to, rename }: { to: string; rename?: Record<string, string> }) {
   const { search } = useLocation();
   const { year } = useParams();
+  const [path, preset] = to.split('?') as [string, string | undefined];
   const p = new URLSearchParams(search);
+  for (const [k, v] of new URLSearchParams(preset)) p.set(k, v);
   for (const [from, into] of Object.entries(rename ?? {})) {
     const v = p.get(from);
     if (v !== null) {
@@ -33,7 +35,7 @@ function Moved({ to, rename }: { to: string; rename?: Record<string, string> }) 
     }
   }
   const qs = p.toString();
-  return <Navigate to={`${to.replace(':year', year ?? String(new Date().getFullYear()))}${qs ? `?${qs}` : ''}`} replace />;
+  return <Navigate to={`${path.replace(':year', year ?? String(new Date().getFullYear()))}${qs ? `?${qs}` : ''}`} replace />;
 }
 
 // Route-level code splitting: each page is its own chunk.
@@ -50,6 +52,7 @@ const Memories = lazy(() => import('@/features/memories/MemoriesPage'));
 const YearReview = lazy(() => import('@/features/diary/YearReviewPage'));
 const Settings = lazy(() => import('@/features/settings/SettingsPage'));
 const Focus = lazy(() => import('@/features/focus/FocusPage'));
+const Saved = lazy(() => import('@/features/saved/SavedPage'));
 
 export const router = createBrowserRouter([
   {
@@ -65,6 +68,7 @@ export const router = createBrowserRouter([
           { index: true, element: <Calendar /> },
           { path: 'tasks', element: <Tasks /> },
           { path: 'goals', element: <Goals /> },
+          { path: 'saved', element: <Saved /> },
         ],
       },
       { path: 'focus', element: <Focus /> },
@@ -80,6 +84,9 @@ export const router = createBrowserRouter([
         ],
       },
       { path: 'settings', element: <Settings /> },
+      // The phone's Share menu opens /share?title=…&text=…&url=… (see manifest.webmanifest).
+      { path: 'share', element: <Moved to="/plan/saved?add=1" /> },
+      { path: 'saved', element: <Moved to="/plan/saved" /> },
 
       // Old locations.
       { path: 'dashboard', element: <Moved to="/" /> },

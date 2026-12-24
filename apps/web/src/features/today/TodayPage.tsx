@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence } from 'framer-motion';
-import { Bell, CalendarDays, Clock, HeartPulse, ListChecks, Pill, Plus, Repeat, Sparkles, Wallet } from 'lucide-react';
+import { Bell, CalendarDays, Clock, HeartPulse, Lightbulb, ListChecks, Pill, Plus, Repeat, Sparkles, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
-import { dayRangeUtc, formatMoney, toWallClock, type DashboardData, type EventOccurrence, type MedicineDose, type Reminder, type Task } from '@lp/shared';
+import { dayRangeUtc, formatMoney, toWallClock, type DashboardData, type EventOccurrence, type IdeaSuggestion, type MedicineDose, type Reminder, type Task } from '@lp/shared';
 import { api, qs } from '@/lib/api';
 import { qk, useInvalidate, useMe } from '@/hooks/useMe';
 import { atLocalTime, fmtDate, fmtTime, greeting, useTimeZone, useToday } from '@/lib/dates';
@@ -14,6 +14,7 @@ import { TodayCheckins } from '@/features/track';
 import { DiyaRow, EveningCard, LiveSky, TrainLine, modeFor, type DayMode } from './TodayVisuals';
 import { TaskRow } from '@/features/tasks/TasksPage';
 import { FrogHero, FrogHint } from '@/features/tasks/TaskVisuals';
+import { IdeaThumb, useAddIdeaToTasks } from '@/features/saved/IdeaParts';
 import { TaskDialog } from '@/features/tasks/TaskDialog';
 import { PlanDialog } from './PlanDialog';
 
@@ -90,6 +91,7 @@ function TodayTasks({ date }: { date: string }) {
             </div>
           )}
           {!(must.data ?? []).length && !rest.length && <p className="text-sm text-muted">Nothing else due today.</p>}
+          <SavedForToday date={date} />
           <form
             className="flex gap-2"
             onSubmit={(e) => {
@@ -106,6 +108,41 @@ function TodayTasks({ date }: { date: string }) {
       )}
       <TaskDialog open={!!open} task={open} onClose={() => setOpen(null)} />
     </Card>
+  );
+}
+
+/** Things you saved to try today, one tap from being a task. */
+function SavedForToday({ date }: { date: string }) {
+  const ideas = useQuery({ queryKey: ['saved', 'ideas', date], queryFn: () => api.get<IdeaSuggestion[]>(`/saved/ideas${qs({ date, limit: 5 })}`) });
+  const add = useAddIdeaToTasks();
+  const mine = (ideas.data ?? []).filter((i) => i.reason === 'for_day');
+  if (!mine.length) return null;
+  return (
+    <div className="rounded-2xl border border-dashed border-primary/40 p-2.5">
+      <p className="mb-1.5 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-primary">
+        <Lightbulb className="h-3.5 w-3.5" /> Saved to try today
+      </p>
+      <ul className="space-y-1.5">
+        {mine.map((i) => (
+          <li key={i.id} className="flex items-center gap-2.5">
+            <IdeaThumb item={i} className="h-9 w-9 shrink-0 rounded-lg" />
+            <span className="min-w-0 flex-1">
+              {i.url ? (
+                <a href={i.url} target="_blank" rel="noopener noreferrer" className="block truncate text-sm font-semibold hover:underline">
+                  {i.title}
+                </a>
+              ) : (
+                <span className="block truncate text-sm font-semibold">{i.title}</span>
+              )}
+              {i.note && <span className="block truncate text-xs text-muted">{i.note}</span>}
+            </span>
+            <Button size="sm" variant="soft" className="h-8" loading={add.isPending && add.variables?.id === i.id} onClick={() => add.mutate({ id: i.id, date })}>
+              <Plus className="h-3.5 w-3.5" /> Task
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

@@ -159,6 +159,9 @@ route('tasksUpdate', ['PUT'], 'tasks/{id}', async (ctx) => {
     const milestoneId = (row as { milestone_id?: string | null }).milestone_id;
     if (milestoneId && input.status === 'completed') await db.query('UPDATE goal_milestones SET done = true, done_at = coalesce(done_at, now()) WHERE id = $1', [milestoneId]);
     if (milestoneId && input.status === 'pending') await db.query('UPDATE goal_milestones SET done = false, done_at = NULL WHERE id = $1', [milestoneId]);
+    // A task made from a saved idea marks it tried (or back to planned).
+    if (input.status === 'completed') await db.query("UPDATE saved_items SET status = 'tried', done_at = coalesce(done_at, now()) WHERE task_id = $1", [id]);
+    if (input.status === 'pending') await db.query("UPDATE saved_items SET status = 'planned', done_at = NULL WHERE task_id = $1", [id]);
     await syncTaskReminder(db, ctx.user.id, ctx.user.timezone, camel<Task>(row), input.remind);
     return (await withRemind(db, [row]))[0]!;
   });

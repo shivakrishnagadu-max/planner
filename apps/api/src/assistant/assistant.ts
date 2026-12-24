@@ -21,7 +21,9 @@ import {
   ReminderInput,
   TaskInput,
   CalendarEventInput,
+  SavedItemInput,
   SleepInput,
+  shortLink,
   addDays,
   atLocalTime,
   dayRangeUtc,
@@ -48,6 +50,7 @@ import { logSleep, logWater, waterDay } from '../modules/health';
 import { addDiaryEntry, loadDay } from '../modules/diary';
 import { createExpense, findDuplicateExpense, getCurrency } from '../modules/money';
 import { getPreferences } from '../modules/me';
+import { ideasFor, openIdeas, saveItem } from '../modules/saved';
 
 // ---------- formatting ----------
 function fmt(iso: string, tz: string, withDate = true) {
@@ -102,6 +105,9 @@ Allowed intents (exact field names):
 - {"intent":"plan_day","date":"YYYY-MM-DD"}
 - {"intent":"query_pending_tasks"} | {"intent":"query_water","date":"YYYY-MM-DD"} | {"intent":"query_day","date":"YYYY-MM-DD"} | {"intent":"query_events","date":"YYYY-MM-DD"}
 - {"intent":"attach_photo","date":"YYYY-MM-DD"}
+- {"intent":"save_idea","url":str|null,"title":str|null,"note":str|null,"tags":[str],"tryOn":"YYYY-MM-DD"|null}
+    ← save a link (Instagram, YouTube, a blog…) or an idea to try later. "note" is the user's own words without the link; tryOn only when they name a day.
+- {"intent":"query_ideas","date":"YYYY-MM-DD"|null}   ← "what did I save to try?", "any ideas for the weekend?"
 - {"intent":"clarify","question":str}   ← use when a date, time, AM/PM or quantity is missing or ambiguous. Never guess.
 - {"intent":"unknown"}
 RRULE is an RFC 5545 rule body without DTSTART, e.g. "FREQ=DAILY", "FREQ=WEEKLY;BYDAY=SU", "FREQ=HOURLY;INTERVAL=2", "FREQ=YEARLY".
@@ -271,6 +277,18 @@ async function preview(db: Db, intent: Intent, tz: string): Promise<Preview> {
       return { title: 'Log water', fields: [{ label: 'Amount', value: `${intent.amountMl} ml` }], warnings: [] };
     case 'add_diary_entry':
       return { title: 'Add to diary', fields: [{ label: 'Day', value: fmtDate(intent.date) }, { label: 'Entry', value: intent.content }], warnings: [] };
+    case 'save_idea':
+      return {
+        title: 'Save to try',
+        fields: [
+          ...(intent.url ? [{ label: 'Link', value: shortLink(intent.url) }] : []),
+          ...(intent.title ? [{ label: 'Title', value: intent.title }] : []),
+          ...(intent.note ? [{ label: 'Note', value: intent.note }] : []),
+          { label: 'Try on', value: intent.tryOn ? fmtDate(intent.tryOn) : 'Any day' },
+          ...(intent.tags?.length ? [{ label: 'Tags', value: intent.tags.join(', ') }] : []),
+        ],
+        warnings: [],
+      };
     default:
       return { title: '', fields: [], warnings: [] };
   }
@@ -321,6 +339,10 @@ async function execute(db: Db, userId: string, tz: string, intent: Intent): Prom
         ref: `expense:${e.id}`,
         navigateTo: '/money?tab=expenses',
       };
+    }
+    case 'save_idea': {
+      const s = await saveItem(db, userId, tz, SavedItemInput.parse({ url: intent.url ?? null, title: intent.title ?? null, note: intent.note ?? null, tags: intent.tags ?? [], tryOn: intent.tryOn ?? undefined }));
+      return { message: `Saved “${s.title}” to try${s.tryOn ? ` on ${fmtDate(s.tryOn)}` : ''}. I'll suggest it when you plan${s.tryOn ? ' that day' : ' a day'}.`, ref: `saved:${s.id}`, navigateTo: '/plan/saved' };
     }
     case 'add_diary_entry': {
       const d = await addDiaryEntry(db, userId, { entryDate: intent.date, content: intent.content, kind: intent.kind, occurredAt: null });
@@ -432,6 +454,18 @@ async function answer(db: Db, userId: string, tz: string, intent: Intent): Promi
         navigateTo: '/money',
       };
     }
+    case 'query_ideas': {
+      const date = intent.date ?? localDate(new Date(), tz);
+      // A day named: what fits it. Otherwise: everything still to try, soonest first.
+      const ideas = intent.date ? await ideasFor(db, date, 5) : await openIdeas(db, date, 6);
+      if (!ideas.length) return { kind: 'answer', message: 'Nothing saved to try yet. Share a reel or paste a link and tell me when you want to try it.', parser: 'rules', navigateTo: '/plan/saved' };
+      const lines = ideas.map((i) => {
+        const d = i.tryOn;
+        const when = d && d >= localDate(new Date(), tz) ? ` (${d === date ? 'today' : fmtDate(d)}${i.tryAt ? ` at ${i.tryAt}` : ''})` : '';
+        return `• ${i.title}${when}${i.note ? ` — ${i.note.slice(0, 80)}` : ''}`;
+      });
+      return { kind: 'answer', message: `From your saved list${intent.date ? ` for ${fmtDate(date)}` : ''}:\n${lines.join('\n')}\n\nWant to try one? Open it and tap “Add to tasks”.`, data: ideas, parser: 'rules', navigateTo: '/plan/saved' };
+    }
     case 'plan_day':
       return { kind: 'navigate', message: `Let's plan ${fmtDate(intent.date)}. I'll suggest a schedule for you to review.`, navigateTo: `/my-day?date=${intent.date}&plan=1`, parser: 'rules' };
     case 'attach_photo':
@@ -443,7 +477,7 @@ async function answer(db: Db, userId: string, tz: string, intent: Intent): Promi
 
 const CommandBody = AssistantCommandInput.extend({ context: z.string().trim().max(1000).optional() });
 
-const intentTitle = (i: Intent) => ('title' in i ? i.title.trim().toLowerCase() : null);
+const intentTitle = (i: Intent) => ('title' in i && i.title ? i.title.trim().toLowerCase() : i.intent === 'save_idea' && i.url ? i.url : null);
 
 /** Several writes from one message: preview each (with duplicate checks), one signed token for all. */
 async function confirmBatch(db: Db, userId: string, tz: string, writes: Intent[], planDate: string | undefined, parser: 'ai' | 'rules'): Promise<AssistantResponse> {
@@ -592,6 +626,7 @@ async function buildPlan(db: Db, userId: string, date: string, tz: string): Prom
   const busy = events.map((e) => ({ start: new Date(e.occurrenceStart), end: new Date(e.occurrenceEnd), title: e.title }));
   const plannable = tasks.map((t) => ({ id: t.id, title: t.title, priority: t.priority, estimateMinutes: t.estimateMinutes, dueAt: t.dueAt ? new Date(t.dueAt) : null }));
   const now = date === localDate(new Date(), tz) ? new Date() : ws;
+  const ideas = await ideasFor(db, date, 3);
 
   let order: string[] | undefined;
   let notes: string | null = null;
@@ -599,11 +634,13 @@ async function buildPlan(db: Db, userId: string, date: string, tz: string): Prom
   if (aiConfigured() && plannable.length > 1) {
     const ai = await chatJson<{ order?: string[]; notes?: string }>(
       `You help order a person's tasks for one day. Return JSON {"order": [task ids, most sensible first], "notes": "one or two friendly sentences of advice"}.
-Consider priority, due dates, energy (deep work earlier, light errands later) and the fixed events. Only use the provided ids. Do not invent tasks.`,
+Consider priority, due dates, energy (deep work earlier, light errands later) and the fixed events. Only use the provided ids. Do not invent tasks.
+If "savedToTry" has items and the day has room, the notes may gently suggest one of them by its title (it's only a suggestion; never add it to the order).`,
       JSON.stringify({
         date,
         fixedEvents: busy.map((b) => ({ title: b.title, start: localTime(b.start, tz), end: localTime(b.end, tz) })),
         tasks: plannable.map((t) => ({ id: t.id, title: t.title, priority: t.priority, minutes: t.estimateMinutes ?? 30, due: t.dueAt ? localDate(t.dueAt, tz) : null })),
+        savedToTry: ideas.map((i) => ({ title: i.title, note: i.note, forThisDay: i.reason === 'for_day' })),
       }),
       500,
     );
@@ -628,8 +665,19 @@ Consider priority, due dates, energy (deep work earlier, light errands later) an
     ].sort((a, b) => a.start.localeCompare(b.start)),
     unscheduled: plan.unscheduled,
     freeMinutes: Math.round(plan.free.reduce((s, f) => s + (f.end.getTime() - f.start.getTime()), 0) / 60_000),
-    notes: notes ?? (plan.items.length ? null : plannable.length ? 'Your day is already full — consider moving a task to tomorrow.' : 'No pending tasks to plan. Add a few tasks first!'),
+    notes:
+      notes ??
+      (plan.items.length
+        ? ideas.some((i) => i.reason === 'for_day')
+          ? `You saved “${ideas.find((i) => i.reason === 'for_day')!.title}” to try today — add it if you have the time.`
+          : null
+        : plannable.length
+          ? 'Your day is already full — consider moving a task to tomorrow.'
+          : ideas.length
+            ? 'No pending tasks — a good day to try something from your saved list.'
+            : 'No pending tasks to plan. Add a few tasks first!'),
     generator,
+    ideas,
   };
 }
 

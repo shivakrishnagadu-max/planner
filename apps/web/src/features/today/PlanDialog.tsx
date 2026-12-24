@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Trash2, Wand2 } from 'lucide-react';
+import { CalendarPlus, Lightbulb, Trash2, Wand2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { PlanProposal } from '@lp/shared';
 import { api } from '@/lib/api';
@@ -8,6 +8,7 @@ import { useInvalidate } from '@/hooks/useMe';
 import { fmtDate, fmtDuration, fmtTime, useTimeZone } from '@/lib/dates';
 import { Badge, Button, ErrorNote, Modal, Skeleton } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { IdeaThumb, useAddIdeaToTasks } from '@/features/saved/IdeaParts';
 
 /** Plan My Day: a proposed schedule for the day's tasks around fixed events. Nothing is saved until approved. */
 export function PlanDialog({ date, open, onClose }: { date: string; open: boolean; onClose: () => void }) {
@@ -27,6 +28,8 @@ export function PlanDialog({ date, open, onClose }: { date: string; open: boolea
     },
     onError: (e) => toast.error((e as Error).message),
   });
+  // Adding a saved idea makes it a task for this day; re-plan so it gets a slot.
+  const addIdea = useAddIdeaToTasks(() => plan.mutate());
   useEffect(() => {
     if (open) plan.mutate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -93,6 +96,30 @@ export function PlanDialog({ date, open, onClose }: { date: string; open: boolea
               </li>
             ))}
           </ol>
+          {p.ideas.length > 0 && (
+            <div className="rounded-2xl border border-dashed border-primary/40 p-3">
+              <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
+                <Lightbulb className="h-4 w-4 text-primary" /> From your saved list — want to try one?
+              </p>
+              <ul className="space-y-2">
+                {p.ideas.map((i) => (
+                  <li key={i.id} className="flex items-center gap-3">
+                    <IdeaThumb item={i} className="h-10 w-10 shrink-0 rounded-lg" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">{i.title}</p>
+                      <p className="truncate text-xs text-muted">
+                        {i.reason === 'for_day' ? `You saved it for this day${i.tryAt ? ` · ${i.tryAt}` : ''}` : 'Saved to try'}
+                        {i.note ? ` · ${i.note}` : ''}
+                      </p>
+                    </div>
+                    <Button size="sm" variant="soft" loading={addIdea.isPending && addIdea.variables?.id === i.id} onClick={() => addIdea.mutate({ id: i.id, date })}>
+                      <CalendarPlus className="h-3.5 w-3.5" /> Add
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {p.unscheduled.length > 0 && (
             <div>
               <p className="mb-1 text-sm font-semibold">Didn't fit today</p>

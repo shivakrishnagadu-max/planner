@@ -7,9 +7,10 @@ const TABS = [
   { to: '/plan', label: 'Calendar', end: true },
   { to: '/plan/tasks', label: 'Tasks & reminders', end: false },
   { to: '/plan/goals', label: 'Goals', end: false },
+  { to: '/plan/saved', label: 'Saved to try', end: false },
 ];
 
-/** Plan = calendar + tasks (with their reminders) + goals, one section. */
+/** Plan = calendar + tasks (with their reminders) + goals + things saved to try, one section. */
 export default function PlanLayout() {
   return (
     <div>

@@ -4,7 +4,7 @@
  * clarifying question whenever a date, time or quantity is ambiguous instead of guessing.
  */
 import { addDays, atLocalTime, dayOfWeek, localDate, localTime } from '@lp/shared';
-import { BYDAY, DAYS, NUMBER_WORDS, findDate, findRecurrence, findTime, type ParseContext } from '@lp/shared';
+import { BYDAY, DAYS, NUMBER_WORDS, extractUrl, findDate, findRecurrence, findTime, tryWhen, type ParseContext } from '@lp/shared';
 export type { ParseContext } from '@lp/shared';
 import type { Intent } from './intents';
 
@@ -183,6 +183,8 @@ export function parseCommands(input: string, ctx: ParseContext): ParsedCommands 
   const text = input.trim();
   const s = text.toLowerCase().replace(/[’']/g, "'");
   const single = (): ParsedCommands => ({ intents: [parseCommand(text, ctx)] });
+  // A link is something to save for later, whatever else the message says.
+  if (extractUrl(text)) return single();
 
   // "Yesterday I spent 200 on lunch and 300 on the cab" → two expenses.
   if (/\b(spent|paid)\b/.test(s) && !/\bhow much\b/.test(s)) {
@@ -242,6 +244,23 @@ export function parseCommand(input: string, ctx: ParseContext): Intent {
   const text = input.trim();
   const s = text.toLowerCase().replace(/[’']/g, "'");
   const today = localDate(ctx.now, ctx.timeZone);
+
+  // ---- saved to try ----
+  const url = extractUrl(text);
+  if (url) {
+    const { tags, strip } = tagsIn(text);
+    let note = text.replace(url, ' ');
+    for (const x of strip) note = note.replace(x, ' ');
+    note = note
+      .replace(/^\s*(please\s+)?(save|add|keep|bookmark|store)\s+(this|it|that)?\s*(link|reel|video|post|recipe)?\s*(to\s+(my\s+)?(saved|list|planner|ideas))?\s*[:,-]?\s*/i, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    return { intent: 'save_idea', url, note: note || null, tags, tryOn: tryWhen(note, ctx)?.date ?? null };
+  }
+  if (/\bwhat (did|have) i saved?\b|\bsaved (ideas|links|things|list|reels|videos|recipes)\b|\bideas? (to try|for (today|tonight|tomorrow|the weekend|this weekend|\w+day))\b|\bsomething (new |fun )?to try\b|\bwhat (can|should) i try\b|\bmy (try|to-try) list\b/.test(s)) {
+    const when = tryWhen(s, ctx);
+    return { intent: 'query_ideas', date: when?.date ?? null };
+  }
 
   // ---- queries ----
   if (/\bhow much water\b|\bwater (did i|have i)\b/.test(s)) return { intent: 'query_water', date: findDate(s, ctx, 'past')?.date ?? today };

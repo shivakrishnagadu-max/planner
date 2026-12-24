@@ -121,6 +121,7 @@ const EXPORT_TABLES = [
   'mood_entries', 'medicines', 'medicine_logs', 'habits', 'habit_logs', 'photos', 'photo_events',
   'diary_entries', 'daily_timeline', 'daily_summaries', 'goals', 'goal_milestones',
   'expense_tags', 'expenses', 'expense_tag_links', 'budgets', 'bills', 'daily_checkins', 'activity_logs', 'meal_logs',
+  'focus_sessions', 'body_profiles', 'weight_logs', 'foods', 'food_logs', 'saved_items',
 ] as const;
 
 route(

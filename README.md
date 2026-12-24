@@ -103,6 +103,15 @@ Functions host on every PR.
     optional "remind me"; tasks due today stand out with a blue edge and a bold "Today", as
     overdue ones do in red; a goal is a title, a why, small steps (add several at once, one per
     line; the first is the next step) and an optional note from future me;
+  - **Saved to try** (Plan → Saved to try): paste or share a link (an Instagram reel, a YouTube
+    video, a blog post…) or write an idea, add your own note ("try this on Monday evening") and
+    tags. The day and time are read from the note, and the link gets a title and thumbnail (YouTube
+    via oEmbed, other sites via their preview tags; fetched server-side, never from private
+    addresses). "Add to tasks" puts it on its day (with a slot if you gave a time); finishing the
+    task marks it tried. Plan My Day offers ideas that fit the day ("From your saved list"), Today
+    shows what you saved for today, and the assistant saves links ("save https://… try Saturday
+    #recipe") and answers "what did I save to try?". On Android, installing the planner from Chrome
+    adds it to the Share menu (web app manifest share target); on iPhone, copy the link and paste;
   - Plan is drawn, not listed: the calendar opens with a **week skyline** (each day is a building
     as tall as its booked hours, one lit window per event, all-day plans as roof flags; tap one to
     open the day); the top must-do is **today's frog** in a big card at the top of Tasks, and every

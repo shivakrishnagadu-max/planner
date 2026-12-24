@@ -558,6 +558,8 @@ export interface PlanProposal {
   freeMinutes: number;
   notes: string | null;
   generator: 'ai' | 'rules';
+  /** Things you saved to try that fit this day (never scheduled automatically). */
+  ideas: IdeaSuggestion[];
 }
 
 export interface DashboardData {
@@ -583,4 +585,42 @@ export interface DashboardData {
     topTag: { name: string; emoji: string | null; color: string; total: number } | null;
     nextBill: { id: string; name: string; amount: number; nextDue: string } | null;
   };
+}
+
+export interface SavedItem {
+  id: string;
+  url: string | null;
+  title: string;
+  note: string | null;
+  tags: string[];
+  /** instagram | youtube | facebook | pinterest | x | reddit | threads | web (null without a link). */
+  site: string | null;
+  thumbnailUrl: string | null;
+  tryOn: string | null;
+  tryAt: string | null;
+  status: 'to_try' | 'planned' | 'tried';
+  taskId: string | null;
+  task: { id: string; dueAt: string | null; status: string } | null;
+  doneAt: string | null;
+  createdAt: string;
+}
+export interface LinkPreview {
+  url: string;
+  title: string | null;
+  site: string | null;
+  siteName: string | null;
+  thumbnailUrl: string | null;
+}
+/** An idea suggested for a day (Plan My Day, Today, the assistant). */
+export interface IdeaSuggestion {
+  id: string;
+  title: string;
+  note: string | null;
+  url: string | null;
+  site: string | null;
+  thumbnailUrl: string | null;
+  tags: string[];
+  tryOn: string | null;
+  tryAt: string | null;
+  reason: 'for_day' | 'someday';
 }
