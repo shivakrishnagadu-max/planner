@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import sharp from 'sharp';
-import { IsoDate, MAX_PHOTO_BYTES, PhotoMetaInput, PhotoPatch, PhotoCategory, type Photo, type PhotoRef } from '@lp/shared';
+import { IsoDate, MAX_PHOTO_BYTES, MAX_PHOTOS_PER_DAY, PhotoMetaInput, PhotoPatch, PhotoCategory, type Photo, type PhotoRef } from '@lp/shared';
 import { route, uuidParam } from '../core/http';
 import { buildUpdate, camel, type Db } from '../core/db';
-import { badRequest, notFound } from '../core/errors';
+import { badRequest, conflict, notFound } from '../core/errors';
 import { deleteBlobs, putBlob, signedUrl } from '../core/storage';
 import { storageConfigured } from '../core/config';
 
@@ -63,6 +63,15 @@ export async function photosOnDate(db: Db, date: string): Promise<Photo[]> {
 
 const SUPPORTED_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif']);
 
+const fullDay = () => conflict(`You can add up to ${MAX_PHOTOS_PER_DAY} photos a day. Remove one from that day to add another.`);
+
+/** At most MAX_PHOTOS_PER_DAY photos per journal day. Locks the day so two uploads at once can't both get in. */
+async function assertRoomOn(db: Db, userId: string, date: string, exceptId?: string) {
+  await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`photos:${userId}:${date}`]);
+  const r = await db.one<{ n: number }>('SELECT count(*)::int AS n FROM photos WHERE taken_on = $1 AND ($2::uuid IS NULL OR id <> $2::uuid)', [date, exceptId ?? null]);
+  if ((r?.n ?? 0) >= MAX_PHOTOS_PER_DAY) throw fullDay();
+}
+
 route(
   'photosUpload',
   ['POST'],
@@ -87,6 +96,9 @@ route(
       eventId: form.get('eventId') || null,
     });
 
+    // Cheap check first, so a full day costs no image processing or storage.
+    await ctx.db((db) => assertRoomOn(db, ctx.user.id, meta.takenOn));
+
     const input = Buffer.from(await blob.arrayBuffer());
     // Validate by decoding the actual bytes — never trust the declared content type.
     let info: { format?: string };
@@ -108,6 +120,7 @@ route(
 
     try {
       const data = await ctx.db(async (db) => {
+        await assertRoomOn(db, ctx.user.id, meta.takenOn);
         const row = await db.one<Row>(
           `INSERT INTO photos (id, user_id, blob_path, thumb_path, content_type, size_bytes, width, height, caption, taken_on, category, pinned)
            VALUES ($1,$2,$3,$4,'image/webp',$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
@@ -183,6 +196,7 @@ route('photosUpdate', ['PUT'], 'photos/{id}', async (ctx) => {
   const id = uuidParam(ctx);
   const input = await ctx.body(PhotoPatch);
   const data = await ctx.db(async (db) => {
+    if (input.takenOn) await assertRoomOn(db, ctx.user.id, input.takenOn, id);
     const { sql, values } = buildUpdate(input, { caption: 'caption', takenOn: 'taken_on', category: 'category', pinned: 'pinned' }, 2);
     if (sql) await db.query(`UPDATE photos SET ${sql} WHERE id = $1`, [id, ...values]);
     const row = await db.one<Row>('SELECT * FROM photos WHERE id = $1', [id]);

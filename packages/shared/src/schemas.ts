@@ -358,6 +358,8 @@ export const PhotoMetaInput = z.object({
 export const PhotoPatch = patchOf(PhotoMetaInput);
 export const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic'] as const;
 export const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
+/** Photos per journal day. */
+export const MAX_PHOTOS_PER_DAY = 3;
 
 // ---------- diary ----------
 export const DiaryEntryKind = z.enum(['journal', 'gratitude', 'voice_note', 'note']);

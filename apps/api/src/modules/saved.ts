@@ -36,7 +36,12 @@ const SELECT = `SELECT s.id, s.url, s.title, s.note, s.tags, s.site, s.thumbnail
     (SELECT json_build_object('id', t.id, 'dueAt', t.due_at, 'status', t.status) FROM tasks t WHERE t.id = s.task_id) AS task
   FROM saved_items s`;
 
-const toItem = (r: Record<string, unknown>) => camel<SavedItem>(r);
+/** Timestamps come back from pg as Date objects; the shared code compares ISO strings. */
+const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : (v as string | null));
+const toItem = (r: Record<string, unknown>): SavedItem => {
+  const i = camel<SavedItem>(r);
+  return { ...i, createdAt: iso(i.createdAt)!, doneAt: iso(i.doneAt) };
+};
 
 async function one(db: Db, id: string): Promise<SavedItem> {
   const r = await db.one(`${SELECT} WHERE s.id = $1`, [id]);

@@ -154,6 +154,33 @@ describe.skipIf(!up)('API integration', () => {
     expect(list.body.data.some((p: any) => p.id === up.body.data.id)).toBe(true);
   });
 
+  it('allows at most 3 photos per journal day, including when a photo is moved', async () => {
+    const pia = await signIn(`pia-${run}@example.test`);
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
+    const upload = (date: string) => {
+      const fd = new FormData();
+      fd.append('file', new Blob([png], { type: 'image/png' }), 'p.png');
+      fd.append('takenOn', date);
+      return pia('POST', '/photos/upload', fd);
+    };
+    const day = addDays(today, -3);
+    const other = addDays(today, -4);
+    for (let i = 0; i < 3; i++) expect((await upload(day)).status).toBe(201);
+    const fourth = await upload(day);
+    expect(fourth.status).toBe(409);
+    expect(fourth.body.error.message).toMatch(/up to 3 photos a day/);
+    // Another day is fine; moving it into the full day is not, but editing a photo already there is.
+    const elsewhere = await upload(other);
+    expect(elsewhere.status).toBe(201);
+    expect((await pia('PUT', `/photos/${elsewhere.body.data.id}`, { takenOn: day })).status).toBe(409);
+    const there = (await pia('GET', `/photos?from=${day}&to=${day}`)).body.data;
+    expect(there).toHaveLength(3);
+    expect((await pia('PUT', `/photos/${there[0].id}`, { takenOn: day, caption: 'still here' })).status).toBe(200);
+    // Removing one makes room again.
+    await pia('DELETE', `/photos/${there[0].id}`);
+    expect((await upload(day)).status).toBe(201);
+  });
+
   it('builds the diary from real records, supports corrections, and preserves journal entries on regeneration', async () => {
     const t = await alice('POST', '/tasks', { title: 'Finish report', priority: 'high' });
     await alice('PUT', `/tasks/${t.body.data.id}`, { status: 'completed' });

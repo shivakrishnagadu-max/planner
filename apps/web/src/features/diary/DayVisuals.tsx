@@ -8,7 +8,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Plus, Shuffle } from 'lucide-react';
-import type { Photo } from '@lp/shared';
+import { MAX_PHOTOS_PER_DAY, type Photo } from '@lp/shared';
 import { Lightbox } from '@/features/memories/Lightbox';
 import type { EntryKind } from './diaryMeta';
 
@@ -27,9 +27,13 @@ export function PolaroidWall({ photos, date }: { photos: Photo[]; date: string }
         <h3 className="font-display text-lg font-bold">
           {photos.length === 1 ? 'A snapshot from the day' : `${photos.length} snapshots from the day`}
         </h3>
-        <Link to={`/journal/photos?upload=1&date=${date}`} className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
-          <Plus className="h-4 w-4" /> Add photo
-        </Link>
+        {photos.length < MAX_PHOTOS_PER_DAY ? (
+          <Link to={`/journal/photos?upload=1&date=${date}`} className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+            <Plus className="h-4 w-4" /> Add photo <span className="font-normal text-muted">({photos.length} of {MAX_PHOTOS_PER_DAY})</span>
+          </Link>
+        ) : (
+          <span className="text-xs text-muted">{MAX_PHOTOS_PER_DAY} of {MAX_PHOTOS_PER_DAY} photos for this day</span>
+        )}
       </div>
       <ul className="flex flex-wrap justify-center gap-x-5 gap-y-6 px-1 pb-2 pt-3 sm:justify-start">
         {photos.map((p, i) => {

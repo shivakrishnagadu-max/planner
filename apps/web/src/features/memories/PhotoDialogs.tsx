@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ImagePlus, UploadCloud, X } from 'lucide-react';
 import { toast } from 'sonner';
-import type { EventOccurrence, Photo } from '@lp/shared';
+import { MAX_PHOTOS_PER_DAY, type EventOccurrence, type Photo } from '@lp/shared';
 import { api, qs } from '@/lib/api';
 import { addDays, fmtDate, fmtTime, localDate, useTimeZone, useToday } from '@/lib/dates';
 import { useInvalidate, qk } from '@/hooks/useMe';
@@ -59,6 +59,14 @@ export function UploadDialog({ open, onClose, defaultDate }: { open: boolean; on
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  // How many photos that day already has (the limit is per journal day).
+  const onDay = useQuery({
+    queryKey: ['photos', 'count', takenOn],
+    queryFn: () => api.get<Photo[]>(`/photos${qs({ from: takenOn, to: takenOn, pageSize: MAX_PHOTOS_PER_DAY + 1 })}`),
+    enabled: open && Boolean(takenOn),
+  });
+  const used = onDay.data?.length ?? 0;
+  const dayFull = used >= MAX_PHOTOS_PER_DAY;
 
   useEffect(() => {
     if (open) {
@@ -127,7 +135,7 @@ export function UploadDialog({ open, onClose, defaultDate }: { open: boolean; on
           <Button variant="ghost" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button onClick={submit} loading={busy} disabled={!file}>
+          <Button onClick={submit} loading={busy} disabled={!file || dayFull}>
             <UploadCloud className="h-4 w-4" /> {busy ? 'Uploading…' : 'Save memory'}
           </Button>
         </>
@@ -176,7 +184,9 @@ export function UploadDialog({ open, onClose, defaultDate }: { open: boolean; on
         )}
         <Field label="Caption">{(id) => <Textarea id={id} value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={500} placeholder="What makes this moment special?" className="min-h-16" />}</Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Date">{(id) => <Input id={id} type="date" value={takenOn} max={addDays(today, 1)} onChange={(e) => setTakenOn(e.target.value)} />}</Field>
+          <Field label="Date" hint={onDay.isLoading ? undefined : dayFull ? undefined : `${used} of ${MAX_PHOTOS_PER_DAY} photos for this day`}>
+            {(id) => <Input id={id} type="date" value={takenOn} max={addDays(today, 1)} onChange={(e) => setTakenOn(e.target.value)} />}
+          </Field>
           <Field label="Category">
             {(id) => (
               <Select id={id} value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -194,6 +204,11 @@ export function UploadDialog({ open, onClose, defaultDate }: { open: boolean; on
           <span className="text-sm font-semibold">📌 Pin to favourites</span>
           <Switch checked={pinned} onChange={setPinned} label="Pin to favourites" />
         </div>
+        {dayFull && (
+          <p role="alert" className="rounded-xl bg-accent-2/15 px-3 py-2 text-sm font-medium">
+            This day already has {MAX_PHOTOS_PER_DAY} photos, the most a day can hold. Remove one from that day, or pick another date.
+          </p>
+        )}
         <ErrorNote error={error} />
       </div>
       <style>{`@keyframes lp-indeterminate{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}`}</style>
