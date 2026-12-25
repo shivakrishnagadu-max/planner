@@ -16,6 +16,9 @@ const dir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'migration
 
 async function main() {
   const useEntra = process.env.PG_USE_ENTRA === 'true';
+  const entraToken = useEntra
+    ? (await new DefaultAzureCredential().getToken('https://ossrdbms-aad.database.windows.net/.default')).token
+    : undefined;
   const client = new pg.Client({
     connectionString: process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL,
     ...(process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL
@@ -25,9 +28,7 @@ async function main() {
           port: Number(process.env.PGPORT ?? 5432),
           database: process.env.PGDATABASE,
           user: process.env.MIGRATION_PGUSER ?? process.env.PGUSER,
-          password: useEntra
-            ? (await new DefaultAzureCredential().getToken('https://ossrdbms-aad.database.windows.net/.default')).token
-            : (process.env.MIGRATION_PGPASSWORD ?? process.env.PGPASSWORD),
+          password: useEntra ? entraToken : (process.env.MIGRATION_PGPASSWORD ?? process.env.PGPASSWORD),
           ssl: process.env.PGSSLMODE && process.env.PGSSLMODE !== 'disable' ? { rejectUnauthorized: true } : undefined,
         }),
   });
@@ -66,6 +67,24 @@ async function main() {
   if (role) {
     if (!/^[a-zA-Z0-9_\-]+$/.test(role)) throw new Error('APP_DB_ROLE has invalid characters');
     const r = `"${role}"`;
+    const existing = await client.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [role]);
+    if (existing.rowCount === 0 && useEntra && process.env.PGHOST) {
+      const admin = new pg.Client({
+        host: process.env.PGHOST,
+        port: Number(process.env.PGPORT ?? 5432),
+        database: 'postgres',
+        user: process.env.MIGRATION_PGUSER ?? process.env.PGUSER,
+        password: entraToken,
+        ssl: process.env.PGSSLMODE && process.env.PGSSLMODE !== 'disable' ? { rejectUnauthorized: true } : undefined,
+      });
+      await admin.connect();
+      try {
+        await admin.query('SELECT * FROM pgaadauth_create_principal($1, false, false)', [role]);
+        console.log(`Created database principal ${role}`);
+      } finally {
+        await admin.end();
+      }
+    }
     await client.query(`GRANT USAGE ON SCHEMA public TO ${r}`);
     await client.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${r}`);
     await client.query(`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${r}`);
