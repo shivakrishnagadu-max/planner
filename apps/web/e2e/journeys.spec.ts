@@ -1,9 +1,9 @@
-﻿import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const run = Math.random().toString(36).slice(2, 7);
 
 async function signIn(page: Page, who = `e2e-${run}`) {
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Your name').fill('Sam');
   await page.getByLabel('Email').fill(`${who}@example.test`);
   await page.getByRole('button', { name: 'Start planning' }).click();
@@ -16,9 +16,9 @@ test('sign in and land on Today', async ({ page }) => {
   await signIn(page);
   await expect(page.getByRole('heading', { name: 'To do today' })).toBeVisible();
   // Check in shows in the morning and day views (the evening view keeps only medicines).
-  await page.goto('/?mode=day');
+  await page.goto('/today?mode=day');
   await expect(page.getByRole('heading', { name: 'Check in' })).toBeVisible();
-  await page.goto('/?mode=evening');
+  await page.goto('/today?mode=evening');
   await expect(page.getByRole('heading', { name: 'How was today?' })).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: 'How did you sleep?' })).toHaveCount(0);
   // The simplified planner has five sections (plus the focus zone) and no streak counters.
@@ -79,7 +79,7 @@ test('old links still work', async ({ page }) => {
 test('one-tap sleep check-in shows in the journal summary', async ({ page }) => {
   await signIn(page);
   // The sleep question is part of the morning view; pin it so the test passes at any hour.
-  await page.goto('/?mode=morning');
+  await page.goto('/today?mode=morning');
   await page.getByRole('radiogroup', { name: 'How did you sleep?' }).getByRole('radio', { name: 'Great' }).click();
   await expect(page.getByRole('radiogroup', { name: 'How did you sleep?' }).getByRole('radio', { name: 'Great' })).toHaveAttribute('aria-checked', 'true');
   await page.goto('/journal');

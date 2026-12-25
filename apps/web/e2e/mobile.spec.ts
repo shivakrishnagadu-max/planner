@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('mobile layout uses bottom navigation', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/login');
   await page.getByLabel('Your name').fill('Mo');
   await page.getByLabel('Email').fill(`mobile-${Date.now()}@example.test`);
   await page.getByRole('button', { name: 'Start planning' }).click();
