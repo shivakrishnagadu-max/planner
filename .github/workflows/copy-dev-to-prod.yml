@@ -32,7 +32,7 @@ jobs:
           ip=$(curl -fsS https://api.ipify.org)
           az postgres flexible-server firewall-rule create -g rg-lifeplanner-dev -s psql-lifeplanner-dev-oew4z-ea -n github-copy-runner --start-ip-address "$ip" --end-ip-address "$ip" --output none
           token=$(az account get-access-token --resource https://ossrdbms-aad.database.windows.net --query accessToken -o tsv)
-          PGPASSWORD="$token" pg_dump "host=psql-lifeplanner-dev-oew4z-ea.postgres.database.azure.com dbname=lifeplanner user=lifeplanner-pg-admins sslmode=require" --format=custom --no-owner --no-privileges --file=/tmp/lifeplanner-dev.dump
+          PGPASSWORD="$token" pg_dump --enable-row-security "host=psql-lifeplanner-dev-oew4z-ea.postgres.database.azure.com dbname=lifeplanner user=lifeplanner-pg-admins sslmode=require" --format=custom --no-owner --no-privileges --file=/tmp/lifeplanner-dev.dump
           az postgres flexible-server firewall-rule delete -g rg-lifeplanner-dev -s psql-lifeplanner-dev-oew4z-ea -n github-copy-runner --yes --output none
           mkdir -p /tmp/photos
           azcopy copy "https://stlifeplannerdevoew4z7e5.blob.core.windows.net/photos" "/tmp/photos" --recursive=true || true
