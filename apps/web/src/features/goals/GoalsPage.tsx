@@ -94,6 +94,7 @@ function GoalCard({ goal, onEdit, onAchieved }: { goal: Goal; onEdit: () => void
   const tz = useTimeZone();
   const today = useToday();
   const [showDone, setShowDone] = useState(false);
+  const [showLater, setShowLater] = useState(false);
   const step = nextStep(goal);
   const later = goal.milestones.filter((m) => !m.done && m.id !== step?.id);
   const doneSteps = goal.milestones.filter((m) => m.done).sort((a, b) => (b.doneAt ?? '').localeCompare(a.doneAt ?? ''));
@@ -200,7 +201,7 @@ function GoalCard({ goal, onEdit, onAchieved }: { goal: Goal; onEdit: () => void
           </div>
         </div>
       )}
-      {goal.status === 'active' && later.length > 0 && (
+      {goal.status === 'active' && showLater && later.length > 0 && (
         <ol className="space-y-1" aria-label={`Later steps for ${goal.title}`}>
           {later.map((m, k) => (
             <li key={m.id} className="group flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-surface-2">
@@ -249,7 +250,12 @@ function GoalCard({ goal, onEdit, onAchieved }: { goal: Goal; onEdit: () => void
         </ul>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
+        {goal.status === 'active' && later.length > 0 && (
+          <button onClick={() => setShowLater((s) => !s)} aria-expanded={showLater} className="inline-flex cursor-pointer items-center gap-1 font-semibold text-primary hover:underline">
+            {later.length} more step{later.length === 1 ? '' : 's'} <ChevronDown className={cn('h-3.5 w-3.5 transition', showLater && 'rotate-180')} />
+          </button>
+        )}
         {stepsDone > 0 && (
           <button onClick={() => setShowDone((s) => !s)} aria-expanded={showDone} className="inline-flex cursor-pointer items-center gap-1 font-semibold text-primary hover:underline">
             {stepsDone} step{stepsDone === 1 ? '' : 's'} done <ChevronDown className={cn('h-3.5 w-3.5 transition', showDone && 'rotate-180')} />
