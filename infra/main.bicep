@@ -336,12 +336,12 @@ resource failuresAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (isProd
   properties: {
     severity: 2
     enabled: true
-    scopes: [func.id]
+    scopes: [insights.id]
     evaluationFrequency: 'PT5M'
     windowSize: 'PT15M'
     criteria: {
       'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
-      allOf: [{ name: 'http5xx', metricName: 'Http5xx', operator: 'GreaterThan', threshold: 10, timeAggregation: 'Total', criterionType: 'StaticThresholdCriterion' }]
+      allOf: [{ name: 'failedRequests', metricNamespace: 'Microsoft.Insights/components', metricName: 'requests/failed', operator: 'GreaterThan', threshold: 10, timeAggregation: 'Total', criterionType: 'StaticThresholdCriterion' }]
     }
   }
 }
