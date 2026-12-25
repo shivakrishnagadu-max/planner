@@ -4,7 +4,7 @@
  *    (signature, issuer, audience, expiry, required scope).
  *  - dev:   HS256 tokens minted by /api/dev/token for local development only. Refused in production.
  */
-import { createRemoteJWKSet, jwtVerify, SignJWT, type JWTPayload } from 'jose';
+import { createRemoteJWKSet, decodeJwt, jwtVerify, SignJWT, type JWTPayload } from 'jose';
 import { config } from './config';
 import { withSystem } from './db';
 import { unauthorized } from './errors';
@@ -35,9 +35,30 @@ async function verify(token: string): Promise<JWTPayload> {
   const { payload } = await jwtVerify(token, jwks, { issuer: config.auth.issuer, audience: audiences });
   const scopes = String(payload.scp ?? '').split(' ');
   if (config.auth.requiredScope && !scopes.includes(config.auth.requiredScope)) {
+    logRefusal('missing-scope', token);
     throw unauthorized('Token is missing the required scope');
   }
   return payload;
+}
+
+/**
+ * Logs why a token was refused, so App Insights (traces) can answer "why can't I sign in?".
+ * Only non-personal claims are logged (issuer, audience, version, scopes, expiry) — never the token, subject or email.
+ */
+function logRefusal(reason: string, token?: string, err?: unknown) {
+  let claims: Record<string, unknown> = {};
+  if (token) {
+    try {
+      const c = decodeJwt(token);
+      claims = { iss: c.iss, aud: c.aud, ver: c.ver, scp: c.scp, exp: c.exp ? new Date(c.exp * 1000).toISOString() : undefined };
+    } catch {
+      claims = { malformed: true };
+    }
+  }
+  const e = err as { code?: string; claim?: string; message?: string } | undefined;
+  console.warn(
+    `auth.refused ${JSON.stringify({ reason, code: e?.code, claim: e?.claim, error: e?.message?.slice(0, 200), expected: { iss: config.auth.issuer, aud: config.auth.audience, scp: config.auth.requiredScope }, got: claims })}`,
+  );
 }
 
 // Small per-instance cache so sign-in upserts don't run on every request.
@@ -47,16 +68,23 @@ export const invalidateUserCache = (externalId?: string) => (externalId ? cache.
 
 export async function authenticate(authorization: string | null): Promise<AuthUser> {
   const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
-  if (!token) throw unauthorized();
+  if (!token) {
+    logRefusal(authorization ? 'not-bearer' : 'no-token');
+    throw unauthorized();
+  }
   let payload: JWTPayload;
   try {
     payload = await verify(token);
   } catch (e) {
     if (e instanceof Error && 'status' in e) throw e;
+    logRefusal('invalid-token', token, e);
     throw unauthorized('Your session has expired — please sign in again');
   }
   const externalId = String(payload.oid ?? payload.sub ?? '');
-  if (!externalId) throw unauthorized('Token has no subject');
+  if (!externalId) {
+    logRefusal('no-subject', token);
+    throw unauthorized('Token has no subject');
+  }
 
   const hit = cache.get(externalId);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.user;
