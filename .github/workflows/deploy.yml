@@ -83,23 +83,23 @@ jobs:
 
   deploy:
     needs: test
-    # Dev deploys automatically from main via the github-deploy-lifeplanner-dev managed identity
-    # (OIDC, environment:dev). Prod stays manual until its own identity/variables exist.
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.environment == 'dev')
+    # Push to main deploys dev automatically. Prod is manual: Actions -> Run workflow -> prod.
+    # Each environment uses its own managed identity via OIDC (environment:dev / environment:prod).
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment || 'dev' }}
     permissions:
       id-token: write # OIDC federated credential — no Azure secrets stored in GitHub
       contents: read
     env:
-      RG: ${{ vars.AZURE_RESOURCE_GROUP || 'rg-lifeplanner-dev' }}
+      RG: ${{ vars.AZURE_RESOURCE_GROUP || (inputs.environment == 'prod' && 'rg-lifeplanner-prod' || 'rg-lifeplanner-dev') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: package-lock.json }
       - uses: azure/login@v2
         with:
-          client-id: ${{ vars.AZURE_CLIENT_ID || 'ee32d639-25bb-4063-8b7c-4ddd73ed0104' }}
+          client-id: ${{ vars.AZURE_CLIENT_ID || (inputs.environment == 'prod' && '1f851604-7b83-4e4c-84f4-91105800d5f2' || 'ee32d639-25bb-4063-8b7c-4ddd73ed0104') }}
           tenant-id: ${{ vars.AZURE_TENANT_ID || '1018a576-ae49-4e52-8cb5-4315397c4cda' }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID || '4226dc5d-28e9-456f-b070-1bd5cc764e77' }}
       - name: Read infrastructure outputs
