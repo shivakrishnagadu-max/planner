@@ -83,24 +83,25 @@ jobs:
 
   deploy:
     needs: test
-    # Off until Azure is set up: add the repository variable DEPLOY_ENABLED = true (docs/DEPLOYMENT.md §4).
-    if: vars.DEPLOY_ENABLED == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+    # Dev deploys automatically from main via the github-deploy-lifeplanner-dev managed identity
+    # (OIDC, environment:dev). Prod stays manual until its own identity/variables exist.
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.environment == 'dev')
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment || 'dev' }}
     permissions:
       id-token: write # OIDC federated credential — no Azure secrets stored in GitHub
       contents: read
     env:
-      RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+      RG: ${{ vars.AZURE_RESOURCE_GROUP || 'rg-lifeplanner-dev' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: package-lock.json }
       - uses: azure/login@v2
         with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ vars.AZURE_CLIENT_ID || 'ee32d639-25bb-4063-8b7c-4ddd73ed0104' }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID || '1018a576-ae49-4e52-8cb5-4315397c4cda' }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID || '4226dc5d-28e9-456f-b070-1bd5cc764e77' }}
       - name: Read infrastructure outputs
         id: infra
         run: |
@@ -109,12 +110,19 @@ jobs:
           echo "funcUrl=$(echo $out | jq -r .functionAppUrl.value)" >> $GITHUB_OUTPUT
           echo "swa=$(echo $out | jq -r .staticWebAppName.value)" >> $GITHUB_OUTPUT
           echo "pg=$(echo $out | jq -r .postgresHost.value)" >> $GITHUB_OUTPUT
+      - name: Allow runner IP through PostgreSQL firewall
+        id: pgfw
+        run: |
+          ip=$(curl -fsS https://api.ipify.org)
+          server=$(echo "${{ steps.infra.outputs.pg }}" | cut -d. -f1)
+          echo "server=$server" >> "$GITHUB_OUTPUT"
+          az postgres flexible-server firewall-rule create -g "$RG" -n "$server" --rule-name github-actions-runner --start-ip-address "$ip" --end-ip-address "$ip" --output none
       - run: npm ci
       - name: Migrate database (Entra token auth)
         env:
           PGHOST: ${{ steps.infra.outputs.pg }}
           PGDATABASE: lifeplanner
-          MIGRATION_PGUSER: ${{ vars.PG_ADMIN_PRINCIPAL_NAME }}
+          MIGRATION_PGUSER: ${{ vars.PG_ADMIN_PRINCIPAL_NAME || 'lifeplanner-pg-admins' }}
           PG_USE_ENTRA: 'true'
           PGSSLMODE: require
           APP_DB_ROLE: ${{ steps.infra.outputs.func }}
@@ -134,11 +142,14 @@ jobs:
         env:
           VITE_API_BASE: ${{ steps.infra.outputs.funcUrl }}/api
           VITE_AUTH_MODE: entra
-          VITE_ENTRA_CLIENT_ID: ${{ vars.ENTRA_SPA_CLIENT_ID }}
-          VITE_ENTRA_AUTHORITY: ${{ vars.ENTRA_AUTHORITY }}
-          VITE_API_SCOPE: ${{ vars.ENTRA_API_SCOPE }}
+          VITE_ENTRA_CLIENT_ID: ${{ vars.ENTRA_SPA_CLIENT_ID || '32e7aac5-acc6-47f7-85fc-58b503e3c720' }}
+          VITE_ENTRA_AUTHORITY: ${{ vars.ENTRA_AUTHORITY || 'https://mylifeplannerbi4u.ciamlogin.com/122c6fc1-a2a4-477d-85df-81c9652e9a21' }}
+          VITE_API_SCOPE: ${{ vars.ENTRA_API_SCOPE || 'api://147b9dfd-9186-4fd6-a929-7502f884f143/access_as_user' }}
         run: npm run build --workspace apps/web
       - name: Deploy Static Web App
         run: |
           token=$(az staticwebapp secrets list -n "${{ steps.infra.outputs.swa }}" -g "$RG" --query properties.apiKey -o tsv)
           npx --yes @azure/static-web-apps-cli deploy apps/web/dist --deployment-token "$token" --env production
+      - name: Remove runner IP from PostgreSQL firewall
+        if: always() && steps.pgfw.outputs.server != ''
+        run: az postgres flexible-server firewall-rule delete -g "$RG" -n "${{ steps.pgfw.outputs.server }}" --rule-name github-actions-runner --yes --output none
