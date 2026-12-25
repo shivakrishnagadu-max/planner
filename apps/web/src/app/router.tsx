@@ -1,6 +1,8 @@
-import { lazy } from 'react';
+import { lazy, type ReactNode } from 'react';
 import { Navigate, createBrowserRouter, useLocation, useParams } from 'react-router';
 import { AppShell } from './AppShell';
+import { Spinner } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
 
 function RouteError() {
   return (
@@ -9,7 +11,7 @@ function RouteError() {
         <p className="text-4xl">🌧️</p>
         <h1 className="mt-2 text-lg font-bold">Something went wrong</h1>
         <p className="mt-1 text-sm text-muted">Your data is safe. Reload to continue.</p>
-        <button onClick={() => window.location.assign('/')} className="mt-4 cursor-pointer rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-primary">
+        <button onClick={() => window.location.assign('/today')} className="mt-4 cursor-pointer rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-primary">
           Back to Today
         </button>
       </div>
@@ -38,7 +40,57 @@ function Moved({ to, rename }: { to: string; rename?: Record<string, string> }) 
   return <Navigate to={`${path.replace(':year', year ?? String(new Date().getFullYear()))}${qs ? `?${qs}` : ''}`} replace />;
 }
 
-// Route-level code splitting: each page is its own chunk.
+
+function AuthLoading() {
+  return (
+    <div className="grid min-h-dvh place-items-center" role="status" aria-label="Loading Dayvune">
+      <Spinner className="h-8 w-8" />
+    </div>
+  );
+}
+
+function storedReturnTo() {
+  try {
+    const value = sessionStorage.getItem('lp-post-login');
+    if (value?.startsWith('/') && !value.startsWith('//') && value !== '/login') return value;
+  } catch {
+    /* ignore */
+  }
+  return '/today';
+}
+
+function HomeGate() {
+  const { ready, signedIn } = useAuth();
+  if (!ready) return <AuthLoading />;
+  if (signedIn) return <Navigate to={storedReturnTo()} replace />;
+  return <LandingPage />;
+}
+
+function LoginRoute() {
+  const { ready, signedIn } = useAuth();
+  if (!ready) return <AuthLoading />;
+  if (signedIn) return <Navigate to={storedReturnTo()} replace />;
+  return <SignInPage />;
+}
+
+function ProtectedRoute({ children }: { children: ReactNode }) {
+  const { ready, signedIn } = useAuth();
+  const location = useLocation();
+  if (!ready) return <AuthLoading />;
+  if (!signedIn) return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
+  return children;
+}
+
+// Route-level code splitting: each page is its own chunk. Public pages do not load the app shell
+// or call authenticated APIs.
+const LandingPage = lazy(() => import('@/features/public/LandingPage'));
+const SignInPage = lazy(() => import('@/features/auth/SignInPage').then((m) => ({ default: m.SignInPage })));
+const PricingPage = lazy(() => import('@/features/public/PolicyPages').then((m) => ({ default: m.PricingPage })));
+const TermsPage = lazy(() => import('@/features/public/PolicyPages').then((m) => ({ default: m.TermsPage })));
+const PrivacyPage = lazy(() => import('@/features/public/PolicyPages').then((m) => ({ default: m.PrivacyPage })));
+const RefundsPage = lazy(() => import('@/features/public/PolicyPages').then((m) => ({ default: m.RefundsPage })));
+const ContactPage = lazy(() => import('@/features/public/PolicyPages').then((m) => ({ default: m.ContactPage })));
+const ShippingPage = lazy(() => import('@/features/public/PolicyPages').then((m) => ({ default: m.ShippingPage })));
 const Today = lazy(() => import('@/features/today/TodayPage'));
 const PlanLayout = lazy(() => import('@/features/plan/PlanLayout'));
 const Calendar = lazy(() => import('@/features/calendar/CalendarPage'));
@@ -55,12 +107,23 @@ const Focus = lazy(() => import('@/features/focus/FocusPage'));
 const Saved = lazy(() => import('@/features/saved/SavedPage'));
 
 export const router = createBrowserRouter([
+  { path: '/', element: <HomeGate />, errorElement: <RouteError /> },
+  { path: '/login', element: <LoginRoute />, errorElement: <RouteError /> },
+  { path: '/pricing', element: <PricingPage />, errorElement: <RouteError /> },
+  { path: '/terms', element: <TermsPage />, errorElement: <RouteError /> },
+  { path: '/privacy', element: <PrivacyPage />, errorElement: <RouteError /> },
+  { path: '/refunds', element: <RefundsPage />, errorElement: <RouteError /> },
+  { path: '/contact', element: <ContactPage />, errorElement: <RouteError /> },
+  { path: '/shipping', element: <ShippingPage />, errorElement: <RouteError /> },
   {
-    path: '/',
-    element: <AppShell />,
+    element: (
+      <ProtectedRoute>
+        <AppShell />
+      </ProtectedRoute>
+    ),
     errorElement: <RouteError />,
     children: [
-      { index: true, element: <Today /> },
+      { path: 'today', element: <Today /> },
       {
         path: 'plan',
         element: <PlanLayout />,
@@ -89,8 +152,8 @@ export const router = createBrowserRouter([
       { path: 'saved', element: <Moved to="/plan/saved" /> },
 
       // Old locations.
-      { path: 'dashboard', element: <Moved to="/" /> },
-      { path: 'my-day', element: <Moved to="/" /> },
+      { path: 'dashboard', element: <Moved to="/today" /> },
+      { path: 'my-day', element: <Moved to="/today" /> },
       { path: 'calendar', element: <Moved to="/plan" /> },
       { path: 'tasks', element: <Moved to="/plan/tasks" /> },
       { path: 'reminders', element: <Moved to="/plan/tasks" rename={{ new: 'newReminder' }} /> },
@@ -101,7 +164,7 @@ export const router = createBrowserRouter([
       { path: 'memories', element: <Moved to="/journal/photos" /> },
       { path: 'year/:year', element: <Moved to="/journal/year/:year" /> },
       { path: 'themes', element: <Moved to="/settings" /> },
-      { path: '*', element: <Moved to="/" /> },
     ],
   },
+  { path: '*', element: <Navigate to="/" replace /> },
 ]);

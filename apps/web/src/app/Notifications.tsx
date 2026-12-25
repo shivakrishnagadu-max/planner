@@ -45,7 +45,7 @@ export function NotificationsBell() {
       const wantsBrowser = prefs?.browserNotifications !== false && (n.channels ?? ['browser']).includes('browser');
       if (wantsBrowser && 'Notification' in window && Notification.permission === 'granted') {
         try {
-          new Notification(n.title, { body: n.body ?? 'My Life Planner reminder', icon: '/favicon.svg', tag: n.id });
+          new Notification(n.title, { body: n.body ?? 'Dayvune reminder', icon: '/favicon.svg', tag: n.id });
         } catch {
           /* some browsers only allow notifications from a service worker */
         }

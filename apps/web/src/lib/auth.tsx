@@ -13,7 +13,7 @@ interface AuthState {
   signedIn: boolean;
   name: string | null;
   mode: 'dev' | 'entra';
-  signIn: (dev?: { email: string; name: string }) => Promise<void>;
+  signIn: (dev?: { email: string; name: string }, returnTo?: string) => Promise<void>;
   signOut: () => Promise<void>;
   resetPassword?: () => Promise<void>;
 }
@@ -104,7 +104,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       mode,
       signedIn: mode === 'dev' ? Boolean(devToken) : Boolean(account),
       name: mode === 'dev' ? devName : (account?.name ?? null),
-      async signIn(dev) {
+      async signIn(dev, returnTo) {
+        try {
+          if (returnTo?.startsWith('/') && !returnTo.startsWith('//') && returnTo !== '/login') sessionStorage.setItem('lp-post-login', returnTo);
+          else sessionStorage.removeItem('lp-post-login');
+        } catch {
+          /* ignore */
+        }
         if (mode === 'dev') {
           if (!dev) throw new Error('Name and email required');
           const res = await api.post<{ token: string }>('/dev/token', dev);
@@ -116,6 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await getMsal().loginRedirect({ scopes: appConfig.entra.apiScope ? [appConfig.entra.apiScope, 'openid', 'profile', 'offline_access'] : ['openid', 'profile'] });
       },
       async signOut() {
+        try { sessionStorage.removeItem('lp-post-login'); } catch { /* ignore */ }
         if (mode === 'dev') return clear();
         await getMsal().logoutRedirect();
       },

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { motion } from 'framer-motion';
 import { LogIn, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
@@ -8,6 +9,9 @@ import type { ThemeId } from '@lp/shared';
 
 export function SignInPage() {
   const { signIn, mode, resetPassword } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const returnTo = (location.state as { from?: string } | null)?.from ?? '/today';
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
@@ -19,7 +23,8 @@ export function SignInPage() {
     setBusy(true);
     setError(null);
     try {
-      await signIn(mode === 'dev' ? { name: name.trim(), email: email.trim() } : undefined);
+      await signIn(mode === 'dev' ? { name: name.trim(), email: email.trim() } : undefined, returnTo);
+      if (mode === 'dev') navigate(returnTo, { replace: true });
     } catch (err) {
       setError(err);
     } finally {
@@ -35,8 +40,8 @@ export function SignInPage() {
         </div>
         <form onSubmit={submit} className="flex flex-col gap-4 p-6">
           <div>
-            <h1 className="text-2xl font-extrabold">Welcome to My Life Planner</h1>
-            <p className="mt-1 text-sm text-muted">Your calendar, habits, health, memories and daily diary — all in one colourful place.</p>
+            <h1 className="text-2xl font-extrabold">Welcome to Dayvune</h1>
+            <p className="mt-1 text-sm text-muted">Your second life, planned day by day.</p>
           </div>
           {mode === 'dev' ? (
             <>
@@ -55,6 +60,9 @@ export function SignInPage() {
           <Button type="submit" size="lg" variant="gradient" loading={busy}>
             <LogIn className="h-4 w-4" /> {mode === 'dev' ? 'Start planning' : 'Sign in'}
           </Button>
+          <Link to="/" className="text-center text-xs font-semibold text-muted hover:text-text hover:underline">
+            Back to Dayvune home
+          </Link>
           {resetPassword && (
             <button type="button" onClick={() => resetPassword()} className="cursor-pointer text-center text-xs font-semibold text-primary hover:underline">
               Forgot your password?

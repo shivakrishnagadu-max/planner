@@ -258,14 +258,14 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const elapsedMs = run && phase ? (run.status === 'done' && run.outcome === 'completed' ? phase.minutes * MIN : elapsedOf(run, now)) : 0;
   const remainingMs = phase ? Math.max(0, phase.minutes * MIN - elapsedMs) : 0;
   useEffect(() => {
-    const base = 'My Life Planner';
+    const base = 'Dayvune';
     if (!run || run.status === 'done' || !phase) {
       document.title = base;
       return;
     }
     document.title = `${fmtClock(remainingMs)} ${run.status === 'paused' ? '⏸' : technique(run.technique).emoji} · ${phase.kind === 'focus' ? 'Focus' : 'Break'}`;
   }, [run, phase, remainingMs]);
-  useEffect(() => () => void (document.title = 'My Life Planner'), []);
+  useEffect(() => () => void (document.title = 'Dayvune'), []);
 
   const value = useMemo<FocusApi>(
     () => ({

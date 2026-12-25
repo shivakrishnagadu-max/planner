@@ -10,7 +10,7 @@ export interface NavItem {
 
 /** Five sections. Old pages (calendar, tasks, habits, diary, …) live inside these. */
 export const NAV: NavItem[] = [
-  { to: '/', label: 'Today', icon: Sun, short: 'Today' },
+  { to: '/today', label: 'Today', icon: Sun, short: 'Today' },
   { to: '/plan', label: 'Plan', icon: CalendarDays, short: 'Plan' },
   // In the sidebar and the mobile menu (not the bottom bar); tasks have a Focus button too.
   { to: '/focus', label: 'Focus zone', icon: Target },

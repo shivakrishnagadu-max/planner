@@ -1,0 +1,266 @@
+import type { ReactNode } from "react";
+import { Link, NavLink } from "react-router";
+import { ArrowRight, Check, Sunrise } from "lucide-react";
+import { cn } from "@/lib/cn";
+
+export const TODO_LEGAL_NAME = "[TODO: legal name]";
+export const TODO_CONTACT_EMAIL = "[TODO: contact email]";
+
+export function DayvuneMark({ compact = false }: { compact?: boolean }) {
+  return (
+    <Link
+      to="/"
+      className="inline-flex items-center gap-2.5 rounded-xl"
+      aria-label="Dayvune home"
+    >
+      <span className="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-2xl bg-[#1d2944] text-amber-300 shadow-sm">
+        <Sunrise className="h-6 w-6" aria-hidden />
+        <span className="absolute bottom-1.5 flex gap-1" aria-hidden>
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+          <span className="h-1.5 w-1.5 rounded-full bg-orange-400" />
+          <span className="h-1.5 w-1.5 rounded-full bg-teal-300" />
+        </span>
+      </span>
+      {!compact && (
+        <span className="leading-none">
+          <span className="block font-display text-xl font-extrabold tracking-tight text-[#1d2944]">
+            Dayvune
+          </span>
+          <span className="mt-1 hidden text-[11px] font-medium text-[#55627f] sm:block">
+            Your second life, planned day by day.
+          </span>
+        </span>
+      )}
+    </Link>
+  );
+}
+
+const navLinkClass =
+  "rounded-lg px-2 py-2 text-sm font-semibold text-[#1d2944] transition hover:bg-white/70 hover:text-[#1d2944]";
+
+export function PublicNav() {
+  return (
+    <header className="sticky top-0 z-40 border-b border-[#1d2944]/10 bg-[#eef6ff]/90 backdrop-blur-xl">
+      <div className="mx-auto flex max-w-7xl items-center gap-2 px-3 py-3 sm:gap-3 sm:px-6 lg:px-8">
+        <DayvuneMark />
+        <nav
+          aria-label="Public"
+          className="ml-auto hidden items-center gap-1 md:flex"
+        >
+          <a className={navLinkClass} href="/#features">
+            Features
+          </a>
+          <a className={navLinkClass} href="/#how-it-works">
+            How it works
+          </a>
+          <Link className={navLinkClass} to="/pricing">
+            Pricing
+          </Link>
+          <a className={navLinkClass} href="/#faq">
+            FAQ
+          </a>
+        </nav>
+        <div className="ml-auto flex items-center gap-2 md:ml-3">
+          <Link
+            to="/login"
+            className="whitespace-nowrap rounded-xl px-2 py-2 text-[13px] font-bold text-[#1d2944] transition hover:bg-white sm:px-3 sm:text-sm"
+          >
+            Sign in
+          </Link>
+          <Link
+            to="/login"
+            className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl bg-[#2a67b8] px-3 py-2.5 text-[13px] font-bold text-white shadow-sm transition hover:bg-[#1d4e89] sm:gap-1.5 sm:px-4 sm:text-sm"
+          >
+            Start free <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+        </div>
+      </div>
+      <nav
+        aria-label="Public mobile"
+        className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 pb-2 md:hidden"
+      >
+        <a className={navLinkClass} href="/#features">
+          Features
+        </a>
+        <a className={navLinkClass} href="/#how-it-works">
+          How it works
+        </a>
+        <Link className={navLinkClass} to="/pricing">
+          Pricing
+        </Link>
+        <a className={navLinkClass} href="/#faq">
+          FAQ
+        </a>
+      </nav>
+    </header>
+  );
+}
+
+export function PublicFooter() {
+  const links = [
+    ["Pricing", "/pricing"],
+    ["Terms", "/terms"],
+    ["Privacy", "/privacy"],
+    ["Refunds", "/refunds"],
+    ["Contact", "/contact"],
+    ["Shipping / Digital delivery", "/shipping"],
+  ] as const;
+  return (
+    <footer className="border-t border-white/10 bg-[#1d2944] text-[#f7f1df]">
+      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.2fr_2fr] lg:px-8">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-white/10 text-amber-300">
+              <Sunrise className="h-6 w-6" aria-hidden />
+            </span>
+            <span className="font-display text-xl font-extrabold">Dayvune</span>
+          </div>
+          <p className="mt-3 max-w-sm text-sm leading-6 text-[#bfdbfe]">
+            Your second life, planned day by day.
+          </p>
+          <p className="mt-4 text-xs text-[#93c5fd]">
+            Dayvune is operated by {TODO_LEGAL_NAME}.
+          </p>
+        </div>
+        <nav
+          aria-label="Footer"
+          className="grid grid-cols-2 gap-x-6 gap-y-3 self-start sm:grid-cols-3"
+        >
+          {links.map(([label, to]) => (
+            <NavLink
+              key={to}
+              to={to}
+              className={({ isActive }) =>
+                cn(
+                  "text-sm font-semibold text-[#e0f2fe] hover:text-white",
+                  isActive && "text-amber-300",
+                )
+              }
+            >
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+    </footer>
+  );
+}
+
+export function PublicShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-dvh bg-[#eef6ff] text-[#1d2944]">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-[#1d2944] focus:px-3 focus:py-2 focus:text-white"
+      >
+        Skip to content
+      </a>
+      <PublicNav />
+      <main id="main">{children}</main>
+      <PublicFooter />
+    </div>
+  );
+}
+
+export function PricingCards({ compact = false }: { compact?: boolean }) {
+  const plans = [
+    {
+      name: "Free",
+      price: "[TODO: Free price]",
+      note: "Start planning your day without paying first.",
+      features: [
+        "Today, Plan, Track, Money and Journal",
+        "Calendar, tasks, goals and reminders",
+        "Habits and gentle daily check-ins",
+        "Daily Auto Diary from what you record",
+      ],
+      cta: "Start free",
+      featured: false,
+    },
+    {
+      name: "Premium",
+      price: "[TODO: Premium price]",
+      note: "[TODO: billing period and renewal terms]",
+      features: [
+        "Everything in Free",
+        "[TODO: confirm Premium-only features before launch]",
+        "Cancel Premium anytime",
+        "Digital access activated online after payment",
+      ],
+      cta: "Start free",
+      featured: true,
+    },
+  ];
+  return (
+    <div
+      className={cn(
+        "grid gap-5 md:grid-cols-2",
+        compact && "mx-auto max-w-4xl",
+      )}
+    >
+      {plans.map((plan) => (
+        <article
+          key={plan.name}
+          className={cn(
+            "rounded-[2rem] border p-6 shadow-sm sm:p-8",
+            plan.featured
+              ? "border-[#1d2944] bg-[#1d2944] text-white shadow-xl"
+              : "border-[#1d2944]/12 bg-white text-[#1d2944]",
+          )}
+        >
+          <div className="flex items-start justify-between gap-4">
+            <h3 className="font-display text-2xl font-extrabold">
+              {plan.name}
+            </h3>
+            {plan.featured && (
+              <span className="rounded-full bg-amber-300 px-3 py-1 text-xs font-extrabold text-[#1d2944]">
+                Premium
+              </span>
+            )}
+          </div>
+          <p
+            className={cn(
+              "mt-5 font-display text-3xl font-extrabold tracking-tight",
+              plan.featured ? "text-amber-200" : "text-[#2a67b8]",
+            )}
+          >
+            {plan.price}
+          </p>
+          <p
+            className={cn(
+              "mt-2 text-sm leading-6",
+              plan.featured ? "text-[#dbeafe]" : "text-[#55627f]",
+            )}
+          >
+            {plan.note}
+          </p>
+          <ul className="mt-6 space-y-3">
+            {plan.features.map((feature) => (
+              <li key={feature} className="flex gap-3 text-sm leading-6">
+                <Check
+                  className={cn(
+                    "mt-0.5 h-5 w-5 shrink-0",
+                    plan.featured ? "text-teal-300" : "text-teal-700",
+                  )}
+                  aria-hidden
+                />
+                <span>{feature}</span>
+              </li>
+            ))}
+          </ul>
+          <Link
+            to="/login"
+            className={cn(
+              "mt-8 inline-flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 font-bold transition",
+              plan.featured
+                ? "bg-amber-300 text-[#1d2944] hover:bg-amber-200"
+                : "bg-[#1d2944] text-white hover:bg-[#17143f]",
+            )}
+          >
+            {plan.cta} <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+        </article>
+      ))}
+    </div>
+  );
+}

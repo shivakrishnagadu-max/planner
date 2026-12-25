@@ -22,8 +22,8 @@ function Logo() {
     <div className="flex items-center gap-2.5">
       <img src="/favicon.svg" alt="" className="h-9 w-9" />
       <div className="leading-tight">
-        <p className="font-display text-[15px] font-extrabold">My Life Planner</p>
-        <p className="text-[11px] text-muted">your daily companion</p>
+        <p className="font-display text-[15px] font-extrabold">Dayvune</p>
+        <p className="text-[11px] text-muted">planned day by day</p>
       </div>
     </div>
   );
@@ -36,7 +36,7 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
         <NavLink
           key={to}
           to={to}
-          end={to === '/'}
+          end={to === '/today'}
           onClick={onNavigate}
           className={({ isActive }) =>
             cn(
@@ -246,7 +246,7 @@ export function AppShell() {
       <nav aria-label="Primary" className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-border bg-bg/90 px-2 pb-[max(env(safe-area-inset-bottom),6px)] pt-1.5 backdrop-blur-xl lg:hidden">
         <div className="mx-auto flex max-w-md items-center justify-around">
           {NAV.filter((n) => n.short).map(({ to, short, icon: Icon }) => (
-            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => cn('flex w-16 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold', isActive ? 'text-primary' : 'text-muted')}>
+            <NavLink key={to} to={to} end={to === '/today'} className={({ isActive }) => cn('flex w-16 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold', isActive ? 'text-primary' : 'text-muted')}>
               <Icon className="h-5 w-5" aria-hidden />
               {short}
             </NavLink>
