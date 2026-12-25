@@ -19,7 +19,10 @@ Bicep template with different parameter files.
 2. **API registration** `lifeplanner-api`: *Expose an API* → Application ID URI `api://<api-client-id>`,
    add scope `access_as_user`. Its client id is `entraAudience`.
 3. **SPA registration** `lifeplanner-web`: platform *Single-page application*, redirect URIs
-   `https://<static-web-app-host>` and `http://localhost:5173`. Under *API permissions* add
+   `https://<static-web-app-host>`, `https://www.dayvune.com`, `https://dayvune.com` and
+   `http://localhost:5173`. The SPA uses `window.location.origin` as its MSAL redirect URI, so
+   every hostname that serves the app needs its exact origin registered here — a missing origin
+   makes sign-in bounce back to the login page on that hostname only. Under *API permissions* add
    `lifeplanner-api / access_as_user` and grant admin consent.
 4. Create a **sign-up and sign-in user flow** (email + password, with self-service password reset) and
    add the SPA app to it.
@@ -47,6 +50,40 @@ container, `diary-summaries` queue, soft delete), Key Vault (RBAC), PostgreSQL 1
 Static Web App, Function App (Flex Consumption, Node 22, system-assigned identity) and every role
 assignment it needs. Prod adds zone-redundant HA, geo-redundant backups, ZRS storage, blob
 versioning, Key Vault purge protection and a 5xx alert.
+
+### Custom domain (dayvune.com)
+
+Attaching a custom domain to the Static Web App is not enough on its own. Two separate
+allowlists key off the browser origin, and both must include `https://www.dayvune.com` and
+`https://dayvune.com`:
+
+1. **Entra redirect URIs** — in the External ID tenant, App registrations → `lifeplanner-web` →
+   Authentication → *Single-page application* (not Web) → add both origins and Save. Without
+   this, sign-in on the custom domain returns to the login page without entering the app, while
+   the `*.azurestaticapps.net` hostname keeps working.
+2. **CORS origins** — the SPA calls the Function App cross-origin, and photo URLs are fetched
+   from Blob Storage cross-origin. Set `extraCorsOrigins` in the environment's
+   `infra/main.<env>.bicepparam` to `['https://www.dayvune.com', 'https://dayvune.com']`;
+   `infra/main.bicep` applies it to both the Function App CORS and the Blob service CORS, on top
+   of the Static Web App's default hostname. Without this, sign-in succeeds but API calls fail
+   in the browser with “Can't reach the server”. A CORS change made only in the Azure portal
+   works until the next infra deployment overwrites it, so keep the parameter file as the source
+   of truth.
+
+Redeploy infra after changing `extraCorsOrigins`. Preview first and confirm the only changes are
+the Function App and Blob CORS settings before applying:
+
+```powershell
+az deployment group what-if -g rg-lifeplanner-dev -n main -f infra/main.bicep -p infra/main.dev.bicepparam
+az deployment group create -g rg-lifeplanner-dev -n main -f infra/main.bicep -p infra/main.dev.bicepparam
+```
+
+Use the resource group and parameter file of the environment that actually serves the custom
+domain (`rg-lifeplanner-prod` + `infra/main.prod.bicepparam` for prod, once its placeholder
+values are filled in). This is an incremental deployment: it updates resource configuration in
+place and does not delete or recreate the database or app data. Do not run it if the what-if
+shows unexpected changes to PostgreSQL, storage or app settings — that means the parameter file
+has drifted from what is deployed, and the drift should be reconciled first.
 
 ## 3. One-time secrets and database access
 

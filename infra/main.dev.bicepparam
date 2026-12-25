@@ -24,3 +24,6 @@ param swaLocation = 'eastasia'
 param computeLocation = 'eastasia'
 // The default name was left reserved by the failed Central India attempts.
 param pgServerName = 'psql-lifeplanner-dev-oew4z-ea'
+// Custom domain origins: the SPA sends its own origin as the MSAL redirect URI and calls the
+// Function App cross-origin, so both www and apex must be allowed by Function + Blob CORS.
+param extraCorsOrigins = ['https://www.dayvune.com', 'https://dayvune.com']

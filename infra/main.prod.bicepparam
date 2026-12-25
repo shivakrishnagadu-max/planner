@@ -9,4 +9,4 @@ param pgAdminPrincipalType = 'Group'
 param deployOpenAi = true
 param openAiCapacity = 60
 param deploySpeech = true
-param extraCorsOrigins = []
+param extraCorsOrigins = ['https://www.dayvune.com', 'https://dayvune.com']
