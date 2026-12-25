@@ -1,0 +1,56 @@
+name: copy-dev-to-prod
+on:
+  workflow_dispatch:
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    environment: prod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: package-lock.json }
+      - name: Install PostgreSQL client and AzCopy
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          curl -fsSL https://aka.ms/downloadazcopy-v10-linux -o /tmp/azcopy.tgz
+          tar -xzf /tmp/azcopy.tgz -C /tmp
+          sudo cp /tmp/azcopy_linux_amd64_*/azcopy /usr/local/bin/azcopy
+      - name: Login to dev identity
+        uses: azure/login@v2
+        with:
+          client-id: ee32d639-25bb-4063-8b7c-4ddd73ed0104
+          tenant-id: 1018a576-ae49-4e52-8cb5-4315397c4cda
+          subscription-id: 4226dc5d-28e9-456f-b070-1bd5cc764e77
+      - name: Dump dev database and photos
+        env:
+          AZCOPY_AUTO_LOGIN_TYPE: AZCLI
+        run: |
+          ip=$(curl -fsS https://api.ipify.org)
+          az postgres flexible-server firewall-rule create -g rg-lifeplanner-dev -s psql-lifeplanner-dev-oew4z-ea -n github-copy-runner --start-ip-address "$ip" --end-ip-address "$ip" --output none
+          token=$(az account get-access-token --resource https://ossrdbms-aad.database.windows.net --query accessToken -o tsv)
+          PGPASSWORD="$token" pg_dump "host=psql-lifeplanner-dev-oew4z-ea.postgres.database.azure.com dbname=lifeplanner user=lifeplanner-pg-admins sslmode=require" --format=custom --no-owner --no-privileges --file=/tmp/lifeplanner-dev.dump
+          az postgres flexible-server firewall-rule delete -g rg-lifeplanner-dev -s psql-lifeplanner-dev-oew4z-ea -n github-copy-runner --yes --output none
+          mkdir -p /tmp/photos
+          azcopy copy "https://stlifeplannerdevoew4z7e5.blob.core.windows.net/photos" "/tmp/photos" --recursive=true || true
+      - name: Login to prod identity
+        uses: azure/login@v2
+        with:
+          client-id: 1f851604-7b83-4e4c-84f4-91105800d5f2
+          tenant-id: 1018a576-ae49-4e52-8cb5-4315397c4cda
+          subscription-id: 4226dc5d-28e9-456f-b070-1bd5cc764e77
+      - name: Restore prod database and photos
+        env:
+          AZCOPY_AUTO_LOGIN_TYPE: AZCLI
+        run: |
+          ip=$(curl -fsS https://api.ipify.org)
+          az postgres flexible-server firewall-rule create -g rg-lifeplanner-prod -s psql-lifeplanner-prod-irjop4tu7v7nk -n github-copy-runner --start-ip-address "$ip" --end-ip-address "$ip" --output none
+          token=$(az account get-access-token --resource https://ossrdbms-aad.database.windows.net --query accessToken -o tsv)
+          PGPASSWORD="$token" pg_restore --host=psql-lifeplanner-prod-irjop4tu7v7nk.postgres.database.azure.com --dbname=lifeplanner --username=lifeplanner-pg-admins --clean --if-exists --no-owner --no-privileges /tmp/lifeplanner-dev.dump
+          npm ci
+          PGHOST=psql-lifeplanner-prod-irjop4tu7v7nk.postgres.database.azure.com PGDATABASE=lifeplanner MIGRATION_PGUSER=lifeplanner-pg-admins PG_USE_ENTRA=true PGSSLMODE=require APP_DB_ROLE=func-lifeplanner-prod-irjop4tu7v7nk npm run db:migrate
+          az postgres flexible-server firewall-rule delete -g rg-lifeplanner-prod -s psql-lifeplanner-prod-irjop4tu7v7nk -n github-copy-runner --yes --output none
+          if [ -d /tmp/photos/photos ]; then azcopy copy "/tmp/photos/photos" "https://stlifeplannerprodirjop4t.blob.core.windows.net" --recursive=true; fi
