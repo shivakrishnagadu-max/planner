@@ -341,7 +341,7 @@ resource failuresAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (isProd
     windowSize: 'PT15M'
     criteria: {
       'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
-      allOf: [{ name: 'failedRequests', metricNamespace: 'Microsoft.Insights/components', metricName: 'requests/failed', operator: 'GreaterThan', threshold: 10, timeAggregation: 'Total', criterionType: 'StaticThresholdCriterion' }]
+      allOf: [{ name: 'failedRequests', metricNamespace: 'Microsoft.Insights/components', metricName: 'requests/failed', operator: 'GreaterThan', threshold: 10, timeAggregation: 'Count', criterionType: 'StaticThresholdCriterion' }]
     }
   }
 }
