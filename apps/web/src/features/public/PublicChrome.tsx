@@ -3,8 +3,8 @@ import { Link, NavLink } from "react-router";
 import { ArrowRight, Check, Sunrise } from "lucide-react";
 import { cn } from "@/lib/cn";
 
-export const OPERATOR_NAME = "Dayvune";
-export const CONTACT_EMAIL = "dayvunecontact@gmail.com";
+export const TODO_LEGAL_NAME = "[TODO: legal name]";
+export const TODO_CONTACT_EMAIL = "[TODO: contact email]";
 
 export function DayvuneMark({ compact = false }: { compact?: boolean }) {
   return (
@@ -27,7 +27,7 @@ export function DayvuneMark({ compact = false }: { compact?: boolean }) {
             Dayvune
           </span>
           <span className="mt-1 hidden text-[11px] font-medium text-[#55627f] sm:block">
-            Your second life, planned day by day.
+            The planner that plans with you, like a friend.
           </span>
         </span>
       )}
@@ -116,10 +116,10 @@ export function PublicFooter() {
             <span className="font-display text-xl font-extrabold">Dayvune</span>
           </div>
           <p className="mt-3 max-w-sm text-sm leading-6 text-[#bfdbfe]">
-            Your second life, planned day by day.
+            The planner that plans with you, like a friend.
           </p>
           <p className="mt-4 text-xs text-[#93c5fd]">
-            Dayvune is operated by {OPERATOR_NAME}. Contact: {CONTACT_EMAIL}.
+            Dayvune is operated by {TODO_LEGAL_NAME}.
           </p>
         </div>
         <nav
@@ -166,7 +166,7 @@ export function PricingCards({ compact = false }: { compact?: boolean }) {
   const plans = [
     {
       name: "Free",
-      price: "₹0",
+      price: "[TODO: Free price]",
       note: "Start planning your day without paying first.",
       features: [
         "Today, Plan, Track, Money and Journal",
@@ -178,50 +178,24 @@ export function PricingCards({ compact = false }: { compact?: boolean }) {
       featured: false,
     },
     {
-      name: "Founding",
-      price: "₹99/year",
-      note: "For the first 100 paying customers. Daily WhatsApp reminder included.",
+      name: "Premium",
+      price: "[TODO: Premium price]",
+      note: "[TODO: billing period and renewal terms]",
       features: [
         "Everything in Free",
-        "Daily WhatsApp reminder",
-        "Founding-customer price for the first year",
+        "[TODO: confirm Premium-only features before launch]",
+        "Cancel Premium anytime",
         "Digital access activated online after payment",
       ],
       cta: "Start free",
-      featured: false,
-    },
-    {
-      name: "Base",
-      price: "₹299/year",
-      note: "After the founding offer ends. Daily WhatsApp reminder included.",
-      features: [
-        "Everything in Free",
-        "Daily WhatsApp reminder",
-        "Full planner access for one year",
-        "Cancel renewal anytime",
-      ],
-      cta: "Start free",
       featured: true,
-    },
-    {
-      name: "AI Premium",
-      price: "₹499/year",
-      note: "AI assistant and extra features, with daily WhatsApp reminder included.",
-      features: [
-        "Everything in Base",
-        "AI assistant and Plan My Day",
-        "Extra premium features as they launch",
-        "Daily WhatsApp reminder",
-      ],
-      cta: "Start free",
-      featured: false,
     },
   ];
   return (
     <div
       className={cn(
-        "grid gap-5 md:grid-cols-2 xl:grid-cols-4",
-        compact && "mx-auto max-w-7xl",
+        "grid gap-5 md:grid-cols-2",
+        compact && "mx-auto max-w-4xl",
       )}
     >
       {plans.map((plan) => (
@@ -240,7 +214,7 @@ export function PricingCards({ compact = false }: { compact?: boolean }) {
             </h3>
             {plan.featured && (
               <span className="rounded-full bg-amber-300 px-3 py-1 text-xs font-extrabold text-[#1d2944]">
-                Popular
+                Premium
               </span>
             )}
           </div>

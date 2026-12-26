@@ -1,4 +1,4 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useState } from "react";
 import { Link } from "react-router";
 import {
   ArrowRight,
@@ -179,7 +179,7 @@ function TodayMockup() {
           <div className="grid grid-cols-2 gap-4">
             <article className="rounded-3xl border border-[#1d2944]/10 bg-white p-4 shadow-sm">
               <p className="font-display font-extrabold text-[#1d2944]">
-                Diya habits
+                Habit lights
               </p>
               <div
                 className="mt-3 flex gap-2"
@@ -231,6 +231,84 @@ function TodayMockup() {
   );
 }
 
+const demoActions = [
+  {
+    id: "speak",
+    label: "🎙️ Speak a task",
+    result: "“Dentist tomorrow 5pm” → added to Plan, reminder set.",
+  },
+  {
+    id: "reel",
+    label: "🎬 Share a reel",
+    result: "Reel saved → planned for Saturday evening, with a nudge.",
+  },
+  {
+    id: "frog",
+    label: "🐸 Eat the frog",
+    result: "Report draft done by 10. The day just got lighter.",
+  },
+  {
+    id: "habit",
+    label: "🪔 Light a habit",
+    result: "Walk done — habit lit. No streak, no guilt.",
+  },
+  {
+    id: "money",
+    label: "💸 Log a spend",
+    result: "₹250 groceries via UPI → tagged, budget updated.",
+  },
+  {
+    id: "food",
+    label: "🍽️ Log a meal",
+    result: "1,480 kcal · protein ✓ · water 4 of 6 glasses.",
+  },
+  {
+    id: "diary",
+    label: "🌙 Close the day",
+    result: "Diary drafted from the day you actually lived.",
+  },
+] as const;
+
+function HeroDemoCaption() {
+  const [active, setActive] = useState<(typeof demoActions)[number]>(
+    demoActions[0],
+  );
+  return (
+    <div
+      className="mx-auto mt-5 max-w-[430px] rounded-3xl border border-[#1d2944]/10 bg-white/90 p-4 shadow-lg backdrop-blur"
+      aria-label="Try Dayvune actions"
+    >
+      <p className="text-xs font-extrabold uppercase tracking-wide text-[#55627f]">
+        Try it — tap an action
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {demoActions.map((action) => (
+          <button
+            key={action.id}
+            type="button"
+            onClick={() => setActive(action)}
+            aria-pressed={active.id === action.id}
+            className={`rounded-full px-3 py-1.5 text-sm font-bold transition ${
+              active.id === action.id
+                ? "bg-[#2a67b8] text-white shadow"
+                : "bg-[#eef6ff] text-[#1d2944] hover:bg-[#dbeafe]"
+            }`}
+          >
+            {action.label}
+          </button>
+        ))}
+      </div>
+      <p
+        key={active.id}
+        className="mt-4 rounded-2xl bg-[#fff3ea] px-4 py-3 font-semibold text-[#1d2944]"
+        role="status"
+      >
+        {active.result}
+      </p>
+    </div>
+  );
+}
+
 export default function LandingPage() {
   return (
     <PublicShell>
@@ -242,16 +320,53 @@ export default function LandingPage() {
         <div className="relative mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-[1.05fr_.95fr]">
           <div className="text-center lg:text-left">
             <p className="inline-flex items-center gap-2 rounded-full border border-[#2a67b8]/20 bg-white/80 px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-wide text-[#2a67b8]">
-              <Sparkles className="h-4 w-4" aria-hidden /> Calm daily planning
+              <Sparkles className="h-4 w-4" aria-hidden /> Not a simple planner
             </p>
             <h1 className="mt-6 font-display text-5xl font-extrabold leading-[0.98] tracking-tight text-[#1d2944] sm:text-6xl lg:text-7xl">
-              Your second life, planned day by day.
+              The planner that plans with you, like a friend.
             </h1>
             <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-[#55627f] lg:mx-0">
-              Dayvune brings your schedule, tasks, habits, food, money and
-              journal onto one calm page — with a diary that writes its first
-              draft from the day you actually lived.
+              Turn a messy week into a calm, realistic plan in 2 minutes —
+              tasks, habits, health, money and journal, all in one place.
             </p>
+            <ul className="mx-auto mt-6 grid max-w-2xl gap-3 text-left leading-6 text-[#3d4a6b] lg:mx-0">
+              {[
+                <>
+                  <strong className="text-[#1d2944]">
+                    Planning that actually works
+                  </strong>{" "}
+                  — proven ideas from <em>Atomic Habits</em>,{" "}
+                  <em>Eat That Frog!</em> and <em>Deep Work</em> etc., built into
+                  your day.
+                </>,
+                <>
+                  <strong className="text-[#1d2944]">Just speak or type</strong>{" "}
+                  — tasks, habits, meals and spends. Dayvune’s AI organises
+                  them onto one calm page.
+                </>,
+                <>
+                  <strong className="text-[#1d2944]">
+                    Reels and videos you save, finally done
+                  </strong>{" "}
+                  — share them to Dayvune and it plans the day.
+                </>,
+                <>
+                  <strong className="text-[#1d2944]">
+                    Your diary and memories write themselves
+                  </strong>{" "}
+                  — a first draft, with your photos, from the day you actually
+                  lived, every evening.
+                </>,
+              ].map((item, index) => (
+                <li key={index} className="flex items-start gap-2.5">
+                  <Sparkles
+                    className="mt-1 h-5 w-5 shrink-0 text-amber-500"
+                    aria-hidden
+                  />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row lg:justify-start">
               <Link
                 to="/login"
@@ -270,7 +385,7 @@ export default function LandingPage() {
               {[
                 "No streaks or guilt",
                 "Installs from your browser",
-                "Indian food and rupees",
+                "WhatsApp updates",
               ].map((item) => (
                 <li key={item} className="flex items-center gap-1.5">
                   <Check className="h-4 w-4 text-teal-700" aria-hidden /> {item}
@@ -278,7 +393,21 @@ export default function LandingPage() {
               ))}
             </ul>
           </div>
-          <TodayMockup />
+          <div>
+            <div className="relative mx-auto w-full max-w-[560px]">
+              <div
+                className="absolute -inset-5 rounded-[3rem] bg-gradient-to-br from-amber-300/50 via-rose-300/30 to-teal-300/40 blur-2xl"
+                aria-hidden
+              />
+              <iframe
+                className="relative h-[560px] w-full rounded-[2rem] border border-white/70 bg-white shadow-2xl"
+                src="/hero-promo.html"
+                title="Dayvune 15 second promo"
+                loading="lazy"
+              />
+            </div>
+            <HeroDemoCaption />
+          </div>
         </div>
       </section>
 
