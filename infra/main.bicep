@@ -48,6 +48,9 @@ param swaLocation string = 'westeurope'
 @description('Extra CORS origins (e.g. a custom domain). The Static Web App URL is always allowed.')
 param extraCorsOrigins array = []
 
+@description('Comma-separated Entra object ids of the accounts that answer in-app support requests. Empty: the app shows the support email instead.')
+param supportOperatorIds string = ''
+
 var isProd = env == 'prod'
 var base = '${appName}-${env}'
 var tags = { app: appName, env: env }
@@ -268,6 +271,7 @@ resource func 'Microsoft.Web/sites@2024-04-01' = {
         { name: 'AZURE_OPENAI_DEPLOYMENT', value: deployOpenAi ? openAiModel : '' }
         { name: 'AZURE_SPEECH_REGION', value: deploySpeech ? location : '' }
         { name: 'AZURE_SPEECH_RESOURCE_ID', value: deploySpeech ? speech!.id : '' }
+        { name: 'SUPPORT_OPERATOR_IDS', value: supportOperatorIds }
         { name: 'ASSISTANT_ACTION_SECRET', value: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=assistant-action-secret)' }
       ]
     }

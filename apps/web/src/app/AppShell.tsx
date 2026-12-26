@@ -10,7 +10,7 @@ import { useUi } from '@/lib/store';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { Button, Spinner } from '@/components/ui';
-import { NAV, SETTINGS_NAV } from './nav';
+import { NAV, SETTINGS_NAV, SUPPORT_NAV, type NavItem } from './nav';
 import { GlobalSearch } from './GlobalSearch';
 import { NotificationsBell } from './Notifications';
 import { AssistantPanel } from '@/features/assistant/AssistantPanel';
@@ -31,8 +31,18 @@ function Logo() {
 
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   return (
-    <nav aria-label="Main" className="flex flex-col gap-1">
-      {[...NAV, SETTINGS_NAV].map(({ to, label, icon: Icon }) => (
+    <>
+      <NavLinks label="Main" items={[...NAV, SETTINGS_NAV]} onNavigate={onNavigate} />
+      <div className="my-2 border-t border-border" />
+      <NavLinks label="Help" items={[SUPPORT_NAV]} onNavigate={onNavigate} />
+    </>
+  );
+}
+
+function NavLinks({ label: navLabel, items, onNavigate }: { label: string; items: NavItem[]; onNavigate?: () => void }) {
+  return (
+    <nav aria-label={navLabel} className="flex flex-col gap-1">
+      {items.map(({ to, label, icon: Icon }) => (
         <NavLink
           key={to}
           to={to}

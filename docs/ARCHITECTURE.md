@@ -99,6 +99,7 @@ users ─┬─ user_preferences (1:1: theme, dashboard layout, water goal, noti
        ├─ diary_entries (kind: journal|gratitude|voice_note|note, entry_date)
        ├─ daily_timeline (user corrections over auto entries: hidden / label_override)
        ├─ daily_summaries (entry_date, period, content, source_hash → stale detection, generator)
+       ├─ support_requests (topic, status: waiting|answered|closed, unread) ─ support_messages (sender: user|team)
        └─ goals ─ goal_milestones
 ```
 

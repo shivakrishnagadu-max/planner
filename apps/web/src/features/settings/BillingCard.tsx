@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import { Crown } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -186,7 +187,10 @@ export function BillingCard() {
           </div>
           <p className="text-xs text-muted">
             Payments are processed securely by Razorpay (UPI, cards, netbanking and wallets as shown at checkout).
-            Cancel renewal anytime; paid access continues until the end of the paid year.
+            Cancel renewal anytime; paid access continues until the end of the paid year.{' '}
+            <Link to="/support?new=1&topic=billing" className="font-semibold text-primary hover:underline">
+              Problem with a payment?
+            </Link>
           </p>
         </div>
       )}

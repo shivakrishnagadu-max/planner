@@ -108,6 +108,10 @@ const Memories = lazy(() => import('@/features/memories/MemoriesPage'));
 const YearReview = lazy(() => import('@/features/diary/YearReviewPage'));
 const Settings = lazy(() => import('@/features/settings/SettingsPage'));
 const Focus = lazy(() => import('@/features/focus/FocusPage'));
+const Support = lazy(() => import('@/features/support/SupportPage'));
+const SupportThread = lazy(() => import('@/features/support/SupportThreadPage'));
+const SupportTeam = lazy(() => import('@/features/support/TeamInboxPage'));
+const SupportTeamThread = lazy(() => import('@/features/support/TeamThreadPage'));
 const Saved = lazy(() => import('@/features/saved/SavedPage'));
 
 export const router = createBrowserRouter([
@@ -151,6 +155,10 @@ export const router = createBrowserRouter([
         ],
       },
       { path: 'settings', element: <Settings /> },
+      { path: 'support', element: <Support /> },
+      { path: 'support/team', element: <SupportTeam /> },
+      { path: 'support/team/:id', element: <SupportTeamThread /> },
+      { path: 'support/:id', element: <SupportThread /> },
       // The phone's Share menu opens /share?title=…&text=…&url=… (see manifest.webmanifest).
       { path: 'share', element: <Moved to="/plan/saved?add=1" /> },
       { path: 'saved', element: <Moved to="/plan/saved" /> },

@@ -21,3 +21,5 @@ param swaLocation = 'eastasia'
 param computeLocation = 'eastasia'
 // Custom domain origins for Function + Blob CORS after dayvune.com moves to prod.
 param extraCorsOrigins = ['https://www.dayvune.com', 'https://dayvune.com']
+// Accounts that answer in-app support requests (Entra object ids): dayvunecontact@gmail.com.
+param supportOperatorIds = '65d184b5-b899-4931-aee9-9962de9684cc'

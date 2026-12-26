@@ -85,6 +85,10 @@ Functions host on every PR.
 
 ## Key behaviours
 
+- **Help & support** (sidebar → Help & support): people write to the team and read replies in the app, with
+  a notification for each reply. The team answers at `/support/team`, open only to the accounts in
+  `SUPPORT_OPERATOR_IDS`; when that is empty the page shows the support email instead. Locally, sign in as
+  `support@example.test` to be the team.
 - **Five sections, kept simple on purpose.** *Today* (to-dos, schedule, check-ins, money),
   *Plan* (calendar, tasks with their reminders, goals), *Track* (habits and one-tap check-ins),
   *Money* and *Journal* (diary, photos, Year in Review). Settings holds themes and preferences.

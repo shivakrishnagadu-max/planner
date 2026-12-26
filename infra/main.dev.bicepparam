@@ -27,3 +27,5 @@ param pgServerName = 'psql-lifeplanner-dev-oew4z-ea'
 // Custom domain origins: the SPA sends its own origin as the MSAL redirect URI and calls the
 // Function App cross-origin, so both www and apex must be allowed by Function + Blob CORS.
 param extraCorsOrigins = ['https://www.dayvune.com', 'https://dayvune.com']
+// Accounts that answer in-app support requests (Entra object ids): dayvunecontact@gmail.com.
+param supportOperatorIds = '65d184b5-b899-4931-aee9-9962de9684cc'

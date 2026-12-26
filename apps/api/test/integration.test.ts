@@ -693,4 +693,64 @@ describe.skipIf(!up)('API integration', () => {
     const plain = await carol('POST', '/tasks', { title: 'Plain' });
     expect((await carol('PUT', `/tasks/${plain.body.data.id}`, { isTopPriority: true })).status).toBe(409);
   });
+
+  it('support: private threads, team replies with a notification, reopening, and no access for others', async () => {
+    const uma = await signIn(`uma-${run}@example.test`);
+    const other = await signIn(`vic-${run}@example.test`);
+    const team = await signIn('support@example.test'); // listed in SUPPORT_OPERATOR_IDS
+    expect((await uma('GET', '/me')).body.data.capabilities).toMatchObject({ support: true, supportTeam: false });
+    expect((await team('GET', '/me')).body.data.capabilities.supportTeam).toBe(true);
+
+    expect((await uma('POST', '/support/requests', { topic: 'nope', subject: 'Hello', message: 'x' })).status).toBe(400);
+    const c = await uma('POST', '/support/requests', { topic: 'refund', subject: `Refund ${run}`, message: 'Paid twice <b>please</b>' });
+    expect(c.status).toBe(201);
+    const { id, ref } = c.body.data;
+    expect(ref).toBeGreaterThan(1000);
+    expect(c.body.data).toMatchObject({ status: 'waiting', unread: false });
+
+    // Nobody else can see it, write to it or close it; only the team reaches the inbox.
+    expect((await other('GET', '/support/requests')).body.data).toEqual([]);
+    expect((await other('GET', `/support/requests/${id}`)).status).toBe(404);
+    expect((await other('POST', `/support/requests/${id}/messages`, { message: 'hi' })).status).toBe(404);
+    expect((await other('POST', `/support/requests/${id}/read`)).status).toBe(404);
+    expect((await other('POST', `/support/requests/${id}/close`)).status).toBe(404);
+    for (const who of [uma, other]) {
+      expect((await who('GET', '/support/team/requests')).status).toBe(403);
+      expect((await who('GET', `/support/team/requests/${id}`)).status).toBe(403);
+      expect((await who('POST', `/support/team/requests/${id}/messages`, { message: 'fake reply' })).status).toBe(403);
+      expect((await who('POST', `/support/team/requests/${id}/close`)).status).toBe(403);
+    }
+    // Even the team can't use the user's routes to read someone else's thread.
+    expect((await team('GET', `/support/requests/${id}`)).status).toBe(404);
+
+    // The team is told once, sees who asked, and replies.
+    await uma('POST', `/support/requests/${id}/messages`, { message: 'One more detail' });
+    const alerts = (await team('GET', '/notifications')).body.data.filter((n: any) => n.link === `/support/team/${id}`);
+    expect(alerts).toHaveLength(1);
+    expect((await team('GET', '/support/team/requests')).body.data.find((r: any) => r.id === id)).toMatchObject({ userEmail: `uma-${run}@example.test` });
+    const seen = (await team('GET', `/support/team/requests/${id}`)).body.data;
+    expect(seen.messages.map((m: any) => m.body)).toEqual(['Paid twice <b>please</b>', 'One more detail']);
+    expect(seen.orders).toEqual([]);
+    expect(seen).not.toHaveProperty('userId');
+    expect((await team('POST', `/support/team/requests/${id}/messages`, { message: 'Refunded' })).status).toBe(201);
+
+    // The user gets a notification that opens the thread; reading clears it.
+    const note = async () => (await uma('GET', '/notifications')).body.data.find((n: any) => n.link === `/support/${id}`);
+    expect(await note()).toMatchObject({ kind: 'system', readAt: null });
+    const mine = (await uma('GET', `/support/requests/${id}`)).body.data;
+    expect(mine).toMatchObject({ status: 'answered', unread: true });
+    expect(mine.messages.at(-1)).toMatchObject({ sender: 'team', body: 'Refunded' });
+    expect((await uma('POST', `/support/requests/${id}/read`)).status).toBe(204);
+    expect((await note()).readAt).toBeTruthy();
+    expect((await uma('GET', '/support/requests')).body.data[0].unread).toBe(false);
+
+    // Closing, then writing again, puts it back in the queue and alerts the team again.
+    expect((await uma('POST', `/support/requests/${id}/close`)).status).toBe(204);
+    expect((await uma('POST', `/support/requests/${id}/messages`, { message: 'Not arrived yet' })).body.data.status).toBe('waiting');
+    expect((await team('GET', '/notifications')).body.data.filter((n: any) => n.link === `/support/team/${id}`)).toHaveLength(2);
+
+    // It is part of the person's export.
+    expect((await uma('GET', '/me/export')).body.support_messages).toHaveLength(4);
+    expect((await team('POST', `/support/team/requests/${id}/close`)).status).toBe(204);
+  });
 });

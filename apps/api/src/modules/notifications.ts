@@ -20,7 +20,7 @@ route('notificationsList', ['GET'], 'notifications', async (ctx) => {
   const data = await ctx.db(async (db) =>
     camelAll<AppNotification & { channels: string[] | null }>(
       await db.query(
-        `SELECT n.id, n.title, n.body, n.kind, n.reminder_id, n.scheduled_for, n.read_at, n.created_at, r.channels
+        `SELECT n.id, n.title, n.body, n.kind, n.reminder_id, n.link, n.scheduled_for, n.read_at, n.created_at, r.channels
          FROM notifications n LEFT JOIN reminders r ON r.id = n.reminder_id ${w}
          ORDER BY n.created_at DESC LIMIT 100`,
         params,
