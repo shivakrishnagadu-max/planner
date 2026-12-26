@@ -144,7 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         await getMsal().loginRedirect({
           scopes: appConfig.entra.apiScope ? [appConfig.entra.apiScope, 'openid', 'profile', 'offline_access'] : ['openid', 'profile'],
-          domainHint: provider,
+          domainHint: provider === 'google' ? 'Google' : 'Apple',
         });
       } : undefined,
       async signOut() {
