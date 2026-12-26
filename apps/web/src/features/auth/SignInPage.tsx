@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { motion } from 'framer-motion';
-import { LogIn, ShieldCheck } from 'lucide-react';
+import { LogIn, ShieldCheck, UserPlus } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { Button, Field, Input, ErrorNote } from '@/components/ui';
 import { ThemeArt } from '@/themes/ThemeArt';
 import type { ThemeId } from '@lp/shared';
 
 export function SignInPage() {
-  const { signIn, mode, resetPassword } = useAuth();
+  const { signIn, signUp, signInWithProvider, mode, resetPassword } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const returnTo = (location.state as { from?: string } | null)?.from ?? '/today';
@@ -53,13 +53,28 @@ export function SignInPage() {
             </>
           ) : (
             <p className="flex items-center gap-2 text-sm text-muted">
-              <ShieldCheck className="h-4 w-4 text-success" /> Secure sign-in with your Microsoft Entra account.
+              <ShieldCheck className="h-4 w-4 text-success" /> Sign in or create an account with email and password.
             </p>
           )}
           <ErrorNote error={error} />
           <Button type="submit" size="lg" variant="gradient" loading={busy}>
             <LogIn className="h-4 w-4" /> {mode === 'dev' ? 'Start planning' : 'Sign in'}
           </Button>
+          {signUp && (
+            <Button type="button" size="lg" variant="outline" loading={busy} onClick={() => { setBusy(true); setError(null); signUp(returnTo).catch((err) => { setError(err); setBusy(false); }); }}>
+              <UserPlus className="h-4 w-4" /> Create account
+            </Button>
+          )}
+          {signInWithProvider && (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Button type="button" size="lg" variant="outline" loading={busy} onClick={() => { setBusy(true); setError(null); signInWithProvider('google', returnTo).catch((err) => { setError(err); setBusy(false); }); }}>
+                Continue with Google
+              </Button>
+              <Button type="button" size="lg" variant="outline" loading={busy} onClick={() => { setBusy(true); setError(null); signInWithProvider('apple', returnTo).catch((err) => { setError(err); setBusy(false); }); }}>
+                Continue with Apple
+              </Button>
+            </div>
+          )}
           <Link to="/" className="text-center text-xs font-semibold text-muted hover:text-text hover:underline">
             Back to Dayvune home
           </Link>

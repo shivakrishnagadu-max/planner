@@ -14,6 +14,8 @@ interface AuthState {
   name: string | null;
   mode: 'dev' | 'entra';
   signIn: (dev?: { email: string; name: string }, returnTo?: string) => Promise<void>;
+  signUp?: (returnTo?: string) => Promise<void>;
+  signInWithProvider?: (provider: 'google' | 'apple', returnTo?: string) => Promise<void>;
   signOut: () => Promise<void>;
   resetPassword?: () => Promise<void>;
 }
@@ -121,6 +123,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         await getMsal().loginRedirect({ scopes: appConfig.entra.apiScope ? [appConfig.entra.apiScope, 'openid', 'profile', 'offline_access'] : ['openid', 'profile'] });
       },
+      signUp: mode === 'entra' ? async (returnTo) => {
+        try {
+          if (returnTo?.startsWith('/') && !returnTo.startsWith('//') && returnTo !== '/login') sessionStorage.setItem('lp-post-login', returnTo);
+          else sessionStorage.removeItem('lp-post-login');
+        } catch {
+          /* ignore */
+        }
+        await getMsal().loginRedirect({
+          scopes: appConfig.entra.apiScope ? [appConfig.entra.apiScope, 'openid', 'profile', 'offline_access'] : ['openid', 'profile'],
+          prompt: 'create',
+        });
+      } : undefined,
+      signInWithProvider: mode === 'entra' ? async (provider, returnTo) => {
+        try {
+          if (returnTo?.startsWith('/') && !returnTo.startsWith('//') && returnTo !== '/login') sessionStorage.setItem('lp-post-login', returnTo);
+          else sessionStorage.removeItem('lp-post-login');
+        } catch {
+          /* ignore */
+        }
+        await getMsal().loginRedirect({
+          scopes: appConfig.entra.apiScope ? [appConfig.entra.apiScope, 'openid', 'profile', 'offline_access'] : ['openid', 'profile'],
+          domainHint: provider,
+        });
+      } : undefined,
       async signOut() {
         try { sessionStorage.removeItem('lp-post-login'); } catch { /* ignore */ }
         if (mode === 'dev') return clear();
