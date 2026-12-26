@@ -20,5 +20,6 @@ import './modules/rituals';
 import './modules/focus';
 import './modules/body';
 import './modules/saved';
+import './modules/billing';
 import './assistant/assistant';
 import './jobs/jobs';

@@ -493,3 +493,15 @@ export const SavedItemPatch = z.object({
 /** Turn an idea into a task: on its try-on day (or the day given), else today. */
 export const SavedTaskInput = z.object({ date: IsoDate.optional(), time: HHmm.optional().nullable() });
 export const LinkPreviewInput = z.object({ url: HttpUrl });
+
+// ---------- billing (Razorpay) ----------
+export const BillingPlan = z.enum(['free', 'founding', 'base', 'ai_premium']);
+export const PaidPlan = z.enum(['founding', 'base', 'ai_premium']);
+export const CheckoutInput = z.object({ plan: PaidPlan });
+export type CheckoutInput = z.infer<typeof CheckoutInput>;
+export const VerifyPaymentInput = z.object({
+  razorpayOrderId: trimmed(100),
+  razorpayPaymentId: trimmed(100),
+  razorpaySignature: trimmed(200),
+});
+export type VerifyPaymentInput = z.infer<typeof VerifyPaymentInput>;

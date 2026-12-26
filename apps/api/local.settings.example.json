@@ -25,7 +25,11 @@
     "AZURE_OPENAI_DEPLOYMENT": "",
     "AZURE_OPENAI_API_KEY": "",
     "AZURE_SPEECH_REGION": "",
-    "AZURE_SPEECH_KEY": ""
+    "AZURE_SPEECH_KEY": "",
+
+    "RAZORPAY_KEY_ID": "",
+    "RAZORPAY_KEY_SECRET": "",
+    "RAZORPAY_WEBHOOK_SECRET": ""
   },
   "Host": {
     "LocalHttpPort": 7071,

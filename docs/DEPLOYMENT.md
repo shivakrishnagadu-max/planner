@@ -137,6 +137,10 @@ Consumption, builds the SPA with the environment's Entra settings, and publishes
 | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT` | Bicep (empty ⇒ rule-based fallback) |
 | `AZURE_SPEECH_REGION`, `AZURE_SPEECH_RESOURCE_ID` | Bicep (empty ⇒ browser speech fallback) |
 | `ASSISTANT_ACTION_SECRET` | Key Vault reference |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Key Vault references / app settings (empty ⇒ checkout returns 503) |
+
+Razorpay webhook: in the Razorpay dashboard add `POST https://<function-app>.azurewebsites.net/api/billing/webhook`
+with events `payment.captured` and `order.paid`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`.
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | Bicep |
 
 ## 6. Backup & recovery

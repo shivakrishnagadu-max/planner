@@ -624,3 +624,34 @@ export interface IdeaSuggestion {
   tryAt: string | null;
   reason: 'for_day' | 'someday';
 }
+
+// ---------- billing ----------
+export interface BillingEntitlement {
+  plan: import('./billing').BillingPlanId;
+  status: 'active' | 'expired' | 'cancelled';
+  periodStart: string | null;
+  periodEnd: string | null;
+  founding: boolean;
+  /** Whether the paid period is currently in force (free is always active). */
+  active: boolean;
+}
+
+export interface BillingMe {
+  entitlement: BillingEntitlement;
+  /** False when Razorpay keys are not configured on the server. */
+  checkoutConfigured: boolean;
+  /** Whether founding ₹99 pricing is still available to this user. */
+  foundingAvailable: boolean;
+}
+
+export interface CheckoutSession {
+  keyId: string;
+  razorpayOrderId: string;
+  amountPaise: number;
+  currency: 'INR';
+  plan: import('./billing').PaidPlanId;
+  foundingFallback: boolean;
+  name: string;
+  description: string;
+  prefill: { name: string; email: string | null };
+}

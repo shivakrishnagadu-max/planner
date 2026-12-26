@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { useMe, useUpdatePreferences } from '@/hooks/useMe';
 import { useAuth } from '@/lib/auth';
 import { Button, Card, CardHeader, Field, Input, Modal, PageHeader, Select, Switch } from '@/components/ui';
+import { BillingCard } from './BillingCard';
 
 const ZONES: string[] = (() => {
   try {
@@ -95,6 +96,8 @@ export default function SettingsPage() {
             {tz !== browserTz && <Button variant="outline" onClick={() => setTz(browserTz)}>Use this device's zone</Button>}
           </div>
         </Card>
+
+        <BillingCard />
 
         <Card>
           <CardHeader title="Your day" icon={<Target className="h-4 w-4" />} />

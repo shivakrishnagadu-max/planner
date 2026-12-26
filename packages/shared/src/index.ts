@@ -12,3 +12,4 @@ export * from './body';
 export * from './foodText';
 export * from './starterFoods';
 export * from './saved';
+export * from './billing';

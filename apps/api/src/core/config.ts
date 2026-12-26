@@ -52,11 +52,17 @@ export const config = {
     resourceId: env('AZURE_SPEECH_RESOURCE_ID'),
     endpoint: env('AZURE_SPEECH_ENDPOINT'),
   },
+  razorpay: {
+    keyId: env('RAZORPAY_KEY_ID'),
+    keySecret: env('RAZORPAY_KEY_SECRET'),
+    webhookSecret: env('RAZORPAY_WEBHOOK_SECRET'),
+  },
   actionSecret: env('ASSISTANT_ACTION_SECRET') ?? env('DEV_AUTH_SECRET'),
 };
 
 export const aiConfigured = () => Boolean(config.ai.endpoint && config.ai.deployment);
 export const speechConfigured = () => Boolean(config.speech.region && (config.speech.key || config.speech.resourceId));
+export const razorpayConfigured = () => Boolean(config.razorpay.keyId && config.razorpay.keySecret);
 export const storageConfigured = () => Boolean(config.storage.connectionString || config.storage.accountUrl);
 
 /** Fail fast on dangerous combinations. */
