@@ -10,6 +10,7 @@ import {
   TrainFront,
 } from "lucide-react";
 import { PublicShell } from "./PublicChrome";
+import heroPromoHtml from "../../../public/hero-promo.html?raw";
 
 const LandingSections = lazy(() => import("./LandingSections"));
 
@@ -401,7 +402,7 @@ export default function LandingPage() {
               />
               <iframe
                 className="relative h-[560px] w-full rounded-[2rem] border border-white/70 bg-white shadow-2xl"
-                src="/hero-promo.html"
+                srcDoc={heroPromoHtml}
                 title="Dayvune 15 second promo"
                 loading="lazy"
               />
