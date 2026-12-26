@@ -20,7 +20,7 @@ import { FocusPill, FocusProvider } from '@/features/focus/FocusProvider';
 function Logo() {
   return (
     <div className="flex items-center gap-2.5">
-      <img src="/favicon.svg" alt="" className="h-9 w-9" />
+      <img src="/mascot.svg" alt="Vune" className="h-10 w-10 object-contain" />
       <div className="leading-tight">
         <p className="font-display text-[15px] font-extrabold">Dayvune</p>
         <p className="text-[11px] text-muted">planned day by day</p>
