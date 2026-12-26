@@ -81,7 +81,7 @@ export function PricingPage() {
       <Section title="Billing and cancellation">
         <Bullets
           items={[
-            "Founding: ₹99 for the first year, for the first 500 paying customers",
+            "Founding: ₹99 for the first year, for the first 100 paying customers",
             "Base: ₹299/year after the founding offer",
             "AI Premium: ₹499/year for AI assistant and extra features",
             "Daily WhatsApp reminder is included with paid plans for customers who opt in with a mobile number",

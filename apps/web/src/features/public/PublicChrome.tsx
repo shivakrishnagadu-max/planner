@@ -180,7 +180,7 @@ export function PricingCards({ compact = false }: { compact?: boolean }) {
     {
       name: "Founding",
       price: "₹99/year",
-      note: "For the first 500 paying customers. Daily WhatsApp reminder included.",
+      note: "For the first 100 paying customers. Daily WhatsApp reminder included.",
       features: [
         "Everything in Free",
         "Daily WhatsApp reminder",
@@ -193,7 +193,7 @@ export function PricingCards({ compact = false }: { compact?: boolean }) {
     {
       name: "Base",
       price: "₹299/year",
-      note: "After the first 500 founding customers. Daily WhatsApp reminder included.",
+      note: "After the founding offer ends. Daily WhatsApp reminder included.",
       features: [
         "Everything in Free",
         "Daily WhatsApp reminder",
