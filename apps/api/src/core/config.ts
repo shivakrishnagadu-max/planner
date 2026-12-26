@@ -6,6 +6,10 @@ const env = (k: string, fallback?: string) => {
   const v = process.env[k];
   return v === undefined || v === '' ? fallback : v;
 };
+const envNumber = (k: string, fallback: number) => {
+  const n = Number(env(k));
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+};
 
 export type AuthMode = 'entra' | 'dev';
 
@@ -44,6 +48,27 @@ export const config = {
     apiKey: env('AZURE_OPENAI_API_KEY'),
     deployment: env('AZURE_OPENAI_DEPLOYMENT'),
     apiVersion: env('AZURE_OPENAI_API_VERSION', '2024-10-21'),
+    // Estimated-cost rates in paise per 1M tokens (gpt-4.1-mini defaults).
+    inputPaisePerMillion: envNumber('AI_INPUT_PAISE_PER_MILLION', 3600),
+    outputPaisePerMillion: envNumber('AI_OUTPUT_PAISE_PER_MILLION', 14400),
+    limits: {
+      free: {
+        monthlyRequests: envNumber('AI_FREE_MONTHLY_REQUESTS', 20),
+        monthlyCostPaise: envNumber('AI_FREE_MONTHLY_COST_PAISE', 500),
+      },
+      founding: {
+        monthlyRequests: envNumber('AI_FOUNDING_MONTHLY_REQUESTS', 100),
+        monthlyCostPaise: envNumber('AI_FOUNDING_MONTHLY_COST_PAISE', 2500),
+      },
+      base: {
+        monthlyRequests: envNumber('AI_BASE_MONTHLY_REQUESTS', 100),
+        monthlyCostPaise: envNumber('AI_BASE_MONTHLY_COST_PAISE', 2500),
+      },
+      ai_premium: {
+        monthlyRequests: envNumber('AI_PREMIUM_MONTHLY_REQUESTS', 1000),
+        monthlyCostPaise: envNumber('AI_PREMIUM_MONTHLY_COST_PAISE', 15000),
+      },
+    },
   },
   speech: {
     region: env('AZURE_SPEECH_REGION'),
@@ -57,11 +82,19 @@ export const config = {
     keySecret: env('RAZORPAY_KEY_SECRET'),
     webhookSecret: env('RAZORPAY_WEBHOOK_SECRET'),
   },
+  email: {
+    // Transactional plan emails stay disabled/no-op until both are set.
+    resendApiKey: env('RESEND_API_KEY'),
+    from: env('EMAIL_FROM'),
+    appBaseUrl: env('APP_BASE_URL', 'https://www.dayvune.com')!.replace(/\/$/, ''),
+    supportEmail: env('SUPPORT_EMAIL', 'dayvunecontact@gmail.com')!,
+  },
   actionSecret: env('ASSISTANT_ACTION_SECRET') ?? env('DEV_AUTH_SECRET'),
 };
 
 export const aiConfigured = () => Boolean(config.ai.endpoint && config.ai.deployment);
 export const speechConfigured = () => Boolean(config.speech.region && (config.speech.key || config.speech.resourceId));
+export const emailConfigured = () => Boolean(config.email.resendApiKey && config.email.from);
 export const razorpayConfigured = () => Boolean(config.razorpay.keyId && config.razorpay.keySecret);
 export const storageConfigured = () => Boolean(config.storage.connectionString || config.storage.accountUrl);
 

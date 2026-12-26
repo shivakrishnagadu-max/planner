@@ -4,32 +4,41 @@
     "FUNCTIONS_WORKER_RUNTIME": "node",
     "AzureWebJobsStorage": "UseDevelopmentStorage=true",
     "APP_ENV": "development",
-
     "AUTH_MODE": "dev",
     "DEV_AUTH_SECRET": "<generate: 48+ random characters>",
     "ASSISTANT_ACTION_SECRET": "<generate: 48+ random characters>",
     "ENTRA_ISSUER": "",
     "ENTRA_AUDIENCE": "",
-
     "PGHOST": "localhost",
     "PGPORT": "5433",
     "PGDATABASE": "lifeplanner",
     "PGUSER": "lifeplanner_app",
     "PGPASSWORD": "lifeplanner_app_local",
     "PGSSLMODE": "disable",
-
     "STORAGE_CONNECTION_STRING": "UseDevelopmentStorage=true",
     "PHOTOS_CONTAINER": "photos",
-
     "AZURE_OPENAI_ENDPOINT": "",
     "AZURE_OPENAI_DEPLOYMENT": "",
     "AZURE_OPENAI_API_KEY": "",
     "AZURE_SPEECH_REGION": "",
     "AZURE_SPEECH_KEY": "",
-
     "RAZORPAY_KEY_ID": "",
     "RAZORPAY_KEY_SECRET": "",
-    "RAZORPAY_WEBHOOK_SECRET": ""
+    "RAZORPAY_WEBHOOK_SECRET": "",
+    "AI_INPUT_PAISE_PER_MILLION": "3600",
+    "AI_OUTPUT_PAISE_PER_MILLION": "14400",
+    "AI_FREE_MONTHLY_REQUESTS": "20",
+    "AI_FREE_MONTHLY_COST_PAISE": "500",
+    "AI_FOUNDING_MONTHLY_REQUESTS": "100",
+    "AI_FOUNDING_MONTHLY_COST_PAISE": "2500",
+    "AI_BASE_MONTHLY_REQUESTS": "100",
+    "AI_BASE_MONTHLY_COST_PAISE": "2500",
+    "AI_PREMIUM_MONTHLY_REQUESTS": "1000",
+    "AI_PREMIUM_MONTHLY_COST_PAISE": "15000",
+    "RESEND_API_KEY": "",
+    "EMAIL_FROM": "",
+    "APP_BASE_URL": "https://www.dayvune.com",
+    "SUPPORT_EMAIL": "dayvunecontact@gmail.com"
   },
   "Host": {
     "LocalHttpPort": 7071,

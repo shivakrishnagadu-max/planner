@@ -239,7 +239,7 @@ export async function generateDaySummary(db: Db, userId: string, date: string, t
   const facts = summaryFacts(date, tz, day.timeline, day.entries, day.stats);
   const hash = hashFacts(facts);
   const hasData = facts.timeline.length > 0 || facts.journal.length > 0;
-  const ai = hasData ? await chatText(SUMMARY_SYSTEM, JSON.stringify(facts)) : null;
+  const ai = hasData ? await chatText(SUMMARY_SYSTEM, JSON.stringify(facts), { userId, feature: 'diary_summary' }) : null;
   const content = ai ?? templateSummary(day, tz);
   const row = await db.one<Record<string, any>>(
     `INSERT INTO daily_summaries (user_id, period, period_start, content, generator, source_hash)

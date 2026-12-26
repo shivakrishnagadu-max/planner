@@ -24,6 +24,8 @@ import { route } from '../core/http';
 import { config, razorpayConfigured } from '../core/config';
 import { badRequest, notFound, unavailable } from '../core/errors';
 import { withSystem, type Db } from '../core/db';
+import { getAiUsageSummary } from '../core/aiUsage';
+import { sendPlanEmail, type PlanEmailInput } from '../core/email';
 
 // ---------- signature helpers (exported for tests) ----------
 
@@ -157,7 +159,7 @@ async function activateOrder(
   razorpayOrderId: string,
   razorpayPaymentId: string,
   amountPaise: number | null,
-): Promise<{ entitlement: BillingEntitlement; userId: string } | null> {
+): Promise<{ entitlement: BillingEntitlement; userId: string; email?: PlanEmailInput } | null> {
   return withSystem(async (db) => {
     const order = await db.one<{
       id: string;
@@ -191,6 +193,7 @@ async function activateOrder(
       periodEnd: existing?.period_end ? new Date(existing.period_end) : null,
     });
     const founding = order.founding || (existing?.founding ?? false);
+    const wasActive = Boolean(existing?.period_end && new Date(existing.period_end) > now);
     await db.query(
       `INSERT INTO user_entitlements (user_id, plan, status, period_start, period_end, founding, source_order_id)
        VALUES ($1, $2, 'active', $3, $4, $5, $6)
@@ -200,7 +203,20 @@ async function activateOrder(
          founding = EXCLUDED.founding, source_order_id = EXCLUDED.source_order_id`,
       [order.user_id, order.plan, periodStart, periodEnd, founding, order.id],
     );
-    return { entitlement: await getEntitlement(db, order.user_id), userId: order.user_id };
+    const entitlement = await getEntitlement(db, order.user_id);
+    return {
+      entitlement,
+      userId: order.user_id,
+      email: {
+        userId: order.user_id,
+        type: wasActive ? 'renewal_completed' : 'payment_completed',
+        dedupeKey: order.id,
+        plan: order.plan,
+        amountPaise: order.amount_paise,
+        paymentId: razorpayPaymentId,
+        periodEnd: entitlement.periodEnd,
+      },
+    };
   });
 }
 
@@ -217,6 +233,10 @@ route('billingMe', ['GET'], 'billing/me', async (ctx) => {
     foundingAvailable,
   };
   return { data };
+});
+
+route('billingAiUsage', ['GET'], 'billing/ai-usage', async (ctx) => {
+  return { data: await getAiUsageSummary(ctx.user.id) };
 });
 
 route(
@@ -318,6 +338,7 @@ route(
     if (!owned) throw notFound('Order');
     const result = await activateOrder(input.razorpayOrderId, input.razorpayPaymentId, null);
     if (!result) throw notFound('Order');
+    if (result.email) await sendPlanEmail(result.email);
     return { data: { entitlement: result.entitlement } };
   },
   { rateLimit: { limit: 30, windowSec: 60 } },
@@ -350,6 +371,7 @@ route(
     const payment = parseWebhookPayment(event);
     if (!payment) return { data: { received: true, ignored: true } };
     const result = await activateOrder(payment.razorpayOrderId, payment.razorpayPaymentId, payment.amountPaise);
+    if (result?.email) await sendPlanEmail(result.email);
     // Unknown order: acknowledge so Razorpay stops retrying; nothing to activate.
     return { data: { received: true, activated: Boolean(result) } };
   },

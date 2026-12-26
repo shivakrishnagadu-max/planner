@@ -130,10 +130,10 @@ function splitPlan(intents: Intent[]): { intents: Intent[]; planDate?: string } 
   return { intents };
 }
 
-async function extractIntents(text: string, now: Date, tz: string): Promise<Extracted> {
+async function extractIntents(userId: string, text: string, now: Date, tz: string): Promise<Extracted> {
   if (aiConfigured()) {
     const nowLocal = `${localDate(now, tz)}T${localTime(now, tz)} (${new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'long' }).format(now)})`;
-    const raw = await chatJson(AI_SYSTEM(nowLocal, tz), text, 1200);
+    const raw = await chatJson(AI_SYSTEM(nowLocal, tz), text, { userId, feature: 'assistant', maxTokens: 1200 });
     const many = AiIntents.safeParse(raw);
     if (many.success) return { ...splitPlan(many.data.intents), parser: 'ai' };
     const one = Intent.safeParse(raw); // tolerate a bare single intent
@@ -518,7 +518,7 @@ route(
     const tz = ctx.user.timezone;
     const now = new Date();
     const text = input.context ? `${input.context} ${input.text}` : input.text;
-    const extracted = await extractIntents(text, now, tz);
+    const extracted = await extractIntents(ctx.user.id, text, now, tz);
     const { parser, planDate } = extracted;
     // A follow-up question anywhere in the list wins: never save half of an ambiguous request.
     const clarify = extracted.intents.find((i) => i.intent === 'clarify');
@@ -642,7 +642,7 @@ If "savedToTry" has items and the day has room, the notes may gently suggest one
         tasks: plannable.map((t) => ({ id: t.id, title: t.title, priority: t.priority, minutes: t.estimateMinutes ?? 30, due: t.dueAt ? localDate(t.dueAt, tz) : null })),
         savedToTry: ideas.map((i) => ({ title: i.title, note: i.note, forThisDay: i.reason === 'for_day' })),
       }),
-      500,
+      { userId, feature: 'plan_my_day', maxTokens: 500 },
     );
     const ids = new Set(plannable.map((t) => t.id));
     if (ai?.order?.length) {

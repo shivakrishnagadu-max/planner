@@ -13,6 +13,7 @@ import { localDate, toWallClock } from '@lp/shared';
 import { withSystem, withUser } from '../core/db';
 import { dispatchDueReminders } from '../modules/notifications';
 import { generateForUser } from '../modules/diary';
+import { sendRenewalReminders } from '../core/email';
 
 const QUEUE = 'diary-summaries';
 const queueOutput = output.storageQueue({ queueName: QUEUE, connection: 'AzureWebJobsStorage' });
@@ -51,5 +52,14 @@ app.storageQueue('diarySummaryWorker', {
     const m = Message.parse(typeof msg === 'string' ? JSON.parse(msg) : msg);
     const result = await withUser(m.userId, (db) => generateForUser(db, m.userId, m.date, m.timezone));
     ctx.log(result ? `Summary ready for ${m.date}` : `Nothing recorded on ${m.date}; skipped`);
+  },
+});
+
+app.timer('planRenewalReminders', {
+  schedule: '0 30 3 * * *', // daily 03:30 UTC = 09:00 IST
+  runOnStartup: false,
+  handler: async (_timer, ctx) => {
+    const sent = await sendRenewalReminders();
+    if (sent) ctx.log(`Sent ${sent} plan renewal email(s)`);
   },
 });

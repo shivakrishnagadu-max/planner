@@ -370,7 +370,7 @@ route('foodEstimate', ['POST'], 'food-estimate', async (ctx) => {
       if (ask.length && !aiConfigured()) {
         note = "AI estimates need Azure OpenAI, which isn't set up here (AZURE_OPENAI_ENDPOINT). Pick a food from the list or enter its numbers.";
       } else if (ask.length) {
-        const res = await chatJson<unknown>(ESTIMATE_PROMPT, JSON.stringify(ask.map((i) => parsed[items.indexOf(i)]!.name)), 600);
+        const res = await chatJson<unknown>(ESTIMATE_PROMPT, JSON.stringify(ask.map((i) => parsed[items.indexOf(i)]!.name)), { userId: ctx.user.id, feature: 'food_estimate', maxTokens: 600 });
         const ok = AiItems.safeParse(res);
         if (!ok.success) note = "Couldn't get an estimate just now. Enter the numbers, or try again in a moment.";
         else {

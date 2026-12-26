@@ -655,3 +655,20 @@ export interface CheckoutSession {
   description: string;
   prefill: { name: string; email: string | null };
 }
+
+
+export interface AiUsageSummary {
+  plan: import('./billing').BillingPlanId;
+  monthStart: string;
+  resetAt: string;
+  requests: number;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  estimatedCostPaise: number;
+  estimatedCostRupees: number;
+  limits: { monthlyRequests: number; monthlyCostPaise: number };
+  remainingRequests: number;
+  remainingCostPaise: number;
+  limitReached: boolean;
+}

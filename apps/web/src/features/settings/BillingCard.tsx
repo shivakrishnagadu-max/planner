@@ -62,7 +62,7 @@ export function BillingCard() {
         razorpaySignature: r.razorpay_signature,
       }),
     onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ['billing', 'me'] });
+      await qc.invalidateQueries({ queryKey: ['billing'] });
       toast.success('Payment successful — your plan is active 🎉');
     },
     onError: (e) =>

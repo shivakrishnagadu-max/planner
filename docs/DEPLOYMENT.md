@@ -141,6 +141,27 @@ Consumption, builds the SPA with the environment's Entra settings, and publishes
 
 Razorpay webhook: in the Razorpay dashboard add `POST https://<function-app>.azurewebsites.net/api/billing/webhook`
 with events `payment.captured` and `order.paid`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`.
+
+AI usage caps/cost tracking: every Azure OpenAI call is recorded in `ai_usage_events`
+(tokens + estimated cost) and reserved against a monthly per-plan cap before the call;
+at the cap, features fall back to built-in rules/templates. Defaults: Free 20 requests /
+₹5 estimated cost, Founding/Base 100 / ₹25, AI Premium 1,000 / ₹150 per month.
+Override with `AI_FREE_MONTHLY_REQUESTS`, `AI_FREE_MONTHLY_COST_PAISE`,
+`AI_FOUNDING_MONTHLY_REQUESTS`, `AI_FOUNDING_MONTHLY_COST_PAISE`,
+`AI_BASE_MONTHLY_REQUESTS`, `AI_BASE_MONTHLY_COST_PAISE`,
+`AI_PREMIUM_MONTHLY_REQUESTS`, `AI_PREMIUM_MONTHLY_COST_PAISE` (cost caps in paise).
+Estimated-cost rates default to gpt-4.1-mini at ₹90/US$ (input US$0.40/1M tokens =
+3,600 paise/1M, output US$1.60/1M = 14,400 paise/1M); override with
+`AI_INPUT_PAISE_PER_MILLION` / `AI_OUTPUT_PAISE_PER_MILLION` when the model or price
+changes. Usage is visible at `GET /api/billing/ai-usage` and in Settings → AI usage.
+
+Plan emails (payment/renewal completed, renewal reminders 7 days and 1 day before
+expiry, expired) are sent via Resend and deduped in `email_events`. They stay
+disabled/no-op until `RESEND_API_KEY` and `EMAIL_FROM` are set (verify the sending
+domain in Resend first, e.g. `EMAIL_FROM="Dayvune <hello@dayvune.com>"`); optional
+`APP_BASE_URL` (default `https://www.dayvune.com`) and `SUPPORT_EMAIL`
+(default `dayvunecontact@gmail.com`). A daily timer (03:30 UTC / 09:00 IST) sends
+renewal reminders. No SMTP transport is built in.
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | Bicep |
 
 ## 6. Backup & recovery
