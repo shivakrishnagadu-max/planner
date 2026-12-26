@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle, ArrowRight, Check, Mic, Send, Sparkles, Square, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Check, Mic, Send, Square, X } from 'lucide-react';
 import type { AssistantResponse } from '@lp/shared';
 import { api, ApiError } from '@/lib/api';
 import { useUi } from '@/lib/store';
