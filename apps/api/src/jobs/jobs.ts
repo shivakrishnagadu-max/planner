@@ -2,6 +2,7 @@
  * Background work.
  *  - reminderDispatcher (timer, every minute): fires due reminders server-side, so reminders do
  *    not depend on an open browser tab.
+ *  - whatsappMorning (timer, every minute): sends each good-morning message at its local time.
  *  - nightlyDiary (timer, hourly): for users whose local time is 23:xx, enqueue today's diary
  *    summary. Hourly + per-user zone handles every time zone (including DST) without per-user timers.
  *  - diarySummaryWorker (Storage Queue): generates one summary per message; the Functions runtime
@@ -13,6 +14,7 @@ import { localDate, toWallClock } from '@lp/shared';
 import { withSystem, withUser } from '../core/db';
 import { dispatchDueReminders } from '../modules/notifications';
 import { generateForUser } from '../modules/diary';
+import { dispatchMorningMessages } from '../modules/whatsapp';
 
 const QUEUE = 'diary-summaries';
 const queueOutput = output.storageQueue({ queueName: QUEUE, connection: 'AzureWebJobsStorage' });
@@ -23,6 +25,16 @@ app.timer('reminderDispatcher', {
   handler: async (_timer, ctx) => {
     const sent = await withSystem((db) => dispatchDueReminders(db));
     if (sent) ctx.log(`Dispatched ${sent} reminder notification(s)`);
+  },
+});
+
+app.timer('whatsappMorning', {
+  schedule: '15 */1 * * * *',
+  runOnStartup: false,
+  handler: async (_timer, ctx) => {
+    const { sent, errors } = await dispatchMorningMessages();
+    if (sent) ctx.log(`Sent ${sent} WhatsApp good morning message(s)`);
+    for (const e of errors) ctx.error('WhatsApp good morning not sent:', e);
   },
 });
 

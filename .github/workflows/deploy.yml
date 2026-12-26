@@ -44,7 +44,7 @@ jobs:
       - name: Unit tests
         run: |
           npm test --workspace packages/shared
-          npx vitest run test/rules.test.ts --root apps/api
+          npx vitest run test/rules.test.ts test/whatsapp.test.ts --root apps/api
           npm test --workspace apps/web
       - name: Build
         run: npm run build

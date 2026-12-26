@@ -57,12 +57,27 @@ export const config = {
     keySecret: env('RAZORPAY_KEY_SECRET'),
     webhookSecret: env('RAZORPAY_WEBHOOK_SECRET'),
   },
+  whatsapp: {
+    accessToken: env('WHATSAPP_ACCESS_TOKEN'),
+    phoneNumberId: env('WHATSAPP_PHONE_NUMBER_ID'),
+    /** The business number people write to, with country code. */
+    businessNumber: env('WHATSAPP_BUSINESS_NUMBER'),
+    appSecret: env('WHATSAPP_APP_SECRET'),
+    verifyToken: env('WHATSAPP_VERIFY_TOKEN'),
+    template: env('WHATSAPP_TEMPLATE', 'dayvune_good_morning')!,
+    templateLanguage: env('WHATSAPP_TEMPLATE_LANGUAGE', 'en')!,
+    apiBase: env('WHATSAPP_API_BASE', 'https://graph.facebook.com/v26.0')!,
+  },
   actionSecret: env('ASSISTANT_ACTION_SECRET') ?? env('DEV_AUTH_SECRET'),
 };
 
 export const aiConfigured = () => Boolean(config.ai.endpoint && config.ai.deployment);
 export const speechConfigured = () => Boolean(config.speech.region && (config.speech.key || config.speech.resourceId));
 export const razorpayConfigured = () => Boolean(config.razorpay.keyId && config.razorpay.keySecret);
+export const whatsappConfigured = () => {
+  const w = config.whatsapp;
+  return Boolean(w.accessToken && w.phoneNumberId && w.businessNumber && w.appSecret && w.verifyToken);
+};
 export const storageConfigured = () => Boolean(config.storage.connectionString || config.storage.accountUrl);
 
 /** Fail fast on dangerous combinations. */

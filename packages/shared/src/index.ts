@@ -13,3 +13,4 @@ export * from './foodText';
 export * from './starterFoods';
 export * from './saved';
 export * from './billing';
+export * from './whatsapp';

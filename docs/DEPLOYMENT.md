@@ -143,6 +143,53 @@ Razorpay webhook: in the Razorpay dashboard add `POST https://<function-app>.azu
 with events `payment.captured` and `order.paid`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`.
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | Bicep |
 
+### 5a. Daily WhatsApp message
+
+Sent through Meta's WhatsApp Cloud API. Until all five settings below exist, the feature stays off:
+Settings says it is being set up and nothing is sent.
+
+1. In [Meta for Developers](https://developers.facebook.com/) create a *Business* app, add **WhatsApp**, verify
+   the business and register a phone number that is not already used in the WhatsApp app.
+2. In WhatsApp Manager → *Message templates* create `dayvune_good_morning`, language **English** (`en`),
+   with this body. It must match `WHATSAPP_TEMPLATE_BODY` in `packages/shared/src/whatsapp.ts`:
+
+   ```text
+   Good morning, {{1}}! ☀️
+
+   {{2}}
+
+   📅 Calendar: {{3}}
+   ✅ To do: {{4}}
+   ⏰ Reminders: {{5}}
+
+   Just say it, and let's plan together 👉 https://www.dayvune.com/
+
+   Reply STOP to turn these messages off.
+   ```
+
+   Sample values: `Asha` · `“Well done is better than well said.” — Benjamin Franklin` ·
+   `9:30 am Standup • 5 pm Dentist` · `Pay rent • Call mom` · `8 pm Water the plants`.
+   Meta decides whether it counts as *Utility* or *Marketing* (the quote and link may make it Marketing),
+   which changes the price per message.
+3. Create a **system user** token that does not expire, with `whatsapp_business_messaging`.
+4. Provide the settings:
+
+   | Setting | Value |
+   |---|---|
+   | `WHATSAPP_ACCESS_TOKEN` | system user token (Key Vault `whatsapp-access-token`) |
+   | `WHATSAPP_APP_SECRET` | Meta app → Settings → Basic (Key Vault `whatsapp-app-secret`) |
+   | `WHATSAPP_VERIFY_TOKEN` | any long random string you choose (Key Vault `whatsapp-verify-token`) |
+   | `WHATSAPP_PHONE_NUMBER_ID` | WhatsApp → API setup (an id, not the number) |
+   | `WHATSAPP_BUSINESS_NUMBER` | the number itself, with country code |
+   | `WHATSAPP_TEMPLATE`, `WHATSAPP_TEMPLATE_LANGUAGE` | optional; default `dayvune_good_morning`, `en` |
+
+   With Bicep: add the three secrets to Key Vault, then set `enableWhatsApp`, `whatsAppPhoneNumberId` and
+   `whatsAppBusinessNumber` in the environment's `.bicepparam`.
+5. Meta app → WhatsApp → Configuration: webhook `https://<function-app>.azurewebsites.net/api/whatsapp/webhook`
+   with the same verify token, subscribed to **messages**. Connecting, STOP and START all depend on it.
+
+Problems show up in `whatsapp_deliveries.error` and in the `whatsappMorning` logs.
+
 ## 6. Backup & recovery
 
 - **PostgreSQL**: automated backups (7 days dev / 35 days prod, geo-redundant in prod).

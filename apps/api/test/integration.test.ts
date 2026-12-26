@@ -61,6 +61,21 @@ describe.skipIf(!up)('API integration', () => {
     expect(again.body.data.preferences.dashboardLayout.length).toBeGreaterThan(5);
   });
 
+  it('previews the WhatsApp good morning message and guards its settings', async () => {
+    await bob('POST', '/tasks', { title: `Pay rent ${run}`, dueAt: atLocalTime(today, '23:30', TZ).toISOString() });
+    const preview = await bob('GET', '/whatsapp/preview');
+    expect(preview.status).toBe(200);
+    expect(preview.body.data.text).toContain('Good morning, ');
+    expect(preview.body.data.text).toContain(`Pay rent ${run}`);
+    expect(preview.body.data.text).toContain('https://www.dayvune.com/');
+    const status = await bob('GET', '/whatsapp');
+    expect(status.body.data).toMatchObject({ entitled: false, connected: false });
+    expect([403, 503]).toContain((await bob('POST', '/whatsapp/link', {})).status); // free plan, or not configured
+    expect((await bob('PUT', '/whatsapp', { enabled: true })).status).toBe(404);
+    const unsigned = await fetch(`${API}/whatsapp/webhook`, { method: 'POST', body: '{}' });
+    expect([400, 503]).toContain(unsigned.status);
+  });
+
   it('creates, edits, expands and deletes calendar events with conflict detection', async () => {
     const start = atLocalTime(today, '10:00', TZ).toISOString();
     const end = atLocalTime(today, '11:00', TZ).toISOString();
