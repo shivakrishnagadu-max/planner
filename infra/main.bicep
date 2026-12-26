@@ -148,13 +148,13 @@ resource pg 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
   name: pgServerName
   location: computeLocation
   tags: tags
-  sku: isProd ? { name: 'Standard_D2ds_v5', tier: 'GeneralPurpose' } : { name: pgDevSku, tier: 'Burstable' }
+  sku: { name: pgDevSku, tier: 'Burstable' } // Lean launch size for dev and prod; scale up when paying-user load requires it
   properties: {
     version: '17'
     availabilityZone: empty(pgAvailabilityZone) ? null : pgAvailabilityZone
     storage: { storageSizeGB: isProd ? 64 : 32, autoGrow: 'Enabled' }
-    backup: { backupRetentionDays: isProd ? 35 : 7, geoRedundantBackup: isProd ? 'Enabled' : 'Disabled' }
-    highAvailability: { mode: isProd ? 'ZoneRedundant' : 'Disabled' }
+    backup: { backupRetentionDays: 7, geoRedundantBackup: isProd ? 'Enabled' : 'Disabled' }
+    highAvailability: { mode: 'Disabled' } // Enable zone-redundant HA when revenue/load justifies the standby cost
     authConfig: { activeDirectoryAuth: 'Enabled', passwordAuth: 'Disabled', tenantId: subscription().tenantId }
     network: { publicNetworkAccess: 'Enabled' }
   }
