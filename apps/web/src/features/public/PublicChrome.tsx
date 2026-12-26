@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, Sunrise } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 export const OPERATOR_NAME = "Dayvune";
