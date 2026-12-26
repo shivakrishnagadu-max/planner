@@ -124,9 +124,9 @@ export function AssistantPanel() {
           >
             <header className="hero-gradient flex items-center justify-between px-5 py-4 text-white">
               <div className="flex items-center gap-2.5">
-                <Sparkles className="h-5 w-5" />
+                <img src="/mascot.svg" alt="Vune" className="h-11 w-11 rounded-full bg-white object-contain" />
                 <div>
-                  <p className="font-display font-bold [text-shadow:0_1px_2px_rgba(0,0,0,.2)]">Your assistant</p>
+                  <p className="font-display font-bold [text-shadow:0_1px_2px_rgba(0,0,0,.2)]">Vune · your assistant</p>
                   <p className="text-[11px] opacity-90">{me.data?.capabilities.ai ? 'Azure OpenAI' : 'Offline parser'} · {engine === 'azure' ? 'Azure Speech' : engine === 'browser' ? 'Browser voice' : 'Text only'}</p>
                 </div>
               </div>
@@ -138,6 +138,7 @@ export function AssistantPanel() {
             <div className="scroll-thin flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
               {msgs.length === 0 && (
                 <div className="py-4 text-center">
+                  <img src="/mascot.svg" alt="Vune, the Dayvune bird" className="mx-auto mb-2 h-24 w-24 object-contain" />
                   <p className="font-display text-lg font-bold">Hi {me.data?.profile.displayName ?? 'there'} 👋</p>
                   <p className="mt-1 text-sm text-muted">Tap the mic or type. I'll always ask before saving anything important.</p>
                   <div className="mt-4 flex flex-wrap justify-center gap-2">

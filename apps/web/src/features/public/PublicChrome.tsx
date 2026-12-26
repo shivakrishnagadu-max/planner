@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router";
-import { ArrowRight, Check, Sunrise } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 export const OPERATOR_NAME = "Dayvune";
@@ -14,14 +14,11 @@ export function DayvuneMark({ compact = false }: { compact?: boolean }) {
       className="inline-flex items-center gap-2.5 rounded-xl"
       aria-label="Dayvune home"
     >
-      <span className="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-2xl bg-[#1d2944] text-amber-300 shadow-sm">
-        <Sunrise className="h-6 w-6" aria-hidden />
-        <span className="absolute bottom-1.5 flex gap-1" aria-hidden>
-          <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
-          <span className="h-1.5 w-1.5 rounded-full bg-orange-400" />
-          <span className="h-1.5 w-1.5 rounded-full bg-teal-300" />
-        </span>
-      </span>
+      <img
+        src="/mascot.svg"
+        alt="Vune, the Dayvune bird"
+        className="h-11 w-11 shrink-0 object-contain"
+      />
       {!compact && (
         <span className="leading-none">
           <span className="block font-display text-xl font-extrabold tracking-tight text-[#1d2944]">
