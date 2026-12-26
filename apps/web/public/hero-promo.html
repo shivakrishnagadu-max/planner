@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dayvune — 15s Promo Video Showcase</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* 1. Strict viewport lock */
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #eef4fa;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #16233b;
+      user-select: none;
+    }
+
+    /* 2. Locked 16:9 video frame */
+    #stage {
+      position: relative;
+      width: min(94vw, 960px);
+      height: min(82vh, 540px);
+      border-radius: 20px;
+      overflow: hidden;
+      background: linear-gradient(135deg, #fffdf7 0%, #f3f7fc 60%, #e7f0fb 100%);
+      box-shadow: 0 20px 60px rgba(24, 42, 74, 0.12);
+    }
+
+    /* 3. Top progress bar container */
+    #progressContainer {
+      position: absolute;
+      top: 14px;
+      left: 20px;
+      right: 20px;
+      z-index: 50;
+      display: flex;
+      gap: 6px;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .prog-track {
+      flex: 1;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(22, 35, 59, 0.12);
+      overflow: hidden;
+    }
+    .prog-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: #16233b;
+    }
+
+    /* 4. Every scene strictly locked with zero vertical transform */
+    .scene {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 48px 36px 28px 36px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.45s ease;
+      transform: none !important;
+    }
+    .scene.active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    /* Confirm button pulse */
+    @keyframes confirmPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(37, 89, 167, 0.45);
+      }
+      50% {
+        box-shadow: 0 0 0 8px rgba(37, 89, 167, 0);
+      }
+    }
+    .scene.active .pulse-confirm {
+      animation: confirmPulse 1.6s ease-in-out infinite;
+    }
+
+    /* Ring animation for Plate */
+    .ring-progress {
+      transition: stroke-dashoffset 1.1s ease-out;
+    }
+
+    /* 6. Bottom playback controls pill */
+    #controlsBar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      transition: opacity 0.25s ease;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 16:9 Stage -->
+  <div id="stage">
+    <!-- Top Progress Bar (5 segments, 4px tall) -->
+    <div id="progressContainer">
+      <div class="prog-track"><div id="prog-0" class="prog-fill"></div></div>
+      <div class="prog-track"><div id="prog-1" class="prog-fill"></div></div>
+      <div class="prog-track"><div id="prog-2" class="prog-fill"></div></div>
+      <div class="prog-track"><div id="prog-3" class="prog-fill"></div></div>
+      <div class="prog-track"><div id="prog-4" class="prog-fill"></div></div>
+    </div>
+
+    <!-- Subtle Brand Badge -->
+    <div style="position:absolute; top:26px; left:24px; z-index:40; display:flex; align-items:center; gap:7px; opacity:0.85;">
+      <div style="width:22px; height:22px; border-radius:6px; background:linear-gradient(135deg,#2563eb,#6366f1); display:flex; align-items:center; justify-content:center;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5">
+          <circle cx="12" cy="12" r="7"></circle>
+          <circle cx="12" cy="12" r="2.2" fill="#fff"></circle>
+        </svg>
+      </div>
+      <span style="font-size:13px; font-weight:800; color:#16233b; letter-spacing:-0.02em;">dayvune</span>
+    </div>
+
+    <!-- SCENE 1 (0–3s): Hero Hook -->
+    <section id="scene-0" class="scene active text-center">
+      <div class="max-w-xl mx-auto">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/90 border border-slate-200 text-xs font-semibold text-blue-700 mb-5 shadow-sm">
+          <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+          Dayvune · Calm Daily Planner
+        </div>
+        <h1 class="text-4xl sm:text-5xl font-black tracking-tight text-[#14213d] leading-tight">
+          Plan the way life<br />actually works.
+        </h1>
+        <p class="mt-4 text-base sm:text-lg text-slate-600 font-medium">
+          Proven ideas from famous books. Assisted by AI.
+        </p>
+      </div>
+    </section>
+
+    <!-- SCENE 2 (3–6s): AI Assistant -->
+    <section id="scene-1" class="scene">
+      <div class="w-full max-w-md bg-white/95 rounded-2xl border border-slate-200/80 shadow-lg p-5">
+        <div class="flex justify-end mb-3.5">
+          <div class="bg-[#2559a7] text-white text-sm font-medium px-4 py-2 rounded-2xl rounded-br-sm shadow-sm">
+            Remind me to take my tablet at 9 PM
+          </div>
+        </div>
+        <div class="bg-slate-50/70 rounded-xl border border-slate-200 p-4">
+          <p class="text-sm font-semibold text-slate-800 mb-2.5">Shall I save this?</p>
+          <div class="bg-[#fff8f1] border border-orange-100 rounded-lg px-3 py-2.5 mb-3 text-xs text-slate-700">
+            <div class="font-extrabold text-[#2559a7] uppercase tracking-wider text-[10px] mb-1">Create Reminder</div>
+            <div><span class="text-slate-500">When:</span> <strong class="text-slate-900">Sat 26 Dec, 9:00 pm</strong></div>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <button type="button" class="pulse-confirm bg-[#2559a7] text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-lg shadow-sm">
+              ✓ Confirm
+            </button>
+            <button type="button" class="bg-white border border-slate-200 text-slate-700 text-xs sm:text-sm font-semibold px-4 py-2 rounded-lg">
+              Cancel
+            </button>
+          </div>
+        </div>
+      </div>
+      <p class="mt-5 text-base sm:text-xl font-bold text-[#14213d] text-center">
+        Just speak or type. It confirms before saving.
+      </p>
+    </section>
+
+    <!-- SCENE 3 (6–9s): Focus Zone -->
+    <section id="scene-2" class="scene">
+      <div class="w-full max-w-2xl bg-white/95 rounded-2xl border border-slate-200/80 shadow-lg p-5">
+        <div class="flex items-center justify-between bg-blue-50/70 border border-blue-200 rounded-xl px-4 py-2.5 mb-4">
+          <div class="flex items-center gap-2.5">
+            <span class="w-3.5 h-3.5 rounded-full border-4 border-blue-600 bg-white"></span>
+            <span class="text-sm font-bold text-slate-800">Prepare the Report</span>
+          </div>
+          <span class="text-purple-500 text-sm">★</span>
+        </div>
+
+        <div class="grid grid-cols-5 gap-2 sm:gap-2.5 mb-4">
+          <div class="rounded-xl border-2 border-[#f26449] bg-[#fff5f2] p-2 text-center shadow-sm">
+            <div class="text-2xl mb-1">🍅</div>
+            <div class="text-[11px] font-extrabold text-[#14213d]">Pomodoro</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-2 text-center">
+            <div class="text-2xl mb-1">🕯️</div>
+            <div class="text-[11px] font-bold text-slate-700">Candle</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-2 text-center">
+            <div class="text-2xl mb-1">⏳</div>
+            <div class="text-[11px] font-bold text-slate-700">Hourglass</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-2 text-center">
+            <div class="text-2xl mb-1">🪴</div>
+            <div class="text-[11px] font-bold text-slate-700">Plant</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-2 text-center">
+            <div class="text-2xl mb-1">🌅</div>
+            <div class="text-[11px] font-bold text-slate-700">Sunset</div>
+          </div>
+        </div>
+
+        <div class="w-full bg-[#f26449] text-white font-bold text-sm py-2.5 rounded-xl text-center shadow-sm">
+          ▶ Start pomodoro · Prepare the Report
+        </div>
+      </div>
+      <p class="mt-5 text-base sm:text-xl font-bold text-[#14213d] text-center">
+        One task. Proven focus timers.
+      </p>
+    </section>
+
+    <!-- SCENE 4 (9–12s): Today's Plate -->
+    <section id="scene-3" class="scene">
+      <div class="w-full max-w-xl bg-white/95 rounded-2xl border border-slate-200/80 shadow-lg p-5 sm:p-6">
+        <div class="text-sm font-extrabold text-[#14213d] mb-4">Today's plate</div>
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-6">
+          <!-- Calorie Ring -->
+          <div class="relative w-36 h-36 sm:w-40 sm:h-40 flex items-center justify-center shrink-0">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 180 180">
+              <circle cx="90" cy="90" r="74" fill="#f8fafc" stroke="#cbd5e1" stroke-width="18"></circle>
+              <circle id="calorieRing" class="ring-progress" cx="90" cy="90" r="74" fill="none" stroke="#f4b958" stroke-width="18" stroke-linecap="round" stroke-dasharray="465" stroke-dashoffset="465"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span class="text-2xl font-black text-[#14213d] leading-none">952</span>
+              <span class="text-[11px] text-slate-500 mt-0.5">of 1,350 kcal</span>
+              <span class="text-[11px] font-bold text-emerald-600">398 left</span>
+            </div>
+          </div>
+
+          <!-- 3 Bowl Circles -->
+          <div class="flex sm:flex-col gap-3">
+            <div class="flex items-center gap-2.5">
+              <div class="w-12 h-12 rounded-full border-4 border-slate-300 bg-amber-100 flex items-center justify-center text-[10px] font-extrabold text-slate-900 leading-tight text-center">26<br>/80g</div>
+              <span class="text-xs font-bold text-slate-700">Protein</span>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <div class="w-12 h-12 rounded-full border-4 border-slate-300 bg-emerald-100 flex items-center justify-center text-[10px] font-extrabold text-slate-900 leading-tight text-center">12<br>/20g</div>
+              <span class="text-xs font-bold text-slate-700">Fibre</span>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <div class="w-12 h-12 rounded-full border-4 border-slate-300 bg-sky-100 flex items-center justify-center text-[10px] font-extrabold text-slate-900 leading-tight text-center">2.0<br>/2.8L</div>
+              <span class="text-xs font-bold text-slate-700">Water</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="mt-5 text-base sm:text-xl font-bold text-[#14213d] text-center">
+        Track your day without guilt.
+      </p>
+    </section>
+
+    <!-- SCENE 5 (12–15s): Money Jar & Outro (Compact, max-height well under 360px) -->
+    <section id="scene-4" class="scene">
+      <div class="w-full max-w-2xl bg-[#fffaf0] border border-amber-200/80 rounded-2xl shadow-lg px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-6" style="max-height: 290px;">
+        <!-- Left: Small Illustrated Jar (max-height 130px) -->
+        <div class="flex items-center gap-4 shrink-0">
+          <div style="position:relative; width:88px; height:118px; border:3px solid #cbd5e1; border-radius:12px 12px 24px 24px; background:rgba(255,255,255,0.85); display:flex; align-items:flex-end; justify-content:center; padding:6px; box-sizing:border-box;">
+            <div style="position:absolute; top:-7px; left:50%; transform:translateX(-50%); width:58px; height:12px; background:#2563eb; border-radius:4px;"></div>
+            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:4px; width:100%;">
+              <span style="width:18px; height:18px; border-radius:50%; background:linear-gradient(135deg,#fde047,#eab308); display:block; margin:auto;"></span>
+              <span style="width:18px; height:18px; border-radius:50%; background:linear-gradient(135deg,#fde047,#eab308); display:block; margin:auto;"></span>
+              <span style="width:18px; height:18px; border-radius:50%; background:linear-gradient(135deg,#fde047,#eab308); display:block; margin:auto;"></span>
+              <span style="width:18px; height:18px; border-radius:50%; background:linear-gradient(135deg,#fde047,#eab308); display:block; margin:auto;"></span>
+              <span style="width:18px; height:18px; border-radius:50%; background:linear-gradient(135deg,#fde047,#eab308); display:block; margin:auto;"></span>
+              <span style="width:18px; height:18px; border-radius:50%; background:linear-gradient(135deg,#fde047,#eab308); display:block; margin:auto;"></span>
+              <span style="width:18px; height:18px; border-radius:50%; background:linear-gradient(135deg,#fde047,#eab308); display:block; margin:auto;"></span>
+              <span style="width:18px; height:18px; border-radius:50%; background:linear-gradient(135deg,#fde047,#eab308); display:block; margin:auto;"></span>
+              <span style="width:18px; height:18px; border-radius:50%; background:linear-gradient(135deg,#fde047,#eab308); display:block; margin:auto;"></span>
+            </div>
+          </div>
+          <div>
+            <div class="text-3xl font-black text-[#14213d] leading-none">4,100</div>
+            <div class="text-xs font-bold text-slate-600 mt-1">still in the jar</div>
+            <div class="text-[11px] font-medium text-slate-500 mt-1">Spent 900 of 5,000</div>
+          </div>
+        </div>
+
+        <!-- Right: 4 Compact Circular Spending Bubbles -->
+        <div class="grid grid-cols-4 gap-2.5 sm:gap-3">
+          <div class="w-16 h-16 sm:w-[74px] sm:h-[74px] rounded-full bg-amber-400 text-slate-900 shadow-md flex flex-col items-center justify-center text-center leading-tight">
+            <span class="text-[10px] font-bold">Shopping</span>
+            <span class="text-xs font-black">300</span>
+          </div>
+          <div class="w-16 h-16 sm:w-[74px] sm:h-[74px] rounded-full bg-indigo-500 text-white shadow-md flex flex-col items-center justify-center text-center leading-tight">
+            <span class="text-[10px] font-bold">Transport</span>
+            <span class="text-xs font-black">200</span>
+          </div>
+          <div class="w-16 h-16 sm:w-[74px] sm:h-[74px] rounded-full bg-teal-500 text-white shadow-md flex flex-col items-center justify-center text-center leading-tight">
+            <span class="text-[10px] font-bold">Food</span>
+            <span class="text-xs font-black">200</span>
+          </div>
+          <div class="w-16 h-16 sm:w-[74px] sm:h-[74px] rounded-full bg-pink-500 text-white shadow-md flex flex-col items-center justify-center text-center leading-tight">
+            <span class="text-[10px] font-bold">Kids</span>
+            <span class="text-xs font-black">200</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Single clean outro line below -->
+      <p class="mt-6 text-base sm:text-xl font-extrabold text-[#14213d] text-center tracking-tight">
+        Your whole day in one calm place · <span class="text-blue-700">dayvune.com</span>
+      </p>
+    </section>
+  </div>
+
+  <!-- Fixed Bottom Playback Controls Pill -->
+  <div id="controlsBar" style="display:none" class="flex items-center gap-1.5 bg-white/90 backdrop-blur-md border border-slate-200 shadow-lg rounded-full px-3 py-1.5">
+    <button id="btnPlayPause" type="button" class="px-3 py-1 rounded-full text-xs font-bold text-slate-800 hover:bg-slate-100">
+      ⏸ Pause
+    </button>
+    <div class="w-px h-4 bg-slate-200"></div>
+    <button id="btnRestart" type="button" class="px-3 py-1 rounded-full text-xs font-bold text-slate-800 hover:bg-slate-100">
+      ↺ Restart
+    </button>
+    <div class="w-px h-4 bg-slate-200"></div>
+    <span id="timeLabel" class="text-xs font-semibold text-slate-500 px-1.5 tabular-nums">0.0 / 15.0s</span>
+    <div class="w-px h-4 bg-slate-200"></div>
+    <button id="btnHideUI" type="button" class="px-3 py-1 rounded-full text-xs font-bold text-blue-700 hover:bg-blue-50">
+      Hide UI
+    </button>
+  </div>
+
+  <!-- Restore button when UI is hidden -->
+  <button id="btnShowUI" type="button" style="display:none; position:fixed; bottom:14px; right:16px; z-index:101;" class="hidden px-3 py-1 rounded-full bg-slate-900/20 hover:bg-slate-900/75 text-white text-xs font-semibold backdrop-blur-sm">
+    Show UI
+  </button>
+
+  <script>
+    (function () {
+      const SCENE_DURATION = 3000;
+      const TOTAL_SCENES = 5;
+      const TOTAL_DURATION = SCENE_DURATION * TOTAL_SCENES;
+
+      let elapsed = 0;
+      let isPlaying = true;
+      let lastTime = null;
+      let currentScene = -1;
+
+      const scenes = Array.from({ length: TOTAL_SCENES }, (_, i) => document.getElementById(`scene-${i}`));
+      const progs = Array.from({ length: TOTAL_SCENES }, (_, i) => document.getElementById(`prog-${i}`));
+      const calorieRing = document.getElementById('calorieRing');
+
+      const btnPlayPause = document.getElementById('btnPlayPause');
+      const btnRestart = document.getElementById('btnRestart');
+      const btnHideUI = document.getElementById('btnHideUI');
+      const btnShowUI = document.getElementById('btnShowUI');
+      const controlsBar = document.getElementById('controlsBar');
+      const progressContainer = document.getElementById('progressContainer');
+      const timeLabel = document.getElementById('timeLabel');
+
+      function showScene(idx) {
+        if (idx === currentScene) return;
+        scenes.forEach((s, i) => s.classList.toggle('active', i === idx));
+        currentScene = idx;
+
+        if (idx === 3) {
+          calorieRing.style.strokeDashoffset = '465';
+          setTimeout(() => { calorieRing.style.strokeDashoffset = '137'; }, 80);
+        }
+      }
+
+      function updateProgress(ms) {
+        for (let i = 0; i < TOTAL_SCENES; i++) {
+          const pct = Math.max(0, Math.min(100, ((ms - i * SCENE_DURATION) / SCENE_DURATION) * 100));
+          progs[i].style.width = `${pct}%`;
+        }
+        timeLabel.textContent = `${(ms / 1000).toFixed(1)} / 15.0s`;
+      }
+
+      function loop(ts) {
+        if (lastTime === null) lastTime = ts;
+        const dt = ts - lastTime;
+        lastTime = ts;
+
+        if (isPlaying) {
+          elapsed = (elapsed + dt) % TOTAL_DURATION;
+          showScene(Math.floor(elapsed / SCENE_DURATION));
+          updateProgress(elapsed);
+        }
+        requestAnimationFrame(loop);
+      }
+
+      btnPlayPause.addEventListener('click', () => {
+        isPlaying = !isPlaying;
+        btnPlayPause.textContent = isPlaying ? '⏸ Pause' : '▶ Play';
+      });
+
+      btnRestart.addEventListener('click', () => {
+        elapsed = 0;
+        currentScene = -1;
+        showScene(0);
+        updateProgress(0);
+        if (!isPlaying) {
+          isPlaying = true;
+          btnPlayPause.textContent = '⏸ Pause';
+        }
+      });
+
+      btnHideUI.addEventListener('click', () => {
+        controlsBar.style.opacity = '0';
+        controlsBar.style.pointerEvents = 'none';
+        progressContainer.style.opacity = '0';
+        btnShowUI.classList.remove('hidden');
+      });
+
+      btnShowUI.addEventListener('click', () => {
+        controlsBar.style.opacity = '1';
+        controlsBar.style.pointerEvents = 'auto';
+        progressContainer.style.opacity = '1';
+        btnShowUI.classList.add('hidden');
+      });
+
+      window.addEventListener('load', () => {
+        showScene(0);
+        updateProgress(0);
+        requestAnimationFrame(loop);
+      });
+    })();
+  </script>
+</body>
+</html>

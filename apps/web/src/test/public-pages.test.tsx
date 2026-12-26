@@ -15,7 +15,7 @@ describe("public Dayvune pages", () => {
 
     expect(
       screen.getByRole("heading", {
-        name: "Your second life, planned day by day.",
+        name: "The planner that plans with you, like a friend.",
       }),
     ).toBeInTheDocument();
     expect(
@@ -35,15 +35,14 @@ describe("public Dayvune pages", () => {
     ).toHaveAttribute("href", "/shipping");
   });
 
-  it("shows Dayvune pricing plans", () => {
+  it("keeps prices as TODO placeholders", () => {
     render(
       <MemoryRouter>
         <PricingPage />
       </MemoryRouter>,
     );
-    expect(screen.getByText("₹99/year")).toBeInTheDocument();
-    expect(screen.getByText("₹299/year")).toBeInTheDocument();
-    expect(screen.getByText("₹499/year")).toBeInTheDocument();
+    expect(screen.getByText("[TODO: Free price]")).toBeInTheDocument();
+    expect(screen.getByText("[TODO: Premium price]")).toBeInTheDocument();
   });
 
   it("states digital delivery clearly", () => {

@@ -41,7 +41,7 @@ export function SignInPage() {
         <form onSubmit={submit} className="flex flex-col gap-4 p-6">
           <div>
             <h1 className="text-2xl font-extrabold">Welcome to Dayvune</h1>
-            <p className="mt-1 text-sm text-muted">Your second life, planned day by day.</p>
+            <p className="mt-1 text-sm text-muted">The planner that plans with you, like a friend.</p>
           </div>
           {mode === 'dev' ? (
             <>

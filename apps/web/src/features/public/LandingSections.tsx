@@ -245,7 +245,7 @@ export default function LandingSections() {
           <FeatureRow
             icon={HeartPulse}
             eyebrow="Track without guilt"
-            title="Diyas, not streaks. A thali, not a scolding."
+            title="Habits without streaks. Food without scolding."
             visual={
               <div className="rounded-[1.75rem] border border-teal-900/10 bg-[#eefaf6] p-5 shadow-sm sm:p-6">
                 <div className="flex items-center justify-between">
@@ -279,11 +279,11 @@ export default function LandingSections() {
                   </span>
                   <div>
                     <p className="font-display font-extrabold text-[#1d2944]">
-                      Today’s thali
+                      Today’s plate
                     </p>
                     <p className="mt-1 text-sm leading-6 text-[#55627f]">
-                      Calories on the plate; protein, fibre and water in the
-                      katoris. Indian foods in household portions.
+                      Calories on the plate; protein, fibre and water around it.
+                      Everyday foods in household portions.
                     </p>
                   </div>
                 </div>
@@ -295,8 +295,8 @@ export default function LandingSections() {
               week as dots, with a gentle “Back at it today?” after a miss.
             </p>
             <p>
-              Food can be logged from your foods, common Indian foods, or a
-              description like “2 rotis, a bowl of dal and curd” — with numbers
+              Food can be logged from your foods, common foods, or a
+              description like “rice, lentils and yogurt” — with numbers
               you can check before saving.
             </p>
           </FeatureRow>
@@ -440,9 +440,8 @@ export default function LandingSections() {
             eyebrow="Pricing"
             title="Start free. Upgrade when it earns its place."
           >
-            Founding customers pay ₹99 for the first year. Base is ₹299/year,
-            and AI Premium is ₹499/year. Daily WhatsApp reminders are included
-            with paid plans.
+            Prices are being finalised, so the amounts below are clearly marked
+            placeholders — not invented prices.
           </SectionHeading>
           <div className="mt-10">
             <PricingCards compact />
@@ -474,7 +473,7 @@ export default function LandingSections() {
               },
               {
                 q: "What happens to my private journal and photos?",
-                a: "Your account is protected by Microsoft Entra External ID. Photos are stored privately, data export is built in, and full account deletion is available. Read the Privacy page for how Dayvune handles your information.",
+                a: "Your account is protected by Microsoft Entra External ID. Photos are stored privately, data export is built in, and full account deletion is available. Read the Privacy page for the current placeholder policy that will be finalised before paid launch.",
               },
               {
                 q: "Is it made for Indian food and rupees?",
@@ -482,7 +481,7 @@ export default function LandingSections() {
               },
               {
                 q: "Can I cancel Premium anytime?",
-                a: "Yes. You can cancel renewal anytime; paid access continues until the end of the paid year. Refund terms are on the Refunds page.",
+                a: "Yes. Premium is designed to be cancellable anytime. The final cancellation steps, access end date and refund window will be confirmed on the Pricing and Refunds pages before payments go live.",
               },
               {
                 q: "Will missing a day break a streak?",
