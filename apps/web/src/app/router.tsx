@@ -61,7 +61,11 @@ function storedReturnTo() {
 
 function HomeGate() {
   const { ready, signedIn } = useAuth();
+  const location = useLocation();
   if (!ready) return <AuthLoading />;
+  // Entra returns cancelled sign-in/sign-up (Back button) to the origin with an error.
+  // Send the user back to the login choices instead of the landing page.
+  if (!signedIn && /(?:[?#&])error=/.test(`${location.search}${location.hash}`)) return <Navigate to="/login" replace />;
   if (signedIn) return <Navigate to={storedReturnTo()} replace />;
   return <LandingPage />;
 }
