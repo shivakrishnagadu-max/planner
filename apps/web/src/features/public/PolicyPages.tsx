@@ -62,7 +62,7 @@ export function PricingPage() {
   return (
     <PolicyPage
       title="Pricing"
-      intro="Dayvune is a digital service. Start free, and upgrade to Premium only when the final price and features are published here."
+      intro="Dayvune is a digital service. Start free, choose Founding or Base for daily WhatsApp reminders, or AI Premium for AI and extra features."
     >
       <PricingCards />
       <Section title="Digital delivery">
@@ -81,11 +81,13 @@ export function PricingPage() {
       <Section title="Billing and cancellation">
         <Bullets
           items={[
-            "[TODO: Premium price, currency, taxes and billing period]",
-            "[TODO: payment methods accepted through Razorpay]",
-            "Cancel Premium anytime: [TODO: exact cancellation steps]",
-            "[TODO: when access ends after cancellation]",
-            "[TODO: renewal notice and failed-payment process]",
+            "Founding: ₹99 for the first year, for the first 500 paying customers",
+            "Base: ₹299/year after the founding offer",
+            "AI Premium: ₹499/year for AI assistant and extra features",
+            "Daily WhatsApp reminder is included with paid plans for customers who opt in with a mobile number",
+            "Prices are in Indian rupees (INR). Taxes, if applicable, will be shown at checkout",
+            "Payments are processed through Razorpay using the payment methods shown at checkout",
+            "Cancel renewal anytime; paid access continues until the end of the paid year",
           ]}
         />
       </Section>

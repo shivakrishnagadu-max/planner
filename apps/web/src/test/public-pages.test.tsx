@@ -35,14 +35,15 @@ describe("public Dayvune pages", () => {
     ).toHaveAttribute("href", "/shipping");
   });
 
-  it("keeps prices as TODO placeholders", () => {
+  it("shows Dayvune pricing plans", () => {
     render(
       <MemoryRouter>
         <PricingPage />
       </MemoryRouter>,
     );
-    expect(screen.getByText("[TODO: Free price]")).toBeInTheDocument();
-    expect(screen.getByText("[TODO: Premium price]")).toBeInTheDocument();
+    expect(screen.getByText("₹99/year")).toBeInTheDocument();
+    expect(screen.getByText("₹299/year")).toBeInTheDocument();
+    expect(screen.getByText("₹499/year")).toBeInTheDocument();
   });
 
   it("states digital delivery clearly", () => {

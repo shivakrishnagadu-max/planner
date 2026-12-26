@@ -440,8 +440,9 @@ export default function LandingSections() {
             eyebrow="Pricing"
             title="Start free. Upgrade when it earns its place."
           >
-            Prices are being finalised, so the amounts below are clearly marked
-            placeholders — not invented prices.
+            Founding customers pay ₹99 for the first year. Base is ₹299/year,
+            and AI Premium is ₹499/year. Daily WhatsApp reminders are included
+            with paid plans.
           </SectionHeading>
           <div className="mt-10">
             <PricingCards compact />
@@ -481,7 +482,7 @@ export default function LandingSections() {
               },
               {
                 q: "Can I cancel Premium anytime?",
-                a: "Yes. Premium is designed to be cancellable anytime. The final cancellation steps, access end date and refund window will be confirmed on the Pricing and Refunds pages before payments go live.",
+                a: "Yes. You can cancel renewal anytime; paid access continues until the end of the paid year. Refund terms are on the Refunds page.",
               },
               {
                 q: "Will missing a day break a streak?",

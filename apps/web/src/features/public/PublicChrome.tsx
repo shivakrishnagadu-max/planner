@@ -166,7 +166,7 @@ export function PricingCards({ compact = false }: { compact?: boolean }) {
   const plans = [
     {
       name: "Free",
-      price: "[TODO: Free price]",
+      price: "₹0",
       note: "Start planning your day without paying first.",
       features: [
         "Today, Plan, Track, Money and Journal",
@@ -178,24 +178,50 @@ export function PricingCards({ compact = false }: { compact?: boolean }) {
       featured: false,
     },
     {
-      name: "Premium",
-      price: "[TODO: Premium price]",
-      note: "[TODO: billing period and renewal terms]",
+      name: "Founding",
+      price: "₹99/year",
+      note: "For the first 500 paying customers. Daily WhatsApp reminder included.",
       features: [
         "Everything in Free",
-        "[TODO: confirm Premium-only features before launch]",
-        "Cancel Premium anytime",
+        "Daily WhatsApp reminder",
+        "Founding-customer price for the first year",
         "Digital access activated online after payment",
       ],
       cta: "Start free",
+      featured: false,
+    },
+    {
+      name: "Base",
+      price: "₹299/year",
+      note: "After the first 500 founding customers. Daily WhatsApp reminder included.",
+      features: [
+        "Everything in Free",
+        "Daily WhatsApp reminder",
+        "Full planner access for one year",
+        "Cancel renewal anytime",
+      ],
+      cta: "Start free",
       featured: true,
+    },
+    {
+      name: "AI Premium",
+      price: "₹499/year",
+      note: "AI assistant and extra features, with daily WhatsApp reminder included.",
+      features: [
+        "Everything in Base",
+        "AI assistant and Plan My Day",
+        "Extra premium features as they launch",
+        "Daily WhatsApp reminder",
+      ],
+      cta: "Start free",
+      featured: false,
     },
   ];
   return (
     <div
       className={cn(
-        "grid gap-5 md:grid-cols-2",
-        compact && "mx-auto max-w-4xl",
+        "grid gap-5 md:grid-cols-2 xl:grid-cols-4",
+        compact && "mx-auto max-w-7xl",
       )}
     >
       {plans.map((plan) => (
@@ -214,7 +240,7 @@ export function PricingCards({ compact = false }: { compact?: boolean }) {
             </h3>
             {plan.featured && (
               <span className="rounded-full bg-amber-300 px-3 py-1 text-xs font-extrabold text-[#1d2944]">
-                Premium
+                Popular
               </span>
             )}
           </div>
