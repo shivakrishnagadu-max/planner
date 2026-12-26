@@ -1,11 +1,15 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import {
+  CONTACT_EMAIL,
+  OPERATOR_NAME,
   PricingCards,
   PublicShell,
-  TODO_CONTACT_EMAIL,
-  TODO_LEGAL_NAME,
 } from "./PublicChrome";
+
+const EFFECTIVE_DATE = "26 December 2026";
+const linkClass =
+  "font-bold text-[#2a67b8] underline underline-offset-4";
 
 function PolicyPage({
   title,
@@ -26,11 +30,9 @@ function PolicyPage({
           {title}
         </h1>
         <p className="mt-5 text-lg leading-8 text-[#55627f]">{intro}</p>
-        <div className="mt-8 rounded-3xl border border-amber-300 bg-amber-50 p-5 text-sm leading-6 text-amber-950">
-          <strong>TODO before paid launch:</strong> replace every bracketed
-          placeholder on this page, confirm the final wording, and update the
-          effective date.
-        </div>
+        <p className="mt-4 text-sm font-semibold text-[#55627f]">
+          Effective date: {EFFECTIVE_DATE}
+        </p>
         <div className="prose-policy mt-10 space-y-8">{children}</div>
       </article>
     </PublicShell>
@@ -58,55 +60,69 @@ function Bullets({ items }: { items: string[] }) {
   );
 }
 
+function ContactEmail() {
+  return (
+    <a className={linkClass} href={`mailto:${CONTACT_EMAIL}`}>
+      {CONTACT_EMAIL}
+    </a>
+  );
+}
+
 export function PricingPage() {
   return (
     <PolicyPage
       title="Pricing"
-      intro="Dayvune is a digital service. Start free, choose Founding or Base for daily WhatsApp reminders, or AI Premium for AI and extra features."
+      intro="Dayvune is a digital service. Start free, choose Founding or Base for daily WhatsApp reminders when they launch, or AI Premium for AI and extra features."
     >
       <PricingCards />
-      <Section title="Digital delivery">
-        <p>
-          There is no physical shipping. Paid access is activated online for
-          your Dayvune account after successful payment. See{" "}
-          <Link
-            className="font-bold text-[#2a67b8] underline underline-offset-4"
-            to="/shipping"
-          >
-            Shipping / Digital delivery
-          </Link>
-          .
-        </p>
-      </Section>
-      <Section title="Billing and cancellation">
+      <Section title="Plans and prices">
         <Bullets
           items={[
-            "Founding: ₹99 for the first year, for the first 100 paying customers",
-            "Base: ₹299/year after the founding offer",
-            "AI Premium: ₹499/year for AI assistant and extra features",
-            "Daily WhatsApp reminder is included with paid plans for customers who opt in with a mobile number",
-            "Prices are in Indian rupees (INR). Taxes, if applicable, will be shown at checkout",
-            "Payments are processed through Razorpay using the payment methods shown at checkout",
-            "Cancel renewal anytime; paid access continues until the end of the paid year",
+            "Free: ₹0. Core planning features at no charge.",
+            "Founding: ₹99 for one year, for the first 100 paying customers.",
+            "Base: ₹299 for one year after the founding offer ends.",
+            "AI Premium: ₹499 for one year, including AI assistant and extra premium features.",
+            "Daily WhatsApp reminders are included with paid plans when the feature launches, for customers who opt in with a mobile number.",
+            "Prices are in Indian rupees (INR). The final amount payable, including taxes if applicable, is shown at Razorpay checkout before you pay.",
+          ]}
+        />
+      </Section>
+      <Section title="Digital delivery">
+        <p>
+          There is no physical shipping. Paid access is usually activated
+          immediately online for your Dayvune account after successful
+          payment. See{" "}
+          <Link className={linkClass} to="/shipping">
+            Shipping / Digital delivery
+          </Link>
+          . If access is not active within 24 hours, contact{" "}
+          <ContactEmail /> with your payment ID or order ID.
+        </p>
+      </Section>
+      <Section title="Billing, renewal and cancellation">
+        <Bullets
+          items={[
+            "Payments are processed through Razorpay using the payment methods shown at checkout.",
+            "Paid plans run for one year from activation. There is currently no auto-renewal and no automatic debit at the end of the year.",
+            "You may renew manually at any time; a manual renewal extends your plan by one year from your current expiry date.",
+            "You can stop using a paid plan at any time. Because there is no auto-renewal, simply do not renew if you do not want another year. Paid access continues until the expiry date shown in Settings.",
           ]}
         />
       </Section>
       <Section title="Refunds">
         <p>
-          Refund eligibility and timelines will be stated on the{" "}
-          <Link
-            className="font-bold text-[#2a67b8] underline underline-offset-4"
-            to="/refunds"
-          >
-            Refunds page
+          You may request a full refund within 7 days of payment. After 7
+          days, refunds are available only for duplicate charges or failed
+          activation. See the{" "}
+          <Link className={linkClass} to="/refunds">
+            Refunds and Cancellation page
           </Link>{" "}
-          before payments go live.
+          for how to request a refund.
         </p>
       </Section>
       <Section title="Operator and contact">
         <p>
-          Dayvune is operated by {TODO_LEGAL_NAME}. Questions:{" "}
-          {TODO_CONTACT_EMAIL}.
+          Dayvune is operated by {OPERATOR_NAME}. Questions: <ContactEmail />.
         </p>
       </Section>
     </PolicyPage>
@@ -117,75 +133,144 @@ export function TermsPage() {
   return (
     <PolicyPage
       title="Terms of Service"
-      intro="These placeholder terms are structured for editing before Dayvune accepts paid subscriptions."
+      intro="These terms govern your use of Dayvune, a digital personal planning service. By creating an account or using Dayvune, you agree to these terms."
     >
       <Section title="1. Operator and service">
         <p>
-          Dayvune is operated by {TODO_LEGAL_NAME}. Dayvune provides a digital
-          personal planning service at dayvune.com, including calendar, tasks,
-          habits, tracking, money records, journal features and related tools.
+          Dayvune is operated by {OPERATOR_NAME} and is available at
+          dayvune.com. Dayvune provides a digital personal planning service,
+          including calendar, tasks, goals, habits, tracking, money records,
+          journal features, reminders, AI assistance and related tools. No
+          physical goods are sold or shipped.
         </p>
         <p>
-          Effective date: [TODO: effective date]. Contact: {TODO_CONTACT_EMAIL}.
+          Effective date: {EFFECTIVE_DATE}. Contact: <ContactEmail />.
         </p>
       </Section>
-      <Section title="2. Accounts">
+      <Section title="2. Eligibility and accounts">
         <Bullets
           items={[
-            "You are responsible for keeping your sign-in credentials and devices secure.",
+            "You must be at least 18 years old to use Dayvune, or use it with the consent and supervision of a parent or legal guardian who agrees to these terms on your behalf.",
             "Provide accurate account information and keep it up to date.",
-            "[TODO: minimum age and eligibility requirements]",
-            "[TODO: account suspension and termination grounds]",
+            "You are responsible for keeping your sign-in credentials and devices secure and for activity under your account. Tell us promptly at the contact email above if you suspect unauthorised access.",
+            "One account is for one person. Do not share paid access or use another person's account without permission.",
           ]}
         />
       </Section>
-      <Section title="3. Free and Premium plans">
+      <Section title="3. Free and paid plans">
         <p>
-          Plan features, prices, billing periods, taxes, renewal and
-          cancellation terms are described on the{" "}
-          <Link
-            className="font-bold text-[#2a67b8] underline underline-offset-4"
-            to="/pricing"
-          >
+          Current plans are Free (₹0), Founding (₹99 for one year, for the
+          first 100 paying customers), Base (₹299 for one year) and AI
+          Premium (₹499 for one year), as described on the{" "}
+          <Link className={linkClass} to="/pricing">
             Pricing page
           </Link>
-          . [TODO: confirm whether prices may change and how notice will be
-          given.]
+          . Daily WhatsApp reminders are included with paid plans when the
+          feature launches, for customers who opt in with a mobile number.
+          The final amount payable is shown at Razorpay checkout before you
+          pay.
+        </p>
+        <p>
+          Paid plans run for one year from activation and do not currently
+          auto-renew. A manual renewal extends your plan by one year from
+          your current expiry date. Paid access is usually activated
+          immediately after successful payment; if it is not active within
+          24 hours, contact us with your payment ID or order ID.
+        </p>
+        <p>
+          We may change prices or plan features for future purchases. Price
+          changes will not affect a year you have already paid for. We will
+          give reasonable notice of material changes through the service,
+          email, or an update to these pages before they take effect.
         </p>
       </Section>
-      <Section title="4. Acceptable use">
+      <Section title="4. Refunds and cancellation">
+        <p>
+          You may request a full refund within 7 days of payment. After 7
+          days, refunds are available only for duplicate charges or failed
+          activation. When a refund is approved, the paid plan ends. Because
+          there is currently no auto-renewal, cancelling means simply not
+          renewing; paid access continues until its expiry date. Full
+          details are on the{" "}
+          <Link className={linkClass} to="/refunds">
+            Refunds and Cancellation page
+          </Link>
+          .
+        </p>
+      </Section>
+      <Section title="5. Acceptable use">
         <Bullets
           items={[
-            "Do not misuse, disrupt, reverse engineer or attempt unauthorised access to Dayvune.",
-            "Do not upload unlawful content or content you do not have the right to use.",
-            "[TODO: fair-use limits for AI, storage, reminders or other features]",
+            "Use Dayvune only for lawful personal planning purposes.",
+            "Do not misuse, disrupt, overload, reverse engineer or attempt unauthorised access to Dayvune or other users' accounts or data.",
+            "Do not upload unlawful, infringing or harmful content, or content you do not have the right to use.",
+            "Do not use automated tools to scrape the service, create accounts in bulk, or circumvent plan limits, payment requirements or security controls.",
+            "Fair use applies to AI requests, storage, photo uploads, reminders and other metered features. We may apply reasonable rate limits or caps, and may restrict use that is excessive, abusive or materially increases service costs beyond normal personal use.",
           ]}
         />
       </Section>
-      <Section title="5. Your content">
+      <Section title="6. Your content">
         <p>
-          You retain ownership of the content you add. [TODO: licence needed to
-          store, process, display and back up your content to provide the
-          service.]
+          You retain ownership of the content you add to Dayvune, including
+          tasks, journal entries, records and photos. You grant {OPERATOR_NAME}{" "}
+          a limited, non-exclusive licence to store, process, display, back
+          up and transmit your content only as needed to operate, secure and
+          improve the service for you, including generating summaries and
+          diary entries you request. We do not claim ownership of your
+          content and do not sell it.
         </p>
       </Section>
-      <Section title="6. Health and financial information">
+      <Section title="7. AI, health and financial information">
         <p>
-          Dayvune is a personal planning and tracking tool. It does not provide
-          medical, financial or other professional advice. [TODO: final
-          disclaimer wording.]
+          Dayvune is a personal planning and tracking tool. AI features,
+          summaries, reminders and tracking views are for general information
+          and personal organisation only. They are not medical, mental-health,
+          financial, tax, legal or other professional advice, and AI output
+          may be incomplete or incorrect. Always verify important information
+          and consult a qualified professional for medical, financial or other
+          professional decisions. Do not rely on Dayvune for emergencies or
+          time-critical medication, health or payment decisions.
         </p>
       </Section>
-      <Section title="7. Availability and liability">
+      <Section title="8. Suspension and termination">
         <p>
-          [TODO: service availability, maintenance, warranties, liability limits
-          and consumer-law wording for the operating jurisdiction.]
+          We may suspend or terminate access, with notice where reasonably
+          practicable, if you materially breach these terms, misuse the
+          service, engage in fraud or payment abuse, fail to pay amounts due,
+          or if continued access would create a security, legal or operational
+          risk. You may stop using Dayvune at any time and may export your
+          data or delete your account from within the service. Sections that
+          by their nature should survive termination, including content
+          ownership, liability limits and governing law, will continue to
+          apply.
         </p>
       </Section>
-      <Section title="8. Changes and governing law">
+      <Section title="9. Availability and liability">
         <p>
-          [TODO: how term changes will be notified.] Governing law and dispute
-          venue: [TODO: jurisdiction].
+          We work to keep Dayvune available and reliable, but the service is
+          provided on an “as available” basis. Maintenance, updates, network
+          issues and third-party outages may cause interruptions. To the
+          maximum extent permitted by applicable law, {OPERATOR_NAME} is not
+          liable for indirect, incidental or consequential loss, or for loss
+          of data, profits or goodwill arising from use of the service.
+          Nothing in these terms limits liability that cannot be limited
+          under applicable consumer or other law, and your statutory rights
+          remain unaffected. Where liability cannot be excluded but can be
+          limited, our total liability for a claim relating to a paid plan is
+          limited to the amount you paid for that plan in the 12 months
+          before the claim arose.
+        </p>
+      </Section>
+      <Section title="10. Changes and governing law">
+        <p>
+          We may update these terms from time to time. Material changes will
+          be notified through the service, by email, or by updating the
+          effective date on this page, and will apply from the stated
+          effective date. Continued use after that date means you accept the
+          updated terms. These terms are governed by the laws of India, and
+          disputes will be subject to the jurisdiction of the competent
+          courts in India, without affecting any consumer rights you have
+          under applicable law.
         </p>
       </Section>
     </PolicyPage>
@@ -196,64 +281,111 @@ export function PrivacyPage() {
   return (
     <PolicyPage
       title="Privacy Policy"
-      intro="This placeholder policy lists the privacy topics Dayvune must finalise before paid launch."
+      intro="This policy explains what information Dayvune collects, how it is used, who processes it, and the choices you have."
     >
       <Section title="1. Who operates Dayvune">
         <p>
-          Dayvune is operated by {TODO_LEGAL_NAME}. Privacy contact:{" "}
-          {TODO_CONTACT_EMAIL}. Effective date: [TODO: effective date].
+          Dayvune is operated by {OPERATOR_NAME}. Privacy contact and
+          grievance contact: <ContactEmail />. Effective date:{" "}
+          {EFFECTIVE_DATE}.
         </p>
       </Section>
-      <Section title="2. Information you provide">
+      <Section title="2. Information we collect">
         <Bullets
           items={[
-            "Account and sign-in information handled through Microsoft Entra External ID.",
-            "Planner content you add, such as tasks, calendar events, habits, health and food logs, money records, journal entries and photos.",
+            "Account and profile information, such as your name, email address and sign-in identifiers, handled through Microsoft Entra External ID and, if you choose it, Google sign-in.",
+            "Planner content you add, such as tasks, calendar events, goals, habits, mood, sleep, water, food and health logs, money records, journal entries, notes and photos.",
+            "Reminder preferences, including a mobile number and opt-in choices if you enable WhatsApp reminders when that feature launches.",
+            "Device, diagnostic and usage information needed to operate and secure the service, such as browser or device type, timestamps, error logs and feature-usage records.",
             "Support messages and contact details you send us.",
-            "[TODO: payment information handled by Razorpay and what Dayvune receives]",
+            "Payment status information from Razorpay, such as plan, amount, order ID, payment ID, payment status and expiry date. Dayvune does not receive or store your full card number, UPI PIN, net-banking credentials or other payment credentials; those are handled by Razorpay and your payment provider.",
           ]}
         />
       </Section>
       <Section title="3. How information is used">
         <Bullets
           items={[
-            "To provide, secure and improve Dayvune.",
-            "To generate your Daily Auto Diary and summaries from your records.",
-            "To process assistant requests and Plan My Day when you use those features.",
-            "[TODO: analytics, cookies, diagnostics and marketing uses, if any]",
+            "To provide, secure, maintain and improve Dayvune and your account.",
+            "To show your plans, records, summaries and Daily Auto Diary generated from your own records.",
+            "To process AI assistant, Plan My Day and voice requests when you choose to use those features.",
+            "To activate and manage paid plans, prevent duplicate or fraudulent payments, and handle refunds.",
+            "To send service messages you request or that are necessary for your account, such as sign-in, payment, renewal, security and reminder messages.",
+            "To diagnose errors, prevent abuse, and understand aggregate feature usage so the service can be improved. We do not sell your personal information or planner content, and we do not use your journal or planner content for advertising.",
           ]}
         />
       </Section>
       <Section title="4. Service providers">
         <p>
-          [TODO: list final processors and purposes, including Microsoft Azure,
-          Microsoft Entra External ID, Azure OpenAI/Speech if enabled, Razorpay,
-          email providers and analytics providers.]
+          We use trusted service providers only as needed to run Dayvune:
+        </p>
+        <Bullets
+          items={[
+            "Microsoft Azure for hosting, databases, storage, diagnostics and related infrastructure.",
+            "Microsoft Entra External ID for account sign-in and identity management.",
+            "Google for sign-in, only if you choose Continue with Google.",
+            "Razorpay for payment processing, receipts and refunds.",
+            "Azure OpenAI and Azure Speech when you use AI assistant, Plan My Day or voice features, to process the request you submit.",
+            "Meta WhatsApp Business Platform when you opt in to WhatsApp reminders, to deliver those reminders to the mobile number you provide.",
+          ]}
+        />
+        <p>
+          These providers process information under their own terms and
+          privacy commitments. We may also disclose information where required
+          by law, to protect users or the service, or as part of a business
+          transfer subject to this policy.
         </p>
       </Section>
       <Section title="5. Retention, export and deletion">
         <p>
-          Data export and full account deletion are built into Dayvune. [TODO:
-          retention periods, backup deletion timeline and legal exceptions.]
+          We keep your account and planner content while your account is
+          active so the service works for you. Data export and full account
+          deletion are built into Dayvune. When you delete your account, we
+          delete or anonymise your planner content from active systems,
+          subject to limited retention needed for legal, tax, payment,
+          security or dispute records and to removal from backups in the
+          ordinary backup cycle. Payment and transaction records may be kept
+          for as long as required for accounting, tax and fraud-prevention
+          purposes.
         </p>
       </Section>
       <Section title="6. Your choices and rights">
         <p>
-          [TODO: access, correction, export, deletion, consent withdrawal and
-          grievance process under applicable law.] Contact {TODO_CONTACT_EMAIL}.
+          You can access and correct much of your information in Dayvune,
+          export your data, delete your account, and withdraw reminder
+          opt-ins at any time. Subject to applicable law, you may also
+          request access, correction, deletion, restriction, or withdrawal of
+          consent for your personal information, and raise a privacy
+          grievance, by emailing <ContactEmail /> from your account email.
+          We will respond within a reasonable time and, where applicable law
+          sets a period, within that period. Withdrawing consent for
+          processing that is essential to the service may mean we can no
+          longer provide some or all of Dayvune to you.
         </p>
       </Section>
       <Section title="7. Security">
         <p>
-          Dayvune uses authenticated access, per-user data isolation and private
-          photo storage. [TODO: final security description without overstating
-          guarantees.]
+          Dayvune uses authenticated access, per-user data isolation, private
+          photo storage and encrypted connections. No online service can
+          guarantee absolute security, so please keep your sign-in credentials
+          and devices secure and contact us promptly if you suspect
+          unauthorised access.
         </p>
       </Section>
-      <Section title="8. Children and changes">
+      <Section title="8. Children">
         <p>
-          [TODO: children’s privacy position.] [TODO: how privacy-policy changes
-          will be notified.]
+          Dayvune is intended for users aged 18 and over, or younger users
+          with parent or legal-guardian consent and supervision. If you
+          believe a child has provided personal information without
+          appropriate consent, contact <ContactEmail /> and we will review and
+          delete it where required.
+        </p>
+      </Section>
+      <Section title="9. Changes to this policy">
+        <p>
+          We may update this policy as the service changes. Material changes
+          will be notified through the service, by email, or by updating the
+          effective date on this page. Continued use after the effective date
+          means the updated policy applies to your use from that date.
         </p>
       </Section>
     </PolicyPage>
@@ -264,50 +396,59 @@ export function RefundsPage() {
   return (
     <PolicyPage
       title="Refunds and Cancellation"
-      intro="Premium is a digital service. Final refund and cancellation terms must be confirmed here before payments go live."
+      intro="Dayvune paid plans are digital services. This page explains the 7-day refund policy, cancellation, and how approved refunds are paid."
     >
-      <Section title="Cancel Premium anytime">
+      <Section title="Cancellation">
         <p>
-          You may cancel Premium anytime using [TODO: exact cancellation steps].
-          Cancellation stops future renewal. [TODO: state whether access
-          continues until the end of the paid period.]
+          Paid plans do not currently auto-renew, so there is no automatic
+          debit to cancel. To cancel, simply do not renew: your paid access
+          continues until the expiry date shown in Settings, and then your
+          account returns to the Free plan. You may renew manually at any
+          time, and a manual renewal extends your plan by one year from your
+          current expiry date. If a refund is approved, the paid plan ends
+          when the refund is processed.
         </p>
       </Section>
       <Section title="Refund eligibility">
         <Bullets
           items={[
-            "[TODO: refund window, if any, and when it starts]",
-            "[TODO: first purchase, renewal, duplicate charge and failed activation treatment]",
-            "[TODO: partial-period refunds, if any]",
-            "[TODO: abuse or chargeback exceptions]",
+            "Full refund: request a refund within 7 days of payment and we will refund the full amount paid for that plan, no questions asked.",
+            "After 7 days: no refund, except for a duplicate charge for the same purchase or a payment that succeeded but did not activate your plan.",
+            "Duplicate charges and failed activation: contact us whenever you notice them; if verified, the duplicate or unactivated payment will be refunded in full.",
+            "The 7-day window starts on the date and time of the successful payment shown by Razorpay.",
+            "Refunds are not available for a plan that has already been refunded, or where we reasonably determine the request involves fraud, payment abuse or a chargeback for a payment already refunded.",
+            "Partial-period refunds are not offered after the 7-day window; access instead continues until expiry unless a refund exception above applies.",
           ]}
         />
       </Section>
       <Section title="How to request a refund">
         <p>
-          Email {TODO_CONTACT_EMAIL} from your account email with [TODO:
-          order/payment details required]. We will confirm the decision and
-          timeline by email.
+          Email <ContactEmail /> from your Dayvune account email with the
+          subject “Refund request”, and include your Razorpay payment ID
+          and/or order ID, the plan purchased, and the payment date. Please
+          do not email card numbers, UPI PINs, passwords or one-time codes.
+          We will confirm the decision by email, normally within 2 business
+          days during support hours (Monday to Saturday, 10am–6pm IST).
         </p>
       </Section>
       <Section title="Refund timeline and method">
         <p>
           Approved refunds are sent to the original payment method through
-          Razorpay. [TODO: processing days after approval and bank-dependent
-          timelines.]
+          Razorpay. Once approved and initiated, refunds typically reach the
+          original payment method within 5–7 business days, depending on
+          Razorpay, your bank or your payment provider. Your paid plan ends
+          when the refund is processed.
         </p>
       </Section>
       <Section title="Digital delivery">
         <p>
-          No physical product is shipped. Access is activated online after
-          payment; see{" "}
-          <Link
-            className="font-bold text-[#2a67b8] underline underline-offset-4"
-            to="/shipping"
-          >
+          No physical product is shipped. Paid access is usually activated
+          immediately online after successful payment; see{" "}
+          <Link className={linkClass} to="/shipping">
             Shipping / Digital delivery
           </Link>
-          .
+          . If access is not active within 24 hours, contact{" "}
+          <ContactEmail /> with your payment ID or order ID.
         </p>
       </Section>
     </PolicyPage>
@@ -318,23 +459,42 @@ export function ContactPage() {
   return (
     <PolicyPage
       title="Contact"
-      intro="Questions about Dayvune, billing, refunds or privacy can be sent to the contact below."
+      intro="Questions about Dayvune, billing, refunds, privacy or your account can be sent to the contact below."
     >
       <Section title="Support">
-        <p>Email: {TODO_CONTACT_EMAIL}</p>
-        <p>Support hours: [TODO: support hours and time zone]</p>
-        <p>Typical response time: [TODO: response-time commitment]</p>
+        <p>
+          Email: <ContactEmail />
+        </p>
+        <p>Support hours: Monday to Saturday, 10am–6pm IST.</p>
+        <p>Typical response time: within 2 business days.</p>
       </Section>
       <Section title="Operator">
-        <p>Dayvune is operated by {TODO_LEGAL_NAME}.</p>
-        <p>Registered address: [TODO: registered address, if required]</p>
-        <p>GSTIN: [TODO: GSTIN, if applicable]</p>
+        <p>
+          Dayvune is operated by {OPERATOR_NAME} and is provided as a digital
+          service at dayvune.com. No physical goods are sold or shipped.
+        </p>
       </Section>
       <Section title="Billing and refunds">
         <p>
-          For payment questions, include the email used for your Dayvune account
-          and [TODO: payment reference details]. Please do not email card
-          numbers, passwords or one-time codes.
+          For payment or refund questions, email from your Dayvune account
+          email and include your Razorpay payment ID and/or order ID, the
+          plan purchased and the payment date. Refund requests within 7 days
+          of payment are eligible for a full refund; see the{" "}
+          <Link className={linkClass} to="/refunds">
+            Refunds and Cancellation page
+          </Link>
+          . Please do not email card numbers, UPI PINs, passwords or
+          one-time codes.
+        </p>
+      </Section>
+      <Section title="Privacy and grievances">
+        <p>
+          For privacy requests or grievances, email <ContactEmail /> from your
+          account email describing your request. See the{" "}
+          <Link className={linkClass} to="/privacy">
+            Privacy Policy
+          </Link>{" "}
+          for how information is collected and used.
         </p>
       </Section>
     </PolicyPage>
@@ -350,34 +510,41 @@ export function ShippingPage() {
       <Section title="No physical shipping">
         <p>
           Dayvune does not ship planners, books, cards or any other physical
-          goods for Free or Premium access. There are no shipping charges,
+          goods for Free or paid access. There are no shipping charges,
           courier timelines or delivery addresses for digital access.
         </p>
       </Section>
       <Section title="Online activation">
         <p>
-          After successful payment, Premium access is activated online for the
-          Dayvune account used at checkout. [TODO: expected activation time and
-          what happens if activation is delayed.]
+          After successful payment through Razorpay, access is activated
+          online, usually immediately, for the Dayvune account used at
+          checkout and remains active until the expiry date shown in
+          Settings. Paid plans do not currently auto-renew; a manual renewal
+          extends your plan by one year from your current expiry date.
         </p>
       </Section>
       <Section title="If access does not appear">
         <p>
-          Sign out and sign in again, then contact {TODO_CONTACT_EMAIL} with
-          [TODO: payment reference details] if Premium access still does not
-          appear.
+          Refresh Settings, or sign out and sign in again. If paid access is
+          still not active within 24 hours of a successful payment, contact{" "}
+          <ContactEmail /> from your account email with your Razorpay payment
+          ID and/or order ID, the plan purchased and the payment date. A
+          verified failed activation is eligible for a full refund under the{" "}
+          <Link className={linkClass} to="/refunds">
+            Refunds and Cancellation policy
+          </Link>
+          .
         </p>
       </Section>
       <Section title="Refunds and cancellation">
         <p>
-          See{" "}
-          <Link
-            className="font-bold text-[#2a67b8] underline underline-offset-4"
-            to="/refunds"
-          >
+          You may request a full refund within 7 days of payment. After 7
+          days, refunds are available only for duplicate charges or failed
+          activation. See{" "}
+          <Link className={linkClass} to="/refunds">
             Refunds and Cancellation
           </Link>{" "}
-          for the final cancellation and refund terms.
+          for full details.
         </p>
       </Section>
     </PolicyPage>

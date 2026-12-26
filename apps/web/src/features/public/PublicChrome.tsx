@@ -3,8 +3,8 @@ import { Link, NavLink } from "react-router";
 import { ArrowRight, Check, Sunrise } from "lucide-react";
 import { cn } from "@/lib/cn";
 
-export const TODO_LEGAL_NAME = "[TODO: legal name]";
-export const TODO_CONTACT_EMAIL = "[TODO: contact email]";
+export const OPERATOR_NAME = "Dayvune";
+export const CONTACT_EMAIL = "dayvunecontact@gmail.com";
 
 export function DayvuneMark({ compact = false }: { compact?: boolean }) {
   return (
@@ -119,7 +119,7 @@ export function PublicFooter() {
             Your second life, planned day by day.
           </p>
           <p className="mt-4 text-xs text-[#93c5fd]">
-            Dayvune is operated by {TODO_LEGAL_NAME}.
+            Dayvune is operated by {OPERATOR_NAME}. Contact: {CONTACT_EMAIL}.
           </p>
         </div>
         <nav

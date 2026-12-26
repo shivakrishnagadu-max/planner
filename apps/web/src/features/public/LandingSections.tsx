@@ -474,7 +474,7 @@ export default function LandingSections() {
               },
               {
                 q: "What happens to my private journal and photos?",
-                a: "Your account is protected by Microsoft Entra External ID. Photos are stored privately, data export is built in, and full account deletion is available. Read the Privacy page for the current placeholder policy that will be finalised before paid launch.",
+                a: "Your account is protected by Microsoft Entra External ID. Photos are stored privately, data export is built in, and full account deletion is available. Read the Privacy page for how Dayvune handles your information.",
               },
               {
                 q: "Is it made for Indian food and rupees?",
