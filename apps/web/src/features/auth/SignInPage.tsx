@@ -66,12 +66,9 @@ export function SignInPage() {
             </Button>
           )}
           {signInWithProvider && (
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-2">
               <Button type="button" size="lg" variant="outline" loading={busy === 'google'} disabled={busy !== null} onClick={() => { setBusy('google'); setError(null); signInWithProvider('google', returnTo).catch((err) => { setError(err); setBusy(null); }); }}>
                 Continue with Google
-              </Button>
-              <Button type="button" size="lg" variant="outline" loading={busy === 'apple'} disabled={busy !== null} onClick={() => { setBusy('apple'); setError(null); signInWithProvider('apple', returnTo).catch((err) => { setError(err); setBusy(null); }); }}>
-                Continue with Apple
               </Button>
             </div>
           )}
