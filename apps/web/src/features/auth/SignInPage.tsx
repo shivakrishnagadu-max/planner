@@ -14,13 +14,13 @@ export function SignInPage() {
   const returnTo = (location.state as { from?: string } | null)?.from ?? '/today';
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const theme = (document.documentElement.dataset.theme ?? 'balloons') as ThemeId;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setBusy(true);
+    setBusy('signin');
     setError(null);
     try {
       await signIn(mode === 'dev' ? { name: name.trim(), email: email.trim() } : undefined, returnTo);
@@ -28,7 +28,7 @@ export function SignInPage() {
     } catch (err) {
       setError(err);
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -57,20 +57,20 @@ export function SignInPage() {
             </p>
           )}
           <ErrorNote error={error} />
-          <Button type="submit" size="lg" variant="gradient" loading={busy}>
+          <Button type="submit" size="lg" variant="gradient" loading={busy === 'signin'} disabled={busy !== null}>
             <LogIn className="h-4 w-4" /> {mode === 'dev' ? 'Start planning' : 'Sign in'}
           </Button>
           {signUp && (
-            <Button type="button" size="lg" variant="outline" loading={busy} onClick={() => { setBusy(true); setError(null); signUp(returnTo).catch((err) => { setError(err); setBusy(false); }); }}>
+            <Button type="button" size="lg" variant="outline" loading={busy === 'signup'} disabled={busy !== null} onClick={() => { setBusy('signup'); setError(null); signUp(returnTo).catch((err) => { setError(err); setBusy(null); }); }}>
               <UserPlus className="h-4 w-4" /> Create account
             </Button>
           )}
           {signInWithProvider && (
             <div className="grid gap-2 sm:grid-cols-2">
-              <Button type="button" size="lg" variant="outline" loading={busy} onClick={() => { setBusy(true); setError(null); signInWithProvider('google', returnTo).catch((err) => { setError(err); setBusy(false); }); }}>
+              <Button type="button" size="lg" variant="outline" loading={busy === 'google'} disabled={busy !== null} onClick={() => { setBusy('google'); setError(null); signInWithProvider('google', returnTo).catch((err) => { setError(err); setBusy(null); }); }}>
                 Continue with Google
               </Button>
-              <Button type="button" size="lg" variant="outline" loading={busy} onClick={() => { setBusy(true); setError(null); signInWithProvider('apple', returnTo).catch((err) => { setError(err); setBusy(false); }); }}>
+              <Button type="button" size="lg" variant="outline" loading={busy === 'apple'} disabled={busy !== null} onClick={() => { setBusy('apple'); setError(null); signInWithProvider('apple', returnTo).catch((err) => { setError(err); setBusy(null); }); }}>
                 Continue with Apple
               </Button>
             </div>
