@@ -320,7 +320,7 @@
   </div>
 
   <!-- Fixed Bottom Playback Controls Pill -->
-  <div id="controlsBar" class="flex items-center gap-1.5 bg-white/90 backdrop-blur-md border border-slate-200 shadow-lg rounded-full px-3 py-1.5">
+  <div id="controlsBar" style="display:none" class="flex items-center gap-1.5 bg-white/90 backdrop-blur-md border border-slate-200 shadow-lg rounded-full px-3 py-1.5">
     <button id="btnPlayPause" type="button" class="px-3 py-1 rounded-full text-xs font-bold text-slate-800 hover:bg-slate-100">
       ⏸ Pause
     </button>
@@ -337,7 +337,7 @@
   </div>
 
   <!-- Restore button when UI is hidden -->
-  <button id="btnShowUI" type="button" style="position:fixed; bottom:14px; right:16px; z-index:101;" class="hidden px-3 py-1 rounded-full bg-slate-900/20 hover:bg-slate-900/75 text-white text-xs font-semibold backdrop-blur-sm">
+  <button id="btnShowUI" type="button" style="display:none; position:fixed; bottom:14px; right:16px; z-index:101;" class="hidden px-3 py-1 rounded-full bg-slate-900/20 hover:bg-slate-900/75 text-white text-xs font-semibold backdrop-blur-sm">
     Show UI
   </button>
 

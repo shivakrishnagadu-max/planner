@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from "react";
+import { Suspense, lazy } from "react";
 import { Link } from "react-router";
 import {
   ArrowRight,
@@ -232,84 +232,6 @@ function TodayMockup() {
   );
 }
 
-const demoActions = [
-  {
-    id: "speak",
-    label: "🎙️ Speak a task",
-    result: "“Dentist tomorrow 5pm” → added to Plan, reminder set.",
-  },
-  {
-    id: "reel",
-    label: "🎬 Share a reel",
-    result: "Reel saved → planned for Saturday evening, with a nudge.",
-  },
-  {
-    id: "frog",
-    label: "🐸 Eat the frog",
-    result: "Report draft done by 10. The day just got lighter.",
-  },
-  {
-    id: "habit",
-    label: "🪔 Light a habit",
-    result: "Walk done — habit lit. No streak, no guilt.",
-  },
-  {
-    id: "money",
-    label: "💸 Log a spend",
-    result: "₹250 groceries via UPI → tagged, budget updated.",
-  },
-  {
-    id: "food",
-    label: "🍽️ Log a meal",
-    result: "1,480 kcal · protein ✓ · water 4 of 6 glasses.",
-  },
-  {
-    id: "diary",
-    label: "🌙 Close the day",
-    result: "Diary drafted from the day you actually lived.",
-  },
-] as const;
-
-function HeroDemoCaption() {
-  const [active, setActive] = useState<(typeof demoActions)[number]>(
-    demoActions[0],
-  );
-  return (
-    <div
-      className="mx-auto mt-5 max-w-[430px] rounded-3xl border border-[#1d2944]/10 bg-white/90 p-4 shadow-lg backdrop-blur"
-      aria-label="Try Dayvune actions"
-    >
-      <p className="text-xs font-extrabold uppercase tracking-wide text-[#55627f]">
-        Try it — tap an action
-      </p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {demoActions.map((action) => (
-          <button
-            key={action.id}
-            type="button"
-            onClick={() => setActive(action)}
-            aria-pressed={active.id === action.id}
-            className={`rounded-full px-3 py-1.5 text-sm font-bold transition ${
-              active.id === action.id
-                ? "bg-[#2a67b8] text-white shadow"
-                : "bg-[#eef6ff] text-[#1d2944] hover:bg-[#dbeafe]"
-            }`}
-          >
-            {action.label}
-          </button>
-        ))}
-      </div>
-      <p
-        key={active.id}
-        className="mt-4 rounded-2xl bg-[#fff3ea] px-4 py-3 font-semibold text-[#1d2944]"
-        role="status"
-      >
-        {active.result}
-      </p>
-    </div>
-  );
-}
-
 export default function LandingPage() {
   return (
     <PublicShell>
@@ -407,7 +329,6 @@ export default function LandingPage() {
                 loading="lazy"
               />
             </div>
-            <HeroDemoCaption />
           </div>
         </div>
       </section>
