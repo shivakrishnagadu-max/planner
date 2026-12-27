@@ -55,6 +55,8 @@ describe("public Dayvune pages", () => {
     expect(screen.getByRole("heading", { name: /intellectual property and copyright/i })).toBeInTheDocument();
     expect(screen.getAllByText(/© 2026 Dayvune\. All rights reserved/i).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText(/Copyright complaints/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Data protection and security/i })).toBeInTheDocument();
+    expect(screen.getByText(/reasonable administrative, technical and organisational safeguards/i)).toBeInTheDocument();
     unmount();
 
     render(
@@ -65,6 +67,8 @@ describe("public Dayvune pages", () => {
     expect(screen.getByRole("heading", { name: /Cookies and browser storage/i })).toBeInTheDocument();
     expect(screen.getByText(/acknowledge privacy and consumer grievances within/i)).toBeInTheDocument();
     expect(screen.getByText(/does not currently use advertising cookies/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Security and incidents/i })).toBeInTheDocument();
+    expect(screen.getByText(/personal-data breach/i)).toBeInTheDocument();
   });
 
   it("states digital delivery clearly", () => {

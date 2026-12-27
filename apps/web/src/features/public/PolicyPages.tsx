@@ -278,7 +278,31 @@ export function TermsPage() {
           apply.
         </p>
       </Section>
-      <Section title="10. Availability and liability">
+      <Section title="10. Data protection and security">
+        <p>
+          We handle personal information as described in our{" "}
+          <Link className={linkClass} to="/privacy">
+            Privacy Policy
+          </Link>
+          . We use reasonable administrative, technical and organisational
+          safeguards designed to protect account and planner data against
+          unauthorised access, loss, misuse or disclosure, including
+          authenticated access, per-user data isolation, private photo
+          storage and encrypted connections. No online service can guarantee
+          absolute security. You are responsible for keeping your sign-in
+          credentials and devices secure and for promptly telling us if you
+          suspect unauthorised access.
+        </p>
+        <p>
+          If we become aware of a personal-data breach affecting your
+          account, we will investigate, take reasonable steps to contain and
+          remediate it, and notify affected users and regulators where
+          required by applicable law. Nothing in these terms limits rights
+          or liability that cannot be limited under applicable consumer,
+          data-protection or other law.
+        </p>
+      </Section>
+      <Section title="11. Availability and liability">
         <p>
           We work to keep Dayvune available and reliable, but the service is
           provided on an “as available” basis. Maintenance, updates, network
@@ -294,7 +318,7 @@ export function TermsPage() {
           before the claim arose.
         </p>
       </Section>
-      <Section title="11. Changes and governing law">
+      <Section title="12. Changes and governing law">
         <p>
           We may update these terms from time to time. Material changes will
           be notified through the service, by email, or by updating the
@@ -422,13 +446,26 @@ export function PrivacyPage() {
           longer provide some or all of Dayvune to you.
         </p>
       </Section>
-      <Section title="8. Security">
+      <Section title="8. Security and incidents">
         <p>
-          Dayvune uses authenticated access, per-user data isolation, private
-          photo storage and encrypted connections. No online service can
-          guarantee absolute security, so please keep your sign-in credentials
-          and devices secure and contact us promptly if you suspect
-          unauthorised access.
+          Dayvune uses authenticated access through Microsoft Entra External
+          ID and, if you choose it, Google sign-in, together with per-user
+          data isolation, private photo storage, encrypted connections,
+          access controls and backups. Payment credentials are handled by
+          Razorpay; Dayvune does not store full card numbers, UPI PINs or
+          net-banking credentials. We limit service-provider access to what
+          is needed to operate Dayvune.
+        </p>
+        <p>
+          No method of transmission or storage is completely secure, and no
+          online service can guarantee absolute security. Please keep your
+          sign-in credentials and devices secure and contact{" "}
+          <ContactEmail /> promptly if you suspect unauthorised access. If
+          we become aware of a personal-data breach, we will assess and
+          contain it, keep records, and notify affected users and the Data
+          Protection Board or other regulators where required by applicable
+          law, with information about the nature of the breach, likely
+          consequences, measures taken and steps users can take.
         </p>
       </Section>
       <Section title="9. Children">
