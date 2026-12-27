@@ -294,6 +294,18 @@ export function parseCommand(input: string, ctx: ParseContext): Intent {
   // "Drink water every two hours", "Stretch every day at 7 AM" → recurring reminder.
   if (!/\bremind/.test(s) && /\bevery\b|\bdaily\b/.test(s) && findRecurrence(s)) return parseCommand(`remind me to ${text}`, ctx);
 
+  // ---- food ----
+  const food = text.match(/^(?:please\s+)?(?:i\s+)?(?:ate|had|have eaten|just ate|just had|eaten)\s+(.+)$/i)
+    ?? text.match(/^(?:please\s+)?log\s+(?:my\s+)?(?:food|meal|breakfast|lunch|dinner|snack)\s*[:,-]?\s*(.+)$/i);
+  if (food && !/\bwater\b/i.test(food[1]!) && !/\bremind\b/i.test(s)) {
+    const meal = (s.match(/\b(breakfast|lunch|dinner|snack)\b/)?.[1] ?? null) as 'breakfast' | 'lunch' | 'dinner' | 'snack' | null;
+    const body = food[1]!
+      .replace(/\s*\b(?:for|at)\s+(?:breakfast|lunch|dinner|snack)\b/gi, ' ')
+      .replace(/\s*[,.;]?\s*\blog\s+(?:it|this|that)\b\s*[.!]?\s*$/i, '')
+      .replace(/\s{2,}/g, ' ').trim();
+    if (body) return { intent: 'log_food', text: body, meal, date: findDate(s, ctx, 'past')?.date ?? today };
+  }
+
   // ---- water ----
   if (!/\bremind/.test(s) && /\b(drank|drink|had|log(ged)?)\b.*\bwater\b|\bwater\b.*\b\d+\s*(ml|l)\b/.test(s)) {
     const ml = s.match(/(\d+(?:\.\d+)?)\s*(ml|millilit(?:er|re)s?)\b/);
