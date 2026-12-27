@@ -46,14 +46,8 @@ describe("legal agreement before sign-up", () => {
     expect(screen.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms");
     expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
 
-    // Optional DPDP consents are separate and unticked by default.
-    const aiConsent = screen.getByRole("checkbox", { name: /AI assistant, Plan My Day/i });
-    const diaryConsent = screen.getByRole("checkbox", { name: /AI Auto Diary/i });
-    const voiceConsent = screen.getByRole("checkbox", { name: /Voice dictation/i });
-    expect(aiConsent).not.toBeChecked();
-    expect(diaryConsent).not.toBeChecked();
-    expect(voiceConsent).not.toBeChecked();
-    await user.click(aiConsent);
+    // One bundled checkbox only: no separate optional consent checkboxes.
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
 
     await user.click(checkbox);
     expect(create).toBeEnabled();
@@ -62,6 +56,6 @@ describe("legal agreement before sign-up", () => {
     await user.click(create);
     expect(signUp).toHaveBeenCalledWith("/today");
     expect(sessionStorage.getItem("lp-legal-accepted-version")).toBe(LEGAL_VERSION);
-    expect(JSON.parse(sessionStorage.getItem("lp-pending-consents") ?? "{}")).toEqual({ ai_assistant: true });
+    expect(JSON.parse(sessionStorage.getItem("lp-pending-consents") ?? "{}")).toEqual({ ai_assistant: true, ai_diary: true, voice: true, whatsapp: true, analytics: true, marketing: true });
   });
 });
