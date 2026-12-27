@@ -57,7 +57,7 @@ export interface DailyCheckin {
 export interface Me {
   profile: UserProfile;
   preferences: Preferences;
-  capabilities: { ai: boolean; speech: 'azure' | 'browser'; storage: boolean };
+  capabilities: { ai: boolean; speech: 'azure' | 'browser'; storage: boolean; support: boolean; supportTeam: boolean; admin: boolean };
   consents: ConsentRecord[];
 }
 
@@ -131,6 +131,8 @@ export interface AppNotification {
   body: string | null;
   kind: 'reminder' | 'medicine' | 'system';
   reminderId: string | null;
+  /** In-app path to open, e.g. a support reply. */
+  link: string | null;
   scheduledFor: string;
   readAt: string | null;
   createdAt: string;

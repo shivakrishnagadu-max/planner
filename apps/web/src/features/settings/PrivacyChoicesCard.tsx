@@ -22,6 +22,7 @@ export function PrivacyChoicesCard() {
     onSuccess: (data, input) => {
       qc.setQueryData(['me', 'consents'], data);
       qc.invalidateQueries({ queryKey: qk.me });
+      qc.invalidateQueries({ queryKey: ['whatsapp'] });
       toast.success(input.granted ? 'Consent saved' : 'Consent withdrawn');
     },
     onError: (e) => toast.error((e as Error).message),

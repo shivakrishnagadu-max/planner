@@ -591,6 +591,13 @@ export function ContactPage() {
         <p>
           Email: <ContactEmail />
         </p>
+        <p>
+          Already use Dayvune?{" "}
+          <Link className={linkClass} to="/support">
+            Open Help &amp; support in the app
+          </Link>{" "}
+          to write to us and read our replies there.
+        </p>
         <p>Support hours: Monday to Saturday, 10am–6pm IST.</p>
         <p>Typical response time: within 2 business days.</p>
       </Section>

@@ -23,7 +23,8 @@ Bicep template with different parameter files.
    `http://localhost:5173`. The SPA uses `window.location.origin` as its MSAL redirect URI, so
    every hostname that serves the app needs its exact origin registered here — a missing origin
    makes sign-in bounce back to the login page on that hostname only. Under *API permissions* add
-   `lifeplanner-api / access_as_user` and grant admin consent.
+   `lifeplanner-api / access_as_user` and grant admin consent. Under *Token configuration* add the optional
+   claim `login_hint` to **ID** tokens: without it, signing out stops at Microsoft's "Pick an account" page.
 4. Create a **sign-up and sign-in user flow** (email + password, with self-service password reset) and
    add the SPA app to it.
 5. Note the values:
@@ -138,6 +139,8 @@ Consumption, builds the SPA with the environment's Entra settings, and publishes
 | `AZURE_SPEECH_REGION`, `AZURE_SPEECH_RESOURCE_ID` | Bicep (empty ⇒ browser speech fallback) |
 | `ASSISTANT_ACTION_SECRET` | Key Vault reference |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Key Vault references / app settings (empty ⇒ checkout returns 503) |
+| `SUPPORT_OPERATOR_IDS` | Bicep param `supportOperatorIds` (empty ⇒ Help & support shows the email address only) |
+| `ADMIN_USER_IDS` | Bicep param `adminUserIds` (empty ⇒ nobody can open the admin view) |
 
 Razorpay webhook: in the Razorpay dashboard add `POST https://<function-app>.azurewebsites.net/api/billing/webhook`
 with events `payment.captured` and `order.paid`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`.
@@ -163,6 +166,83 @@ domain in Resend first, e.g. `EMAIL_FROM="Dayvune <hello@dayvune.com>"`); option
 (default `dayvunecontact@gmail.com`). A daily timer (03:30 UTC / 09:00 IST) sends
 renewal reminders. No SMTP transport is built in.
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | Bicep |
+
+### In-app support
+
+People write from **Help & support** (`/support`); the team answers at `/support/team`. The inbox opens
+only for the accounts listed in `SUPPORT_OPERATOR_IDS`:
+
+1. Sign in to Dayvune once with the team account, `dayvunecontact@gmail.com`.
+2. In the **External ID** tenant (the one people sign in to), open Entra → Users → that person and copy
+   the **Object ID**. Use the id, not the email: an email address isn't proof of who is signed in.
+3. Set `param supportOperatorIds = '<object-id>,<object-id>'` in the environment's `.bicepparam` file and
+   deploy the infrastructure, or set `SUPPORT_OPERATOR_IDS` on the Function App. If you set it by hand,
+   also put it in the `.bicepparam` file, or the next infrastructure deployment clears it.
+
+Operators get an in-app notification for each request that needs an answer. For an email as well, add an
+Azure Monitor log alert on `traces | where message has "support.waiting"` (it contains the request number
+only, never the message). Deleting an account deletes its support conversations.
+
+### Admin view
+
+`/admin` shows users, plans and expiry, payments, WhatsApp opt-ins, AI use and problems to fix. It is
+read-only and opens only for the accounts in `ADMIN_USER_IDS`: Entra object ids, found as above. The list is
+separate from `SUPPORT_OPERATOR_IDS`, so someone can answer support without seeing every user and payment.
+
+- It never reads planner content (tasks, events, journal, health, mood, money, photos). Keep it that way.
+- Opening someone's page is recorded in `admin_audit` and shown at the bottom of that page.
+- Revenue is payments received, by month in India. Refunds made in Razorpay aren't recorded in Dayvune, and
+  deleting an account deletes its orders, so use the Razorpay dashboard for accounting.
+
+### 5a. Daily WhatsApp message
+
+Sent through Meta's WhatsApp Cloud API. Until all five settings below exist, the feature stays off:
+Settings says it is being set up and nothing is sent.
+
+People must also turn on **WhatsApp reminders** under Settings → Privacy choices. Without that consent nothing
+connects or sends, and withdrawing it stops the messages; the number is kept until they disconnect.
+
+1. In [Meta for Developers](https://developers.facebook.com/) create a *Business* app, add **WhatsApp**, verify
+   the business and register a phone number that is not already used in the WhatsApp app.
+2. In WhatsApp Manager → *Message templates* create `dayvune_good_morning`, language **English** (`en`),
+   with this body. It must match `WHATSAPP_TEMPLATE_BODY` in `packages/shared/src/whatsapp.ts`:
+
+   ```text
+   Good morning, {{1}}! ☀️
+
+   {{2}}
+
+   📅 Calendar: {{3}}
+   ✅ To do: {{4}}
+   ⏰ Reminders: {{5}}
+
+   Just say it, and let's plan together 👉 https://www.dayvune.com/
+
+   Reply STOP to turn these messages off.
+   ```
+
+   Sample values: `Asha` · `“Well done is better than well said.” — Benjamin Franklin` ·
+   `9:30 am Standup • 5 pm Dentist` · `Pay rent • Call mom` · `8 pm Water the plants`.
+   Meta decides whether it counts as *Utility* or *Marketing* (the quote and link may make it Marketing),
+   which changes the price per message.
+3. Create a **system user** token that does not expire, with `whatsapp_business_messaging`.
+4. Provide the settings:
+
+   | Setting | Value |
+   |---|---|
+   | `WHATSAPP_ACCESS_TOKEN` | system user token (Key Vault `whatsapp-access-token`) |
+   | `WHATSAPP_APP_SECRET` | Meta app → Settings → Basic (Key Vault `whatsapp-app-secret`) |
+   | `WHATSAPP_VERIFY_TOKEN` | any long random string you choose (Key Vault `whatsapp-verify-token`) |
+   | `WHATSAPP_PHONE_NUMBER_ID` | WhatsApp → API setup (an id, not the number) |
+   | `WHATSAPP_BUSINESS_NUMBER` | the number itself, with country code |
+   | `WHATSAPP_TEMPLATE`, `WHATSAPP_TEMPLATE_LANGUAGE` | optional; default `dayvune_good_morning`, `en` |
+
+   With Bicep: add the three secrets to Key Vault, then set `enableWhatsApp`, `whatsAppPhoneNumberId` and
+   `whatsAppBusinessNumber` in the environment's `.bicepparam`.
+5. Meta app → WhatsApp → Configuration: webhook `https://<function-app>.azurewebsites.net/api/whatsapp/webhook`
+   with the same verify token, subscribed to **messages**. Connecting, STOP and START all depend on it.
+
+Problems show up in `whatsapp_deliveries.error` and in the `whatsappMorning` logs.
 
 ## 6. Backup & recovery
 

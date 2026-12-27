@@ -30,7 +30,7 @@ route(
     const input = await ctx.body(DevLogin);
     return { data: { token: await mintDevToken(input.email, input.name), expiresIn: 12 * 3600 } };
   },
-  { auth: false, rateLimit: { limit: 20, windowSec: 60 } },
+  { auth: false, rateLimit: { limit: 100, windowSec: 60 } }, // the test suites sign in many people
 );
 
 /**

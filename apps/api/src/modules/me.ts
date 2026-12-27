@@ -2,7 +2,7 @@ import { CONSENT_PURPOSES, LEGAL_VERSION, PreferencesInput, ProfileInput, WIDGET
 import { z } from 'zod';
 import { route } from '../core/http';
 import { buildUpdate, camel, camelAll, withSystem, type Db } from '../core/db';
-import { aiConfigured, speechConfigured, storageConfigured } from '../core/config';
+import { aiConfigured, isAdmin, isSupportOperator, speechConfigured, storageConfigured, supportConfigured } from '../core/config';
 import { invalidateUserCache } from '../core/auth';
 import { deleteBlobs } from '../core/storage';
 import { getConsents, setConsents } from '../core/consents';
@@ -58,7 +58,14 @@ route('meGet', ['GET'], 'me', async (ctx) => {
     return {
       profile: camel(u!),
       preferences: await getPreferences(db, ctx.user.id),
-      capabilities: { ai: aiConfigured(), speech: speechConfigured() ? 'azure' : 'browser', storage: storageConfigured() },
+      capabilities: {
+        ai: aiConfigured(),
+        speech: speechConfigured() ? 'azure' : 'browser',
+        storage: storageConfigured(),
+        support: supportConfigured(),
+        supportTeam: isSupportOperator(ctx.user.externalId),
+        admin: isAdmin(ctx.user.externalId),
+      },
       consents: await getConsents(db, ctx.user.id),
     };
   });
@@ -159,6 +166,8 @@ const EXPORT_TABLES = [
   'diary_entries', 'daily_timeline', 'daily_summaries', 'goals', 'goal_milestones',
   'expense_tags', 'expenses', 'expense_tag_links', 'budgets', 'bills', 'daily_checkins', 'activity_logs', 'meal_logs',
   'focus_sessions', 'user_consents', 'user_consent_history', 'billing_orders', 'user_entitlements', 'ai_usage_events', 'email_events', 'body_profiles', 'weight_logs', 'foods', 'food_logs', 'saved_items',
+  'support_requests', 'support_messages',
+  'whatsapp_subscriptions', 'whatsapp_deliveries',
 ] as const;
 
 route(

@@ -45,8 +45,20 @@ param deploySpeech bool = true
 @description('Static Web Apps region: one of westus2, centralus, eastus2, westeurope, eastasia.')
 param swaLocation string = 'westeurope'
 
+@description('Turn on the daily WhatsApp message. First add the Key Vault secrets whatsapp-access-token, whatsapp-app-secret and whatsapp-verify-token.')
+param enableWhatsApp bool = false
+@description('Meta phone number id of the WhatsApp business number (an id, not the number).')
+param whatsAppPhoneNumberId string = ''
+@description('WhatsApp business number with country code, digits only.')
+param whatsAppBusinessNumber string = ''
+
 @description('Extra CORS origins (e.g. a custom domain). The Static Web App URL is always allowed.')
 param extraCorsOrigins array = []
+
+@description('Comma-separated Entra object ids of the accounts that answer in-app support requests. Empty: the app shows the support email instead.')
+param supportOperatorIds string = ''
+@description('Comma-separated Entra object ids of the accounts that can open the admin view (users, plans, payments). Empty: nobody.')
+param adminUserIds string = ''
 
 var isProd = env == 'prod'
 var base = '${appName}-${env}'
@@ -248,7 +260,7 @@ resource func 'Microsoft.Web/sites@2024-04-01' = {
       minTlsVersion: '1.2'
       ftpsState: 'Disabled'
       cors: { allowedOrigins: concat(['https://${swa.properties.defaultHostname}'], extraCorsOrigins, isProd ? [] : ['http://localhost:5173']), supportCredentials: false }
-      appSettings: [
+      appSettings: concat([
         { name: 'AzureWebJobsStorage__accountName', value: storage.name }
         { name: 'AzureWebJobsStorage__credential', value: 'managedidentity' }
         { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: insights.properties.ConnectionString }
@@ -268,8 +280,16 @@ resource func 'Microsoft.Web/sites@2024-04-01' = {
         { name: 'AZURE_OPENAI_DEPLOYMENT', value: deployOpenAi ? openAiModel : '' }
         { name: 'AZURE_SPEECH_REGION', value: deploySpeech ? location : '' }
         { name: 'AZURE_SPEECH_RESOURCE_ID', value: deploySpeech ? speech!.id : '' }
+        { name: 'SUPPORT_OPERATOR_IDS', value: supportOperatorIds }
+        { name: 'ADMIN_USER_IDS', value: adminUserIds }
         { name: 'ASSISTANT_ACTION_SECRET', value: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=assistant-action-secret)' }
-      ]
+      ], enableWhatsApp ? [
+        { name: 'WHATSAPP_PHONE_NUMBER_ID', value: whatsAppPhoneNumberId }
+        { name: 'WHATSAPP_BUSINESS_NUMBER', value: whatsAppBusinessNumber }
+        { name: 'WHATSAPP_ACCESS_TOKEN', value: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=whatsapp-access-token)' }
+        { name: 'WHATSAPP_APP_SECRET', value: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=whatsapp-app-secret)' }
+        { name: 'WHATSAPP_VERIFY_TOKEN', value: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=whatsapp-verify-token)' }
+      ] : [])
     }
     functionAppConfig: {
       deployment: {

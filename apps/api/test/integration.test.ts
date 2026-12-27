@@ -90,6 +90,26 @@ describe.skipIf(!up)('API integration', () => {
     expect(again.body.data.preferences.dashboardLayout.length).toBeGreaterThan(5);
   });
 
+  it('previews the WhatsApp good morning message and guards its settings', async () => {
+    await bob('POST', '/tasks', { title: `Pay rent ${run}`, dueAt: atLocalTime(today, '23:30', TZ).toISOString() });
+    const preview = await bob('GET', '/whatsapp/preview');
+    expect(preview.status).toBe(200);
+    expect(preview.body.data.text).toContain('Good morning, ');
+    expect(preview.body.data.text).toContain(`Pay rent ${run}`);
+    expect(preview.body.data.text).toContain('https://www.dayvune.com/');
+    const status = await bob('GET', '/whatsapp');
+    expect(status.body.data).toMatchObject({ entitled: false, consented: false, connected: false });
+    expect([403, 503]).toContain((await bob('POST', '/whatsapp/link', {})).status); // free plan, or not configured
+    expect((await bob('PUT', '/whatsapp', { enabled: true })).status).toBe(403); // no consent
+    await bob('PUT', '/me/consents', { consents: { whatsapp: true } });
+    expect((await bob('GET', '/whatsapp')).body.data.consented).toBe(true);
+    expect((await bob('PUT', '/whatsapp', { enabled: true })).status).toBe(404); // not connected
+    await bob('PUT', '/me/consents', { consents: { whatsapp: false } });
+    expect((await bob('GET', '/whatsapp')).body.data.consented).toBe(false);
+    const unsigned = await fetch(`${API}/whatsapp/webhook`, { method: 'POST', body: '{}' });
+    expect([400, 503]).toContain(unsigned.status);
+  });
+
   it('creates, edits, expands and deletes calendar events with conflict detection', async () => {
     const start = atLocalTime(today, '10:00', TZ).toISOString();
     const end = atLocalTime(today, '11:00', TZ).toISOString();
@@ -722,5 +742,106 @@ describe.skipIf(!up)('API integration', () => {
     expect(fourth.status).toBe(409);
     const plain = await carol('POST', '/tasks', { title: 'Plain' });
     expect((await carol('PUT', `/tasks/${plain.body.data.id}`, { isTopPriority: true })).status).toBe(409);
+  });
+
+  it('support: private threads, team replies with a notification, reopening, and no access for others', async () => {
+    const uma = await signIn(`uma-${run}@example.test`);
+    const other = await signIn(`vic-${run}@example.test`);
+    const team = await signIn('support@example.test'); // listed in SUPPORT_OPERATOR_IDS
+    expect((await uma('GET', '/me')).body.data.capabilities).toMatchObject({ support: true, supportTeam: false });
+    expect((await team('GET', '/me')).body.data.capabilities.supportTeam).toBe(true);
+
+    expect((await uma('POST', '/support/requests', { topic: 'nope', subject: 'Hello', message: 'x' })).status).toBe(400);
+    const c = await uma('POST', '/support/requests', { topic: 'refund', subject: `Refund ${run}`, message: 'Paid twice <b>please</b>' });
+    expect(c.status).toBe(201);
+    const { id, ref } = c.body.data;
+    expect(ref).toBeGreaterThan(1000);
+    expect(c.body.data).toMatchObject({ status: 'waiting', unread: false });
+
+    // Nobody else can see it, write to it or close it; only the team reaches the inbox.
+    expect((await other('GET', '/support/requests')).body.data).toEqual([]);
+    expect((await other('GET', `/support/requests/${id}`)).status).toBe(404);
+    expect((await other('POST', `/support/requests/${id}/messages`, { message: 'hi' })).status).toBe(404);
+    expect((await other('POST', `/support/requests/${id}/read`)).status).toBe(404);
+    expect((await other('POST', `/support/requests/${id}/close`)).status).toBe(404);
+    for (const who of [uma, other]) {
+      expect((await who('GET', '/support/team/requests')).status).toBe(403);
+      expect((await who('GET', `/support/team/requests/${id}`)).status).toBe(403);
+      expect((await who('POST', `/support/team/requests/${id}/messages`, { message: 'fake reply' })).status).toBe(403);
+      expect((await who('POST', `/support/team/requests/${id}/close`)).status).toBe(403);
+    }
+    // Even the team can't use the user's routes to read someone else's thread.
+    expect((await team('GET', `/support/requests/${id}`)).status).toBe(404);
+
+    // The team is told once, sees who asked, and replies.
+    await uma('POST', `/support/requests/${id}/messages`, { message: 'One more detail' });
+    const alerts = (await team('GET', '/notifications')).body.data.filter((n: any) => n.link === `/support/team/${id}`);
+    expect(alerts).toHaveLength(1);
+    expect((await team('GET', '/support/team/requests')).body.data.find((r: any) => r.id === id)).toMatchObject({ userEmail: `uma-${run}@example.test` });
+    const seen = (await team('GET', `/support/team/requests/${id}`)).body.data;
+    expect(seen.messages.map((m: any) => m.body)).toEqual(['Paid twice <b>please</b>', 'One more detail']);
+    expect(seen.orders).toEqual([]);
+    expect(seen).not.toHaveProperty('userId');
+    expect((await team('POST', `/support/team/requests/${id}/messages`, { message: 'Refunded' })).status).toBe(201);
+
+    // The user gets a notification that opens the thread; reading clears it.
+    const note = async () => (await uma('GET', '/notifications')).body.data.find((n: any) => n.link === `/support/${id}`);
+    expect(await note()).toMatchObject({ kind: 'system', readAt: null });
+    const mine = (await uma('GET', `/support/requests/${id}`)).body.data;
+    expect(mine).toMatchObject({ status: 'answered', unread: true });
+    expect(mine.messages.at(-1)).toMatchObject({ sender: 'team', body: 'Refunded' });
+    expect((await uma('POST', `/support/requests/${id}/read`)).status).toBe(204);
+    expect((await note()).readAt).toBeTruthy();
+    expect((await uma('GET', '/support/requests')).body.data[0].unread).toBe(false);
+
+    // Closing, then writing again, puts it back in the queue and alerts the team again.
+    expect((await uma('POST', `/support/requests/${id}/close`)).status).toBe(204);
+    expect((await uma('POST', `/support/requests/${id}/messages`, { message: 'Not arrived yet' })).body.data.status).toBe('waiting');
+    expect((await team('GET', '/notifications')).body.data.filter((n: any) => n.link === `/support/team/${id}`)).toHaveLength(2);
+
+    // It is part of the person's export.
+    expect((await uma('GET', '/me/export')).body.support_messages).toHaveLength(4);
+    expect((await team('POST', `/support/team/requests/${id}/close`)).status).toBe(204);
+  });
+
+  it('admin view: only for admins, searchable, without planner content, and visits are recorded', async () => {
+    const email = `zed-${run}@example.test`;
+    const zed = await signIn(email);
+    const admin = await signIn('admin@example.test'); // listed in ADMIN_USER_IDS
+    const team = await signIn('support@example.test'); // answers support, but is not an admin
+    await zed('POST', '/tasks', { title: `Private plan ${run}` });
+    const id = (await zed('GET', '/me')).body.data.profile.id;
+
+    for (const who of [zed, team]) {
+      expect((await who('GET', '/me')).body.data.capabilities.admin).toBe(false);
+      expect((await who('GET', '/manage/overview')).status).toBe(403);
+      expect((await who('GET', '/manage/attention')).status).toBe(403);
+      expect((await who('POST', '/manage/users/search', {})).status).toBe(403);
+      expect((await who('GET', `/manage/users/${id}`)).status).toBe(403);
+    }
+    expect((await fetch(`${API}/manage/overview`)).status).toBe(401);
+
+    expect((await admin('GET', '/me')).body.data.capabilities).toMatchObject({ admin: true, supportTeam: false });
+    const o = (await admin('GET', '/manage/overview')).body.data;
+    expect(o.users.total).toBeGreaterThanOrEqual(3);
+    expect(o.paying.total).toBe(o.paying.byPlan.founding + o.paying.byPlan.base + o.paying.byPlan.ai_premium);
+
+    const find = async (body: unknown) => (await admin('POST', '/manage/users/search', body)).body.data;
+    const hit = await find({ q: email.toUpperCase(), plan: 'free', whatsapp: 'off' });
+    expect(hit).toMatchObject({ total: 1, users: [{ id, email, plan: 'free', planActive: true, whatsapp: 'none' }] });
+    expect((await find({ q: email, plan: 'paying' })).total).toBe(0);
+    expect((await find({ q: email, expiringDays: 30, sort: 'expiry' })).total).toBe(0);
+    expect((await find({ q: '%' + run })).total).toBe(0); // plain text, not a pattern
+    expect((await admin('POST', '/manage/users/search', { plan: 'gold' })).status).toBe(400);
+    expect((await admin('GET', '/manage/attention')).status).toBe(200);
+
+    const first = await admin('GET', `/manage/users/${id}`);
+    expect(first.status).toBe(200);
+    expect(JSON.stringify(first.body)).not.toContain('Private plan');
+    // A refresh is not a second visit.
+    const again = (await admin('GET', `/manage/users/${id}`)).body.data;
+    expect(again.views).toHaveLength(1);
+    expect(again.views[0].by).toBe('admin@example.test');
+    expect((await admin('GET', '/manage/users/00000000-0000-4000-8000-000000000000')).status).toBe(404);
   });
 });

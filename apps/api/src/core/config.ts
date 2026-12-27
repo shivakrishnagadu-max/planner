@@ -11,6 +11,9 @@ const envNumber = (k: string, fallback: number) => {
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 };
 
+/** Comma-separated sign-in ids (Entra object ids). */
+const idList = (k: string) => env(k, '')!.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+
 export type AuthMode = 'entra' | 'dev';
 
 export const config = {
@@ -89,6 +92,23 @@ export const config = {
     appBaseUrl: env('APP_BASE_URL', 'https://www.dayvune.com')!.replace(/\/$/, ''),
     supportEmail: env('SUPPORT_EMAIL', 'dayvunecontact@gmail.com')!,
   },
+  support: {
+    /** Who answers support requests. */
+    operatorIds: idList('SUPPORT_OPERATOR_IDS'),
+  },
+  /** Who can open the admin view: users, payments and plans. */
+  adminIds: idList('ADMIN_USER_IDS'),
+  whatsapp: {
+    accessToken: env('WHATSAPP_ACCESS_TOKEN'),
+    phoneNumberId: env('WHATSAPP_PHONE_NUMBER_ID'),
+    /** The business number people write to, with country code. */
+    businessNumber: env('WHATSAPP_BUSINESS_NUMBER'),
+    appSecret: env('WHATSAPP_APP_SECRET'),
+    verifyToken: env('WHATSAPP_VERIFY_TOKEN'),
+    template: env('WHATSAPP_TEMPLATE', 'dayvune_good_morning')!,
+    templateLanguage: env('WHATSAPP_TEMPLATE_LANGUAGE', 'en')!,
+    apiBase: env('WHATSAPP_API_BASE', 'https://graph.facebook.com/v26.0')!,
+  },
   actionSecret: env('ASSISTANT_ACTION_SECRET') ?? env('DEV_AUTH_SECRET'),
 };
 
@@ -96,6 +116,13 @@ export const aiConfigured = () => Boolean(config.ai.endpoint && config.ai.deploy
 export const speechConfigured = () => Boolean(config.speech.region && (config.speech.key || config.speech.resourceId));
 export const emailConfigured = () => Boolean(config.email.resendApiKey && config.email.from);
 export const razorpayConfigured = () => Boolean(config.razorpay.keyId && config.razorpay.keySecret);
+export const supportConfigured = () => config.support.operatorIds.length > 0;
+export const isSupportOperator = (externalId: string) => config.support.operatorIds.includes(externalId.toLowerCase());
+export const whatsappConfigured = () => {
+  const w = config.whatsapp;
+  return Boolean(w.accessToken && w.phoneNumberId && w.businessNumber && w.appSecret && w.verifyToken);
+};
+export const isAdmin = (externalId: string) => config.adminIds.includes(externalId.toLowerCase());
 export const storageConfigured = () => Boolean(config.storage.connectionString || config.storage.accountUrl);
 
 /** Fail fast on dangerous combinations. */

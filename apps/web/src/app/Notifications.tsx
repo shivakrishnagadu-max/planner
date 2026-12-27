@@ -7,6 +7,7 @@
  * notification waits in the in-app inbox. Web Push would be required for closed-tab delivery.
  */
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Bell, Check, CheckCheck, Clock, Trash2, X } from 'lucide-react';
@@ -24,6 +25,7 @@ export function NotificationsBell() {
   const me = useMe();
   const tz = useTimeZone();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const seen = useRef<Set<string> | null>(null);
   const list = useQuery({ queryKey: qk.notifications, queryFn: () => api.get<N[]>('/notifications'), refetchInterval: 30_000, refetchIntervalInBackground: true });
@@ -41,14 +43,18 @@ export function NotificationsBell() {
       if (seen.current.has(n.id)) continue;
       seen.current.add(n.id);
       if (n.readAt) continue;
-      if (prefs?.inAppNotifications !== false) toast(n.title, { description: n.body ?? undefined, icon: '⏰' });
+      if (prefs?.inAppNotifications !== false) toast(n.title, { description: n.body ?? undefined, icon: n.link ? '💬' : '⏰' });
       const wantsBrowser = prefs?.browserNotifications !== false && (n.channels ?? ['browser']).includes('browser');
       if (wantsBrowser && 'Notification' in window && Notification.permission === 'granted') {
         try {
-          new Notification(n.title, { body: n.body ?? 'Dayvune reminder', icon: '/favicon.svg', tag: n.id });
+          new Notification(n.title, { body: n.body ?? (n.link ? 'Open Dayvune to read it' : 'Dayvune reminder'), icon: '/favicon.svg', tag: n.id });
         } catch {
           /* some browsers only allow notifications from a service worker */
         }
+      }
+      if (n.link) {
+        qc.invalidateQueries({ queryKey: qk.support });
+        continue;
       }
       qc.invalidateQueries({ queryKey: qk.reminders });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
@@ -83,6 +89,11 @@ export function NotificationsBell() {
   const markRead = async (id: string) => {
     await api.post(`/notifications/${id}/read`);
     qc.invalidateQueries({ queryKey: qk.notifications });
+  };
+  const openLink = (n: N) => {
+    setOpen(false);
+    navigate(n.link!);
+    if (!n.readAt) markRead(n.id).catch(() => undefined);
   };
   const act = async (n: N, action: 'done' | 'snooze') => {
     try {
@@ -145,6 +156,11 @@ export function NotificationsBell() {
                   <p className="line-clamp-2 text-sm font-semibold">{n.title}</p>
                   {n.body && <p className="text-xs text-muted">{n.body}</p>}
                   <p className="mt-0.5 text-[11px] text-muted">{fmtDateTime(n.scheduledFor, tz)}</p>
+                  {n.link && (
+                    <Button size="sm" variant="soft" className="mt-2" onClick={() => openLink(n)}>
+                      Open
+                    </Button>
+                  )}
                   {!n.readAt && n.reminderId && (
                     <div className="mt-2 flex gap-2">
                       <Button size="sm" variant="soft" onClick={() => act(n, 'done')}>

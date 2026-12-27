@@ -293,7 +293,7 @@ export function PageHeader({ title, subtitle, actions, icon }: { title: string; 
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="flex items-center gap-3">
-        {icon && <span className="hero-gradient grid h-12 w-12 place-items-center rounded-2xl text-white shadow-md">{icon}</span>}
+        {icon && <span className="hero-gradient grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-white shadow-md">{icon}</span>}
         <div>
           <h1 className="text-2xl font-extrabold sm:text-3xl">{title}</h1>
           {subtitle && <p className="text-sm text-muted">{subtitle}</p>}

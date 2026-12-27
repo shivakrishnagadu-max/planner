@@ -21,5 +21,8 @@ import './modules/focus';
 import './modules/body';
 import './modules/saved';
 import './modules/billing';
+import './modules/support';
+import './modules/admin';
+import './modules/whatsapp';
 import './assistant/assistant';
 import './jobs/jobs';
