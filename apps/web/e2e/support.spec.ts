@@ -23,7 +23,7 @@ test('ask support, get a reply from the team, and mark it sorted', async ({ brow
   await user.getByLabel('Message').fill('Nothing shows on Monday.\nIt worked last week.');
   await user.getByRole('button', { name: 'Send to support' }).click();
   await expect(user.getByRole('heading', { name: subject })).toBeVisible();
-  await expect(user.getByText('Waiting for our reply')).toBeVisible();
+  await expect(user.getByText('Waiting for team reply')).toBeVisible();
 
   // The team account (SUPPORT_OPERATOR_IDS) answers.
   const team = await (await browser.newContext()).newPage();

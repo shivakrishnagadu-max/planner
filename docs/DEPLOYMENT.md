@@ -23,7 +23,8 @@ Bicep template with different parameter files.
    `http://localhost:5173`. The SPA uses `window.location.origin` as its MSAL redirect URI, so
    every hostname that serves the app needs its exact origin registered here — a missing origin
    makes sign-in bounce back to the login page on that hostname only. Under *API permissions* add
-   `lifeplanner-api / access_as_user` and grant admin consent.
+   `lifeplanner-api / access_as_user` and grant admin consent. Under *Token configuration* add the optional
+   claim `login_hint` to **ID** tokens: without it, signing out stops at Microsoft's "Pick an account" page.
 4. Create a **sign-up and sign-in user flow** (email + password, with self-service password reset) and
    add the SPA app to it.
 5. Note the values:

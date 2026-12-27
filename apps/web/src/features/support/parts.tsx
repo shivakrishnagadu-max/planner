@@ -16,7 +16,7 @@ export function EmailLink() {
 }
 
 const USER_STATUS = {
-  waiting: { label: 'Waiting for our reply', tone: 'warning' },
+  waiting: { label: 'Waiting for team reply', tone: 'warning' },
   answered: { label: 'Answered', tone: 'success' },
   closed: { label: 'Closed', tone: 'default' },
 } as const;
