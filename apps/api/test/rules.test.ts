@@ -17,6 +17,15 @@ describe('assistant rule parser', () => {
     expect(localDate(new Date(r.at), tz)).toBe('2026-12-17');
   });
 
+  it('cleans mid-sentence reminder clauses from titles', () => {
+    const r = p('Book train tomorrow so remind me tomorrow that to take the train ticket at 10:00 oclock');
+    expect(r.intent).toBe('create_reminder');
+    if (r.intent !== 'create_reminder') return;
+    expect(r.title).toBe('Book train ticket');
+    expect(localDate(new Date(r.at), tz)).toBe('2026-12-18');
+    expect(localTime(new Date(r.at), tz)).toBe('10:00');
+  });
+
   it('asks when AM/PM or time is missing', () => {
     expect(p('Remind me to call mom at 9').intent).toBe('clarify');
     expect(p('Pay electricity bill tomorrow').intent).toBe('clarify');

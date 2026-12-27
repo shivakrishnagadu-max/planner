@@ -262,7 +262,20 @@ export function TermsPage() {
           time-critical medication, health or payment decisions.
         </p>
       </Section>
-      <Section title="9. Suspension and termination">
+      <Section title="9. Optional features and consent">
+        <p>
+          The sign-up checkbox covers these Terms and acknowledgement of the Privacy Policy only.
+          Optional features are off unless you turn them on in Settings &gt; Privacy choices:
+          AI assistant, Plan My Day and food estimates; AI Auto Diary and diary summaries,
+          including the nightly job; voice dictation; WhatsApp reminders when launched and after
+          you provide a mobile number; product analytics; and marketing messages. Turning a
+          choice on is your consent for that purpose, as described in the Privacy Policy.
+          You can withdraw any choice anytime in Settings &gt; Privacy choices; withdrawal stops
+          that optional processing going forward and does not affect your account or plan.
+        </p>
+      </Section>
+
+      <Section title="10. Suspension and termination">
         <p>
           We may suspend or terminate access, with notice where reasonably
           practicable, if you materially breach these terms, misuse the
@@ -278,7 +291,7 @@ export function TermsPage() {
           apply.
         </p>
       </Section>
-      <Section title="10. Data protection and security">
+      <Section title="11. Data protection and security">
         <p>
           We handle personal information as described in our{" "}
           <Link className={linkClass} to="/privacy">
@@ -302,7 +315,7 @@ export function TermsPage() {
           data-protection or other law.
         </p>
       </Section>
-      <Section title="11. Availability and liability">
+      <Section title="12. Availability and liability">
         <p>
           We work to keep Dayvune available and reliable, but the service is
           provided on an “as available” basis. Maintenance, updates, network
@@ -318,7 +331,7 @@ export function TermsPage() {
           before the claim arose.
         </p>
       </Section>
-      <Section title="12. Changes and governing law">
+      <Section title="13. Changes and governing law">
         <p>
           We may update these terms from time to time. Material changes will
           be notified through the service, by email, or by updating the

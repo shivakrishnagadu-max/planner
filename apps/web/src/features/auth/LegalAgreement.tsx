@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { ShieldCheck } from 'lucide-react';
-import { CONSENT_PURPOSE_INFO, LEGAL_EFFECTIVE_DATE, LEGAL_VERSION, type ConsentChoices, type ConsentPurpose } from '@lp/shared';
+import { CONSENT_PURPOSE_INFO, LEGAL_EFFECTIVE_DATE, LEGAL_VERSION, type ConsentChoices, } from '@lp/shared';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { Button, ErrorNote } from '@/components/ui';
@@ -40,7 +40,7 @@ export function LegalAgreementCheckbox({
         <Link className={linkClass} to="/privacy" target="_blank" rel="noreferrer">
           Privacy Policy
         </Link>
-        .
+.
       </p>
     </div>
   );
@@ -48,6 +48,9 @@ export function LegalAgreementCheckbox({
 
 
 export const PENDING_CONSENTS_KEY = 'lp-pending-consents';
+
+/** Shiva chose one bundled sign-up checkbox: ticking it grants every purpose; withdrawal stays in Settings. */
+export const ALL_CONSENTS: ConsentChoices = Object.fromEntries(CONSENT_PURPOSE_INFO.map((i) => [i.purpose, true]));
 
 export function rememberPendingConsents(choices: ConsentChoices) {
   try {
@@ -81,46 +84,6 @@ export async function recordPendingConsents(): Promise<void> {
   } catch {
     /* ignore */
   }
-}
-
-/** Optional, unticked DPDP consent choices shown at sign-up. Separate from Terms acceptance. */
-export function ConsentCheckboxes({
-  choices,
-  onChange,
-}: {
-  choices: ConsentChoices;
-  onChange: (choices: ConsentChoices) => void;
-}) {
-  const toggle = (purpose: ConsentPurpose, granted: boolean) => onChange({ ...choices, [purpose]: granted });
-  return (
-    <fieldset className="rounded-xl border border-border bg-surface-2 px-3 py-3 text-left">
-      <legend className="px-1 text-sm font-semibold">Optional privacy choices</legend>
-      <p className="text-xs leading-5 text-muted">
-        All are off unless you tick them. You can change or withdraw these anytime in Settings &gt; Privacy choices.
-      </p>
-      <div className="mt-3 space-y-3">
-        {CONSENT_PURPOSE_INFO.map((info) => {
-          const id = `consent-${info.purpose}`;
-          return (
-            <div key={info.purpose} className="flex items-start gap-3">
-              <input
-                id={id}
-                type="checkbox"
-                checked={choices[info.purpose] ?? false}
-                onChange={(e) => toggle(info.purpose, e.target.checked)}
-                aria-label={info.label}
-                className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-[var(--color-primary)]"
-              />
-              <p className="text-sm leading-6">
-                <label htmlFor={id} className="cursor-pointer font-semibold">{info.label}</label>
-                <span className="block text-xs leading-5 text-muted">{info.description}</span>
-              </p>
-            </div>
-          );
-        })}
-      </div>
-    </fieldset>
-  );
 }
 
 /** Blocking screen for signed-in users who have not accepted the current legal version. */

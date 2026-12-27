@@ -14,6 +14,13 @@ function cleanTitle(original: string, remove: string[]): string {
   for (const r of remove.filter(Boolean)) t = t.replace(new RegExp(r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), ' ');
   t = t
     .replace(/^\s*(please\s+)?(can you\s+)?(remind me (to|about|that)?|set (a|an)?\s*reminder (to|for)?|create (a|an)?\s*reminder (to|for)?|add (a\s+)?task( to)?|add to my (to-?do|task) list|i need to|i have to|add (a|an)?\s*(event|meeting|appointment)|schedule (a|an)?)\s*/i, '')
+    // Mid-sentence reminder clauses: "Book train so remind me tomorrow that to take the train ticket"
+    .replace(/\s+so\s+(please\s+)?remind me\b[^,.;]*?\bthat\s+to\s+(?:take|get|buy|book|do)\s+(?:the|a|an)\s+/i, ' ')
+    .replace(/\s+so\s+(please\s+)?remind me\b[^,.;]*?(?=\s+(?:to|about|that)\b)/i, ' ')
+    .replace(/\bremind me\b\s*/gi, ' ')
+    .replace(/\bo'?clock\b/gi, ' ')
+    // Collapse a word repeated by the clause removal: "train train ticket" -> "train ticket"
+    .replace(/\b(\w+)(\s+\1\b)+/gi, '$1')
     .replace(/\b(at|on|for|by|every|this|next|the)\s*$/i, '')
     .replace(/\s+(at|on|for|by)\s+(?=\s|$)/gi, ' ')
     .replace(/\s{2,}/g, ' ')
