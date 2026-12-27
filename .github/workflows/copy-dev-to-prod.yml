@@ -20,7 +20,7 @@ jobs:
           tar -xzf /tmp/azcopy.tgz -C /tmp
           sudo cp /tmp/azcopy_linux_amd64_*/azcopy /usr/local/bin/azcopy
       - name: Login to dev identity
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ee32d639-25bb-4063-8b7c-4ddd73ed0104
           tenant-id: 1018a576-ae49-4e52-8cb5-4315397c4cda
@@ -37,7 +37,7 @@ jobs:
           mkdir -p /tmp/photos
           azcopy copy "https://stlifeplannerdevoew4z7e5.blob.core.windows.net/photos" "/tmp/photos" --recursive=true || true
       - name: Login to prod identity
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: 1f851604-7b83-4e4c-84f4-91105800d5f2
           tenant-id: 1018a576-ae49-4e52-8cb5-4315397c4cda
