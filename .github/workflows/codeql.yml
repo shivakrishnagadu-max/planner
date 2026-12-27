@@ -1,0 +1,60 @@
+# Dayvune — CodeQL static analysis for JavaScript/TypeScript.
+#
+# Upload this file as .github/workflows/codeql.yml (see README-upload-instructions.md).
+#
+# Pinning note: actions below are pinned to a major version (e.g. @v4), which
+# still moves within that major. For the strongest supply-chain protection,
+# replace each @vN with the full 40-character commit SHA of a release you have
+# reviewed, keeping the version as a trailing comment, e.g.
+#   uses: actions/checkout@<full-sha> # v4.x.y
+# Dependabot (github-actions ecosystem, already configured in
+# .github/dependabot.yml) will then propose SHA updates as pull requests.
+
+name: codeql
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
+  pull_request:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
+  schedule:
+    # Weekly, Mondays 03:17 UTC (08:47 IST). Catches newly published
+    # CodeQL queries even when the code has not changed.
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+# Minimal permissions: read the code, write results to the Security tab.
+permissions:
+  actions: read
+  contents: read
+  security-events: write
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze (javascript-typescript)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          # JavaScript/TypeScript does not need a build step for CodeQL.
+          build-mode: none
+          queries: security-extended
+
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: '/language:javascript-typescript'
