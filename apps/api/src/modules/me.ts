@@ -2,7 +2,7 @@ import { CONSENT_PURPOSES, LEGAL_VERSION, PreferencesInput, ProfileInput, WIDGET
 import { z } from 'zod';
 import { route } from '../core/http';
 import { buildUpdate, camel, camelAll, withSystem, type Db } from '../core/db';
-import { aiConfigured, speechConfigured, storageConfigured } from '../core/config';
+import { aiConfigured, isAdmin, isSupportOperator, speechConfigured, storageConfigured, supportConfigured } from '../core/config';
 import { invalidateUserCache } from '../core/auth';
 import { deleteBlobsStrict, signedUrl } from '../core/storage';
 import { hashIdentifier, recordAudit } from '../core/privacy';
@@ -60,7 +60,14 @@ route('meGet', ['GET'], 'me', async (ctx) => {
     return {
       profile: camel(u!),
       preferences: await getPreferences(db, ctx.user.id),
-      capabilities: { ai: aiConfigured(), speech: speechConfigured() ? 'azure' : 'browser', storage: storageConfigured() },
+      capabilities: {
+        ai: aiConfigured(),
+        speech: speechConfigured() ? 'azure' : 'browser',
+        storage: storageConfigured(),
+        support: supportConfigured(),
+        supportTeam: isSupportOperator(ctx.user.externalId),
+        admin: isAdmin(ctx.user.externalId),
+      },
       consents: await getConsents(db, ctx.user.id),
     };
   });
@@ -169,8 +176,12 @@ const EXPORT_COLUMNS: Record<string, string> = {
   billing_orders: 'id, plan, amount_paise, currency, status, founding, paid_at, created_at',
   ai_usage_events: 'feature, model, status, prompt_tokens, completion_tokens, total_tokens, estimated_cost_paise, created_at',
   email_events: 'type, status, subject, sent_at, created_at',
+  support_requests: 'id, ref, topic, subject, status, unread, last_message_at, created_at, updated_at',
+  support_messages: 'id, request_id, sender, body, created_at',
+  whatsapp_subscriptions: 'phone, enabled, send_at, linked_at, created_at, updated_at',
+  whatsapp_deliveries: 'send_date, status, attempts, created_at, updated_at',
 };
-const EXPORT_EXTRA_TABLES = ['photos', 'billing_orders', 'ai_usage_events', 'email_events'] as const;
+const EXPORT_EXTRA_TABLES = ['photos', 'billing_orders', 'ai_usage_events', 'email_events', 'support_requests', 'support_messages', 'whatsapp_subscriptions', 'whatsapp_deliveries'] as const;
 
 route(
   'meExport',

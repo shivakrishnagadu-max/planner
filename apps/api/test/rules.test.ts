@@ -26,6 +26,12 @@ describe('assistant rule parser', () => {
     expect(localTime(new Date(r.at), tz)).toBe('10:00');
   });
 
+  it('logs food from ate/had phrasing', () => {
+    expect(p('I ate 2 chapatis log it.')).toMatchObject({ intent: 'log_food', text: '2 chapatis' });
+    expect(p('I had a cup of rice.')).toMatchObject({ intent: 'log_food', text: 'a cup of rice.' });
+    expect(p('I ate 2 rotis and dal for lunch')).toMatchObject({ intent: 'log_food', meal: 'lunch' });
+  });
+
   it('asks when AM/PM or time is missing', () => {
     expect(p('Remind me to call mom at 9').intent).toBe('clarify');
     expect(p('Pay electricity bill tomorrow').intent).toBe('clarify');

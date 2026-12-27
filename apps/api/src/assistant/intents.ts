@@ -20,6 +20,7 @@ export const Intent = z.discriminatedUnion('intent', [
   }),
   z.object({ intent: z.literal('create_task'), title, dueAt: IsoDateTime.nullable().optional(), priority: Priority.optional(), estimateMinutes: z.number().int().min(5).max(1440).nullable().optional() }),
   z.object({ intent: z.literal('log_water'), amountMl: z.number().int().min(10).max(5000) }),
+  z.object({ intent: z.literal('log_food'), text: z.string().trim().min(1).max(500), meal: z.enum(['breakfast', 'lunch', 'dinner', 'snack']).nullable().optional(), date: IsoDate }),
   z.object({ intent: z.literal('log_sleep'), bedtime: IsoDateTime, wakeTime: IsoDateTime, quality: z.number().int().min(1).max(5).nullable().optional() }),
   z.object({ intent: z.literal('add_diary_entry'), date: IsoDate, content: z.string().trim().min(1).max(5000), kind: z.enum(['journal', 'gratitude', 'note']).default('journal') }),
   z.object({
@@ -52,6 +53,6 @@ export const Intent = z.discriminatedUnion('intent', [
 ]);
 export type Intent = z.infer<typeof Intent>;
 
-export const WRITE_INTENTS = new Set(['create_reminder', 'create_event', 'create_task', 'log_water', 'log_sleep', 'add_diary_entry', 'log_expense', 'save_idea']);
+export const WRITE_INTENTS = new Set(['create_reminder', 'create_event', 'create_task', 'log_water', 'log_food', 'log_sleep', 'add_diary_entry', 'log_expense', 'save_idea']);
 /** Low-risk writes executed immediately (they are shown in the reply and easy to undo). */
 export const AUTO_EXECUTE = new Set(['log_water', 'add_diary_entry']);

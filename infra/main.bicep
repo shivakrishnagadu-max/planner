@@ -42,19 +42,31 @@ param openAiCapacity int = 30
 param openAiLocation string = location
 param deploySpeech bool = true
 
+@description('Static Web Apps region: one of westus2, centralus, eastus2, westeurope, eastasia.')
 @description('Default-deny network ACLs on Storage/Key Vault/OpenAI/Speech (AzureServices bypass). Keep false until Function outbound path is verified in dev; see docs/network-cutover.md.')
 param networkDefaultDeny bool = false
 @description('PostgreSQL public network access. Disabling requires VNet/private access first or the API and pipeline migrations lose DB access.')
 @allowed(['Enabled', 'Disabled'])
 param pgPublicNetworkAccess string = 'Enabled'
+@description('Email receiver for operational alerts.')
+param alertEmail string = 'dayvunecontact@gmail.com'
 
-@description('Static Web Apps region: one of westus2, centralus, eastus2, westeurope, eastasia.')
 param swaLocation string = 'westeurope'
+
+@description('Turn on the daily WhatsApp message. First add the Key Vault secrets whatsapp-access-token, whatsapp-app-secret and whatsapp-verify-token.')
+param enableWhatsApp bool = false
+@description('Meta phone number id of the WhatsApp business number (an id, not the number).')
+param whatsAppPhoneNumberId string = ''
+@description('WhatsApp business number with country code, digits only.')
+param whatsAppBusinessNumber string = ''
 
 @description('Extra CORS origins (e.g. a custom domain). The Static Web App URL is always allowed.')
 param extraCorsOrigins array = []
-@description('Email receiver for operational alerts.')
-param alertEmail string = 'dayvunecontact@gmail.com'
+
+@description('Comma-separated Entra object ids of the accounts that answer in-app support requests. Empty: the app shows the support email instead.')
+param supportOperatorIds string = ''
+@description('Comma-separated Entra object ids of the accounts that can open the admin view (users, plans, payments). Empty: nobody.')
+param adminUserIds string = ''
 
 var isProd = env == 'prod'
 var base = '${appName}-${env}'
@@ -258,7 +270,7 @@ resource func 'Microsoft.Web/sites@2024-04-01' = {
       minTlsVersion: '1.2'
       ftpsState: 'Disabled'
       cors: { allowedOrigins: concat(['https://${swa.properties.defaultHostname}'], extraCorsOrigins, isProd ? [] : ['http://localhost:5173']), supportCredentials: false }
-      appSettings: [
+      appSettings: concat([
         { name: 'AzureWebJobsStorage__accountName', value: storage.name }
         { name: 'AzureWebJobsStorage__credential', value: 'managedidentity' }
         { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: insights.properties.ConnectionString }
@@ -278,8 +290,16 @@ resource func 'Microsoft.Web/sites@2024-04-01' = {
         { name: 'AZURE_OPENAI_DEPLOYMENT', value: deployOpenAi ? openAiModel : '' }
         { name: 'AZURE_SPEECH_REGION', value: deploySpeech ? location : '' }
         { name: 'AZURE_SPEECH_RESOURCE_ID', value: deploySpeech ? speech!.id : '' }
+        { name: 'SUPPORT_OPERATOR_IDS', value: supportOperatorIds }
+        { name: 'ADMIN_USER_IDS', value: adminUserIds }
         { name: 'ASSISTANT_ACTION_SECRET', value: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=assistant-action-secret)' }
-      ]
+      ], enableWhatsApp ? [
+        { name: 'WHATSAPP_PHONE_NUMBER_ID', value: whatsAppPhoneNumberId }
+        { name: 'WHATSAPP_BUSINESS_NUMBER', value: whatsAppBusinessNumber }
+        { name: 'WHATSAPP_ACCESS_TOKEN', value: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=whatsapp-access-token)' }
+        { name: 'WHATSAPP_APP_SECRET', value: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=whatsapp-app-secret)' }
+        { name: 'WHATSAPP_VERIFY_TOKEN', value: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=whatsapp-verify-token)' }
+      ] : [])
     }
     functionAppConfig: {
       deployment: {
@@ -369,6 +389,16 @@ resource failuresAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
   }
 }
 
+output functionAppName string = func.name
+output functionAppUrl string = 'https://${func.properties.defaultHostName}'
+output functionPrincipalId string = func.identity.principalId
+output staticWebAppName string = swa.name
+output staticWebAppUrl string = 'https://${swa.properties.defaultHostname}'
+output postgresHost string = pg.properties.fullyQualifiedDomainName
+output keyVaultName string = vault.name
+output storageAccountName string = storage.name
+output appInsightsConnectionString string = insights.properties.ConnectionString
+
 // ---------- diagnostic settings (existing Log Analytics workspace) ----------
 resource funcDiag 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
   scope: func
@@ -399,13 +429,3 @@ resource pgDiag 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
     metrics: [{ category: 'AllMetrics', enabled: true }]
   }
 }
-
-output functionAppName string = func.name
-output functionAppUrl string = 'https://${func.properties.defaultHostName}'
-output functionPrincipalId string = func.identity.principalId
-output staticWebAppName string = swa.name
-output staticWebAppUrl string = 'https://${swa.properties.defaultHostname}'
-output postgresHost string = pg.properties.fullyQualifiedDomainName
-output keyVaultName string = vault.name
-output storageAccountName string = storage.name
-output appInsightsConnectionString string = insights.properties.ConnectionString

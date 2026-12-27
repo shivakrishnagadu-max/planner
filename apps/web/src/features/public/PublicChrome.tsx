@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router";
 import { ArrowRight, Check, Sunrise } from "lucide-react";
+import { SUPPORT_EMAIL } from "@lp/shared";
 import { cn } from "@/lib/cn";
 
 export const OPERATOR_NAME = "Dayvune";
-export const CONTACT_EMAIL = "dayvunecontact@gmail.com";
+export const CONTACT_EMAIL = SUPPORT_EMAIL;
 
 
 export function DayvuneMark({ compact = false }: { compact?: boolean }) {

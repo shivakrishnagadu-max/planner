@@ -35,6 +35,11 @@ import {
   type AssistantResponse,
   type PlanProposal,
   type Task,
+  STARTER_FOODS,
+  matchFood,
+  parseItem,
+  servingsFor,
+  splitFoods,
 } from '@lp/shared';
 import { route } from '../core/http';
 import { camelAll, type Db } from '../core/db';
@@ -97,6 +102,7 @@ Allowed intents (exact field names):
 - {"intent":"create_event","title":str,"startAt":iso,"endAt":iso,"kind":"event|meeting|appointment|birthday|anniversary","allDay":bool,"rrule":RRULE|null}
 - {"intent":"create_task","title":str,"dueAt":iso|null,"priority":"low|medium|high|urgent","estimateMinutes":int|null}
 - {"intent":"log_water","amountMl":int}
+- {"intent":"log_food","text":str,"meal":"breakfast|lunch|dinner|snack"|null,"date":"YYYY-MM-DD"}   ← food already eaten ("I ate 2 chapatis", "I had a cup of rice"); text is just the food words
 - {"intent":"log_sleep","bedtime":iso,"wakeTime":iso,"quality":1-5|null}
 - {"intent":"add_diary_entry","date":"YYYY-MM-DD","content":str,"kind":"journal|gratitude|note"}
 - {"intent":"log_expense","amount":number,"description":str,"spentAt":iso|null,"paymentMethod":"cash|card|upi|bank|wallet|other"|null,"tags":[str]}
@@ -275,6 +281,8 @@ async function preview(db: Db, intent: Intent, tz: string): Promise<Preview> {
     }
     case 'log_water':
       return { title: 'Log water', fields: [{ label: 'Amount', value: `${intent.amountMl} ml` }], warnings: [] };
+    case 'log_food':
+      return { title: 'Log food', fields: [{ label: 'Food', value: intent.text }, ...(intent.meal ? [{ label: 'Meal', value: intent.meal }] : []), { label: 'Day', value: fmtDate(intent.date) }], warnings: [] };
     case 'add_diary_entry':
       return { title: 'Add to diary', fields: [{ label: 'Day', value: fmtDate(intent.date) }, { label: 'Entry', value: intent.content }], warnings: [] };
     case 'save_idea':
@@ -314,6 +322,36 @@ async function execute(db: Db, userId: string, tz: string, intent: Intent): Prom
       const w = await logWater(db, userId, intent.amountMl);
       const day = await waterDay(db, userId, localDate(new Date(), tz), tz);
       return { message: `Logged ${w.amountMl} ml 💧 You're at ${day.totalMl} ml of ${day.goalMl} ml today.`, ref: `water:${w.id}` };
+    }
+    case 'log_food': {
+      const hour = Number(localTime(new Date(), tz).slice(0, 2));
+      const meal = intent.meal ?? (hour < 11 ? 'breakfast' : hour < 16 ? 'lunch' : hour < 19 ? 'snack' : 'dinner');
+      const mine = await db.query<{ id: string; name: string; portion: string | null; emoji: string | null; kcal: number; protein_g: number; fiber_g: number; source: string | null }>(
+        'SELECT id, name, portion, emoji, kcal, protein_g, fiber_g, source FROM foods WHERE NOT archived',
+      );
+      const logged: string[] = [];
+      const unmatched: string[] = [];
+      let totalKcal = 0;
+      for (const item of splitFoods(intent.text).map(parseItem)) {
+        const ownRow = matchFood(item.name, mine);
+        const own = ownRow ? { ...ownRow, proteinG: ownRow.protein_g, fiberG: ownRow.fiber_g } : null;
+        const starter = own ? null : matchFood(item.name, STARTER_FOODS);
+        const f = own ?? starter;
+        if (!f) { unmatched.push(item.text); continue; }
+        const servings = servingsFor(item, f.portion);
+        const kcal = Math.round(f.kcal * servings);
+        totalKcal += kcal;
+        await db.query(
+          'INSERT INTO food_logs (user_id, log_date, meal, food_id, name, emoji, servings, kcal, protein_g, fiber_g) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+          [userId, intent.date, meal, own?.id ?? null, f.name, f.emoji ?? null, servings, kcal, Math.round(f.proteinG * servings * 10) / 10, Math.round(f.fiberG * servings * 10) / 10],
+        );
+        logged.push(`${f.emoji ? `${f.emoji} ` : ''}${f.name} × ${servings} (${kcal} kcal)`);
+      }
+      if (!logged.length) return { message: `I couldn't match “${intent.text}” to a known food yet. Try Track → Body & Food → Describe it, and I'll learn it from there.` };
+      return {
+        message: `Logged for ${meal}: ${logged.join(', ')} — ${totalKcal} kcal total.${unmatched.length ? ` Couldn't match: ${unmatched.join(', ')}.` : ''}`,
+        navigateTo: '/health',
+      };
     }
     case 'log_sleep': {
       const s = await logSleep(db, userId, tz, SleepInput.parse({ bedtime: intent.bedtime, wakeTime: intent.wakeTime }));

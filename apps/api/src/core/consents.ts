@@ -85,6 +85,10 @@ export async function setConsents(
   return getConsents(db, userId);
 }
 
+/** SQL condition: the user in `userColumn` currently consents to `purpose`. For queries across users. */
+export const consentSql = (userColumn: string, purpose: ConsentPurpose) =>
+  `EXISTS (SELECT 1 FROM user_consents uc WHERE uc.user_id = ${userColumn} AND uc.purpose = '${purpose}' AND uc.granted AND uc.version = '${CONSENT_VERSION}')`;
+
 /** Fail closed: any error or missing row means consent is not granted. */
 export async function hasConsent(userId: string, purpose: ConsentPurpose): Promise<boolean> {
   try {

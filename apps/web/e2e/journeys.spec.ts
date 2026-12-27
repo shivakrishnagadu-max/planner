@@ -16,6 +16,9 @@ test.describe.configure({ mode: 'serial' });
 test('sign in and land on Today', async ({ page }) => {
   await signIn(page);
   await expect(page.getByRole('heading', { name: 'To do today' })).toBeVisible();
+  // A new account takes on the device's time zone (it starts in UTC).
+  const zone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  await expect(page.getByText(zone, { exact: true }).first()).toBeVisible();
   // Check in shows in the morning and day views (the evening view keeps only medicines).
   await page.goto('/today?mode=day');
   await expect(page.getByRole('heading', { name: 'Check in' })).toBeVisible();

@@ -23,6 +23,9 @@ interface AuthState {
 const AuthContext = createContext<AuthState | null>(null);
 const DEV_KEY = 'lp-dev-token';
 
+/** The person pressed a sign-in button, so an earlier attempt they walked away from must not block it. */
+const RESTART = { overrideInteractionInProgress: true };
+
 let msal: PublicClientApplication | null = null;
 function getMsal() {
   if (!msal) {
@@ -82,6 +85,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setReady(true));
   }, [mode, devToken, clear]);
 
+  // Back from Microsoft's pages can bring this page back frozen, halfway through signing in or out.
+  useEffect(() => {
+    if (mode !== 'entra') return;
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) window.location.reload();
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, [mode]);
+
   const getToken = useCallback(async (): Promise<string | null> => {
     if (mode === 'dev') return sessionStorage.getItem(DEV_KEY);
     const client = getMsal();
@@ -121,7 +134,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setDevToken(res.token);
           return;
         }
-        await getMsal().loginRedirect({ scopes: appConfig.entra.apiScope ? [appConfig.entra.apiScope, 'openid', 'profile', 'offline_access'] : ['openid', 'profile'] });
+        await getMsal().loginRedirect({
+          ...RESTART,
+          scopes: appConfig.entra.apiScope ? [appConfig.entra.apiScope, 'openid', 'profile', 'offline_access'] : ['openid', 'profile'],
+        });
       },
       signUp: mode === 'entra' ? async (returnTo) => {
         try {
@@ -131,6 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           /* ignore */
         }
         await getMsal().loginRedirect({
+          ...RESTART,
           scopes: appConfig.entra.apiScope ? [appConfig.entra.apiScope, 'openid', 'profile', 'offline_access'] : ['openid', 'profile'],
           prompt: 'create',
         });
@@ -143,6 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           /* ignore */
         }
         await getMsal().loginRedirect({
+          ...RESTART,
           scopes: appConfig.entra.apiScope ? [appConfig.entra.apiScope, 'openid', 'profile', 'offline_access'] : ['openid', 'profile'],
           domainHint: provider === 'google' ? 'Google' : 'Apple',
         });
@@ -150,10 +168,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       async signOut() {
         try { sessionStorage.removeItem('lp-post-login'); } catch { /* ignore */ }
         if (mode === 'dev') return clear();
-        await getMsal().logoutRedirect();
+        // Naming the account lets Microsoft skip "Pick an account". It needs the login_hint optional claim
+        // on the web app's ID tokens (docs/DEPLOYMENT.md).
+        await getMsal().logoutRedirect({ account: getMsal().getActiveAccount() });
       },
       // External ID user flows include self-service password reset on the sign-in page.
-      resetPassword: mode === 'entra' ? async () => getMsal().loginRedirect({ scopes: ['openid'], prompt: 'login' }) : undefined,
+      resetPassword: mode === 'entra' ? async () => getMsal().loginRedirect({ ...RESTART, scopes: ['openid'], prompt: 'login' }) : undefined,
     }),
     [ready, mode, devToken, account, devName, clear],
   );
