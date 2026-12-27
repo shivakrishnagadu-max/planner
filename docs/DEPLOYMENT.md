@@ -198,6 +198,9 @@ separate from `SUPPORT_OPERATOR_IDS`, so someone can answer support without seei
 Sent through Meta's WhatsApp Cloud API. Until all five settings below exist, the feature stays off:
 Settings says it is being set up and nothing is sent.
 
+People must also turn on **WhatsApp reminders** under Settings → Privacy choices. Without that consent nothing
+connects or sends, and withdrawing it stops the messages; the number is kept until they disconnect.
+
 1. In [Meta for Developers](https://developers.facebook.com/) create a *Business* app, add **WhatsApp**, verify
    the business and register a phone number that is not already used in the WhatsApp app.
 2. In WhatsApp Manager → *Message templates* create `dayvune_good_morning`, language **English** (`en`),

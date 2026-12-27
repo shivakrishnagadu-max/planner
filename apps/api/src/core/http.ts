@@ -100,7 +100,7 @@ export function route(
     handler: async (req, log) => {
       try {
         const user = opts.auth === false ? (undefined as unknown as AuthUser) : await authenticate(req.headers.get('authorization'));
-        const legalExempt = ['meGet', 'meLegalAcceptance', 'meExport', 'meDelete'].includes(name);
+        const legalExempt = ['meGet', 'meLegalAcceptance', 'meConsentsGet', 'meConsentsPut', 'meExport', 'meDelete'].includes(name);
         if (opts.auth !== false && !legalExempt && user.legalTermsVersion !== LEGAL_VERSION) {
           throw forbidden('Please agree to the current Terms of Service and Privacy Policy to continue');
         }

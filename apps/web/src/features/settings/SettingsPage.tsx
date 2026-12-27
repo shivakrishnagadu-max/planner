@@ -11,6 +11,7 @@ import { Button, Card, CardHeader, Field, Input, Modal, PageHeader, Select, Swit
 import { BillingCard } from './BillingCard';
 import { AiUsageCard } from './AiUsageCard';
 import { WhatsAppCard } from './WhatsAppCard';
+import { PrivacyChoicesCard } from './PrivacyChoicesCard';
 
 const ZONES: string[] = (() => {
   try {
@@ -101,6 +102,7 @@ export default function SettingsPage() {
 
         <BillingCard />
         <AiUsageCard />
+        <PrivacyChoicesCard />
 
         <WhatsAppCard />
 

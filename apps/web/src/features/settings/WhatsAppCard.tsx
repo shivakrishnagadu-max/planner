@@ -63,6 +63,11 @@ export function WhatsAppCard() {
             <p className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted">WhatsApp messages are being set up and will be available here shortly.</p>
           ) : !s.entitled ? (
             <p className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted">Included with every paid plan. Upgrade above to turn it on.</p>
+          ) : !s.consented ? (
+            <p className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted">
+              {s.connected ? 'Messages are stopped because you withdrew your consent. Your number is kept until you disconnect. ' : ''}
+              To get these messages, turn on “WhatsApp reminders” under Privacy choices above.
+            </p>
           ) : null}
 
           {s.connected ? (
@@ -72,7 +77,7 @@ export function WhatsAppCard() {
                   <p className="text-sm font-semibold">Send my good morning</p>
                   <p className="text-xs text-muted">{s.phoneHint ? `To WhatsApp ${s.phoneHint}` : 'To your connected WhatsApp'}</p>
                 </div>
-                <Switch label="Send my good morning" checked={s.enabled} onChange={(enabled) => update.mutate({ enabled })} />
+                <Switch label="Send my good morning" checked={s.enabled && s.consented} onChange={(enabled) => update.mutate({ enabled })} />
               </div>
               <Field label="Send it at" hint="In your time zone">
                 {(id) => (
@@ -92,6 +97,7 @@ export function WhatsAppCard() {
           ) : (
             s.configured &&
             s.entitled &&
+            s.consented &&
             (link ? (
               <div className="space-y-2">
                 <p className="text-sm">WhatsApp opens with a message ready. Press send there to connect; the code works for 15 minutes.</p>

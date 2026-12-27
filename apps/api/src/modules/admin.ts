@@ -21,6 +21,7 @@ import {
 import { route, uuidParam, type Ctx } from '../core/http';
 import { camel, camelAll, withSystem, type Db } from '../core/db';
 import { config, isAdmin } from '../core/config';
+import { consentSql } from '../core/consents';
 import { forbidden, notFound } from '../core/errors';
 
 function requireAdmin(ctx: Ctx) {
@@ -30,10 +31,11 @@ function requireAdmin(ctx: Ctx) {
 // Same rule as isEntitlementActive() in @lp/shared.
 const PAID = "(e.plan IS NOT NULL AND e.plan <> 'free')";
 const ACTIVE = `(${PAID} AND e.status = 'active' AND e.period_end > now())`;
+const WA_ON = `(w.linked_at IS NOT NULL AND w.enabled AND ${consentSql('u.id', 'whatsapp')})`;
 const PEOPLE = 'FROM users u LEFT JOIN user_entitlements e ON e.user_id = u.id LEFT JOIN whatsapp_subscriptions w ON w.user_id = u.id';
 const USER_COLS = `u.id, u.display_name, u.email, u.created_at, coalesce(e.plan, 'free') AS plan,
   (NOT ${PAID} OR ${ACTIVE}) IS TRUE AS plan_active, e.period_end,
-  CASE WHEN w.linked_at IS NULL THEN 'none' WHEN w.enabled THEN 'on' ELSE 'paused' END AS whatsapp`;
+  CASE WHEN w.linked_at IS NULL THEN 'none' WHEN ${WA_ON} THEN 'on' ELSE 'paused' END AS whatsapp`;
 
 /** Problems worth acting on before the person has to ask. */
 async function findIssues(db: Db): Promise<AdminIssue[]> {
@@ -102,8 +104,8 @@ route('manageOverview', ['GET'], 'manage/overview', async (ctx) => {
               count(*) FILTER (WHERE ${PAID} AND ${ACTIVE} IS NOT TRUE) AS expired,
               count(*) FILTER (WHERE ${ACTIVE} AND e.period_end <= now() + interval '7 days') AS in7,
               count(*) FILTER (WHERE ${ACTIVE} AND e.period_end <= now() + interval '30 days') AS in30,
-              count(*) FILTER (WHERE w.linked_at IS NOT NULL AND w.enabled) AS wa_on,
-              count(*) FILTER (WHERE w.linked_at IS NOT NULL AND NOT w.enabled) AS wa_paused
+              count(*) FILTER (WHERE ${WA_ON}) AS wa_on,
+              count(*) FILTER (WHERE w.linked_at IS NOT NULL AND NOT ${WA_ON}) AS wa_paused
        ${PEOPLE}`,
     ))!;
     const revenue = (await db.one<{ this_month: number; last_month: number }>(
@@ -159,8 +161,8 @@ route('manageUsers', ['POST'], 'manage/users/search', async (ctx) => {
     params.push(s.plan);
     where.push(`${ACTIVE} AND e.plan = $${params.length}`);
   }
-  if (s.whatsapp === 'on') where.push('w.linked_at IS NOT NULL AND w.enabled');
-  if (s.whatsapp === 'off') where.push('(w.linked_at IS NOT NULL AND w.enabled) IS NOT TRUE');
+  if (s.whatsapp === 'on') where.push(WA_ON);
+  if (s.whatsapp === 'off') where.push(`${WA_ON} IS NOT TRUE`);
   if (s.expiringDays) {
     params.push(s.expiringDays);
     where.push(`${ACTIVE} AND e.period_end <= now() + $${params.length}::int * interval '1 day'`);

@@ -4,6 +4,8 @@
  *    the person's own WhatsApp, which proves the number is theirs and records the opt-in.
  *  - Sending: a timer calls dispatchMorningMessages every minute. Each person gets one approved
  *    template message a day at their own local time. STOP and START work from the chat.
+ *  - Consent: nothing connects or sends without the "whatsapp" privacy choice. It is checked again
+ *    at every send, so withdrawing it stops the messages at once.
  */
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import {
@@ -22,9 +24,11 @@ import { route } from '../core/http';
 import { config, whatsappConfigured } from '../core/config';
 import { badRequest, forbidden, notFound, unavailable } from '../core/errors';
 import { withSystem, withUser, type Db } from '../core/db';
+import { consentSql } from '../core/consents';
 import { getEntitlement } from './billing';
 import { eventOccurrences } from './calendar';
 
+const CONSENT_NEEDED = 'Turn on "WhatsApp reminders" under Settings → Privacy choices first';
 const LINK_MINUTES = 15;
 /** After downtime a good morning may be this late; later than that it waits for tomorrow. */
 const LATE_MINUTES = 120;
@@ -205,7 +209,7 @@ export async function dispatchMorningMessages(now = new Date()): Promise<{ sent:
        FROM whatsapp_subscriptions s
        JOIN users u ON u.id = s.user_id
        JOIN user_entitlements e ON e.user_id = s.user_id
-       WHERE s.enabled AND s.linked_at IS NOT NULL
+       WHERE s.enabled AND s.linked_at IS NOT NULL AND ${consentSql('s.user_id', 'whatsapp')}
          AND e.plan <> 'free' AND e.status = 'active' AND e.period_end > $1`,
       [now],
     ),
@@ -225,6 +229,8 @@ export async function dispatchMorningMessages(now = new Date()): Promise<{ sent:
 
 // ---------- settings routes ----------
 
+const consented = async (db: Db, userId: string) => (await db.one<{ ok: boolean }>(`SELECT ${consentSql('$1', 'whatsapp')} AS ok`, [userId]))!.ok;
+
 async function getStatus(db: Db, userId: string): Promise<WhatsAppStatus> {
   const s = await db.one<{ phone: string | null; enabled: boolean; send_at: string; linked_at: Date | null }>(
     "SELECT phone, enabled, to_char(send_at, 'HH24:MI') AS send_at, linked_at FROM whatsapp_subscriptions WHERE user_id = $1",
@@ -238,6 +244,7 @@ async function getStatus(db: Db, userId: string): Promise<WhatsAppStatus> {
   return {
     configured: whatsappConfigured(),
     entitled: e.active && e.plan !== 'free',
+    consented: await consented(db, userId),
     connected: Boolean(s?.linked_at),
     phoneHint: s?.linked_at && s.phone ? `•••• ${s.phone.slice(-4)}` : null,
     enabled: s?.enabled ?? false,
@@ -265,6 +272,7 @@ route(
     await ctx.db(async (db) => {
       const e = await getEntitlement(db, ctx.user.id);
       if (!e.active || e.plan === 'free') throw forbidden('The daily WhatsApp message is part of the paid plans');
+      if (!(await consented(db, ctx.user.id))) throw forbidden(CONSENT_NEEDED);
       await db.query(
         `INSERT INTO whatsapp_subscriptions (user_id, link_code, link_expires_at, send_at)
          VALUES ($1, $2, $3, coalesce((SELECT day_start FROM user_preferences WHERE user_id = $1), '07:00'))
@@ -285,6 +293,7 @@ route(
 route('whatsappUpdate', ['PUT'], 'whatsapp', async (ctx) => {
   const input = await ctx.body(WhatsAppSettingsInput);
   const data = await ctx.db(async (db) => {
+    if (input.enabled && !(await consented(db, ctx.user.id))) throw forbidden(CONSENT_NEEDED);
     const row = await db.one(
       `UPDATE whatsapp_subscriptions SET enabled = coalesce($2, enabled), send_at = coalesce($3::time, send_at)
        WHERE user_id = $1 AND linked_at IS NOT NULL RETURNING user_id`,
@@ -311,6 +320,7 @@ async function applyCommand(db: Db, from: Address, command: NonNullable<InboundC
       [command.code],
     );
     if (!sub) return 'That code has expired. Open Dayvune → Settings → Good morning on WhatsApp to get a new one.';
+    if (!(await consented(db, sub.user_id))) return `${CONSENT_NEEDED}, then connect again.`;
     // One WhatsApp, one account: connecting again elsewhere moves it.
     await db.query('DELETE FROM whatsapp_subscriptions WHERE user_id <> $1 AND (phone = $2 OR wa_user_id = $3)', [sub.user_id, from.phone, from.waUserId]);
     const row = await db.one<{ send_at: string }>(
@@ -321,11 +331,13 @@ async function applyCommand(db: Db, from: Address, command: NonNullable<InboundC
     return `You're connected! ☀️ Your good morning message will arrive around ${row!.send_at} each day. Change the time in Dayvune settings, or reply STOP to turn it off.`;
   }
   const on = command.kind === 'start';
-  const row = await db.one(
-    'UPDATE whatsapp_subscriptions SET enabled = $3 WHERE linked_at IS NOT NULL AND (phone = $1 OR wa_user_id = $2) RETURNING user_id',
-    [from.phone, from.waUserId, on],
+  const sub = await db.one<{ user_id: string }>(
+    'SELECT user_id FROM whatsapp_subscriptions WHERE linked_at IS NOT NULL AND (phone = $1 OR wa_user_id = $2)',
+    [from.phone, from.waUserId],
   );
-  if (!row) return null;
+  if (!sub) return null;
+  if (on && !(await consented(db, sub.user_id))) return `${CONSENT_NEEDED}, then reply START.`;
+  await db.query('UPDATE whatsapp_subscriptions SET enabled = $2 WHERE user_id = $1', [sub.user_id, on]);
   return on ? 'Good morning messages are back on. ☀️' : 'Good morning messages are off. Reply START any time to turn them back on.';
 }
 

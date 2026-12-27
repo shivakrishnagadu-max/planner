@@ -10,7 +10,7 @@
  */
 import { app, output } from '@azure/functions';
 import { z } from 'zod';
-import { localDate, toWallClock } from '@lp/shared';
+import { CONSENT_VERSION, localDate, toWallClock } from '@lp/shared';
 import { withSystem, withUser } from '../core/db';
 import { dispatchDueReminders } from '../modules/notifications';
 import { generateForUser } from '../modules/diary';
@@ -44,7 +44,15 @@ app.timer('nightlyDiary', {
   extraOutputs: [queueOutput],
   handler: async (_timer, ctx) => {
     const now = new Date();
-    const users = await withSystem((db) => db.query<{ id: string; timezone: string }>('SELECT id, timezone FROM users'));
+    // Only queue users who granted ai_diary consent (current version); worker is also AI-gated.
+    const users = await withSystem((db) =>
+      db.query<{ id: string; timezone: string }>(
+        `SELECT u.id, u.timezone FROM users u
+           JOIN user_consents c ON c.user_id = u.id
+          WHERE c.purpose = 'ai_diary' AND c.granted AND c.version = $1`,
+        [CONSENT_VERSION],
+      ),
+    );
     const messages = users
       .filter((u) => toWallClock(now, u.timezone).hour === 23)
       .map((u) => ({ userId: u.id, date: localDate(now, u.timezone), timezone: u.timezone }));

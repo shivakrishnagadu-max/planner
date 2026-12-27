@@ -29,6 +29,8 @@ export interface WhatsAppStatus {
   configured: boolean;
   /** The daily message is part of the paid plans. */
   entitled: boolean;
+  /** The "whatsapp" privacy choice is on. Without it nothing connects or sends. */
+  consented: boolean;
   connected: boolean;
   /** e.g. "•••• 3210"; null when WhatsApp did not share the number. */
   phoneHint: string | null;

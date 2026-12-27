@@ -28,7 +28,7 @@ export const AdminUserSearch = z.object({
 });
 export type AdminUserSearch = z.input<typeof AdminUserSearch>;
 
-/** on = connected and enabled; paused = connected but switched off (or STOP); none = never connected. */
+/** on = connected, enabled and consented; paused = connected but switched off, STOP or consent withdrawn; none = not connected. */
 export type AdminWhatsAppState = 'on' | 'paused' | 'none';
 
 export interface AdminUser {

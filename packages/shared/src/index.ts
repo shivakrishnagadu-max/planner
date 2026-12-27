@@ -18,3 +18,4 @@ export * from './support';
 export * from './admin';
 export * from './whatsapp';
 export * from './legal';
+export * from './consent';

@@ -440,8 +440,9 @@ export default function LandingSections() {
             eyebrow="Pricing"
             title="Start free. Upgrade when it earns its place."
           >
-            Prices are being finalised, so the amounts below are clearly marked
-            placeholders — not invented prices.
+            Free ₹0, Founding ₹99/year for the first 100 paying customers,
+            Base ₹299/year and AI Premium ₹499/year. Paid plans do not
+            auto-renew.
           </SectionHeading>
           <div className="mt-10">
             <PricingCards compact />
@@ -472,20 +473,72 @@ export default function LandingSections() {
                 a: "No. Dayvune is a web app you can install from your browser. On Android, Chrome can add it to your home screen and Share menu; on iPhone, use Safari’s Add to Home Screen.",
               },
               {
-                q: "What happens to my private journal and photos?",
-                a: "Your account is protected by Microsoft Entra External ID. Photos are stored privately, data export is built in, and full account deletion is available. Read the Privacy page for the current placeholder policy that will be finalised before paid launch.",
-              },
-              {
                 q: "Is it made for Indian food and rupees?",
                 a: "Yes. Common foods include everyday, mostly Indian foods in household portions, and money tracking is designed around rupees, UPI, tags, budgets and bills.",
               },
               {
-                q: "Can I cancel Premium anytime?",
-                a: "Yes. Premium is designed to be cancellable anytime. The final cancellation steps, access end date and refund window will be confirmed on the Pricing and Refunds pages before payments go live.",
-              },
-              {
                 q: "Will missing a day break a streak?",
                 a: "No. Dayvune does not use streak counters or completion percentages for habits. A missed day is just a day; the next one is a fresh start.",
+              },
+              {
+                q: "Do I have to agree to the Terms before signing up?",
+                a: "Yes. Before creating an account or continuing with Google, you must tick the agreement box confirming you are 18 or older, agree to the Terms of Service, and acknowledge the Privacy Policy. Create account and Continue with Google stay disabled until you tick it. Existing users who have not accepted the current legal version must accept it before entering Dayvune. We record the legal version accepted and the date and time of acceptance. This FAQ is a plain-language summary; the Terms, Privacy and Refunds pages apply if there is any difference.",
+              },
+              {
+                q: "Who can use Dayvune, and who is responsible for my account?",
+                a: "Dayvune is for users aged 18 and over, and sign-up asks you to confirm that. You are responsible for accurate account information, keeping sign-in credentials and devices secure, and activity under your account. One account is for one person; do not share paid access or use another person's account without permission. Email dayvunecontact@gmail.com promptly if you suspect unauthorised access.",
+              },
+              {
+                q: "What are the plans, and does my plan auto-renew?",
+                a: "Free is ₹0. Founding is ₹99 for one year for the first 100 paying customers. Base is ₹299 for one year. AI Premium is ₹499 for one year. Daily WhatsApp reminders are included with paid plans when that feature launches, for customers who opt in with a mobile number. Paid plans run for one year and do not currently auto-renew; a manual renewal extends your plan by one year from the current expiry date. Cancelling means simply not renewing, and paid access continues until expiry.",
+              },
+              {
+                q: "Can I get a refund? Does Dayvune store my card or UPI details?",
+                a: "You may request a full refund within 7 days of payment. After 7 days, refunds are available only for duplicate charges or a successful payment that failed to activate the plan. When a refund is approved, the paid plan ends; approved refunds go through Razorpay to the original payment method, typically 5–7 business days after initiation. Razorpay handles payment credentials: Dayvune does not receive or store full card numbers, UPI PINs or net-banking credentials, only payment-status information such as plan, amount, order ID, payment ID, status and expiry date.",
+              },
+              {
+                q: "What must I not do in Dayvune?",
+                a: "Use Dayvune only for lawful personal planning. Do not misuse, disrupt, overload, reverse engineer or attempt unauthorised access to Dayvune or another user's account or data. Do not upload unlawful, infringing or harmful content, or content you do not have the right to use. Do not scrape the service, create accounts in bulk, or circumvent plan limits, payment requirements or security controls. Fair-use limits may apply to AI requests, storage, photo uploads, reminders and other metered features.",
+              },
+              {
+                q: "Who owns my journal, tasks, records and photos?",
+                a: "You do. You retain ownership of content you add, including tasks, journal entries, records and photos. Dayvune does not claim ownership of your content and does not sell it. You give Dayvune a limited, non-exclusive licence to store, process, display, back up and transmit your content only as needed to operate, secure and improve the service for you, including generating summaries and diary entries you request.",
+              },
+              {
+                q: "Who owns Dayvune, and can I copy its design, logo or software?",
+                a: "© 2026 Dayvune. All rights reserved. Dayvune, its name, logo, software, design, text, graphics, themes and other service content are owned by or licensed to Dayvune and protected by copyright, trademark and other intellectual-property laws. You get a limited, personal, non-exclusive, non-transferable licence to use Dayvune for your own personal planning while you comply with the Terms; no other rights are granted. Do not copy, reproduce, distribute, sell, rent, modify, create derivative works from, or commercially exploit Dayvune or its content except as expressly allowed by the Terms or applicable law. Do not remove proprietary notices, or use the Dayvune name or logo in a way that suggests endorsement or affiliation without written permission.",
+              },
+              {
+                q: "What about third-party software, food data, AI output and feedback?",
+                a: "Third-party software, fonts, icons and data remain subject to their own licences and attribution requirements; starter food data is attributed in the service to sources including the Indian Nutrient Databank (INDB) and USDA FoodData Central. Subject to the Terms and third-party rights, you may use AI-generated summaries and diary text created for your account for personal purposes; AI output may not be unique and may resemble output for others. If you send feedback or suggestions, you allow Dayvune to use them to improve the service without payment or restriction, while retaining rights you already have in that feedback.",
+              },
+              {
+                q: "How do I report copyright infringement?",
+                a: "Email dayvunecontact@gmail.com with your contact details, identification of the copyrighted work, identification of the allegedly infringing material and where it appears, and a statement that you believe in good faith the use is not authorised. Dayvune may remove or disable access to material and may suspend or terminate repeat infringers.",
+              },
+              {
+                q: "What information does Dayvune collect, and who processes it?",
+                a: "Account and profile information; planner content you add; reminder preferences and mobile number if you opt in to WhatsApp reminders when launched; device, diagnostic and usage information needed to operate and secure the service; support messages; legal-acceptance records; saved-link preview information; and Razorpay payment-status information. Providers are used only as needed: Microsoft Azure, Microsoft Entra External ID, Google only if you choose Continue with Google, Razorpay, Azure OpenAI and Azure Speech when you use AI or voice features, Meta WhatsApp if you opt in to reminders, Resend when plan emails are enabled, and Google Fonts. Some providers may process information outside India, subject to applicable law and their commitments. Dayvune does not sell personal information or planner content, does not use journal or planner content for advertising, and does not currently use advertising cookies.",
+              },
+              {
+                q: "How is my data protected, and what happens in a breach?",
+                a: "Dayvune uses authenticated access, per-user data isolation, private photo storage, encrypted connections, access controls and backups. Payment credentials are handled by Razorpay. No online service can guarantee absolute security, so keep credentials and devices secure and report suspected unauthorised access promptly. If a personal-data breach occurs, Dayvune will assess and contain it, keep records, investigate and remediate, and notify affected users and the Data Protection Board or other regulators where required by applicable law, with the nature of the breach, likely consequences, measures taken and steps users can take.",
+              },
+              {
+                q: "What privacy rights do I have? Can I export or delete my data?",
+                a: "You can access and correct much of your information in Dayvune, export your data, delete your account, and withdraw reminder opt-ins. Subject to applicable law, you may also request access, correction, completion, updating, erasure, restriction or withdrawal of consent, nominate another person where law allows, and raise a privacy grievance by emailing dayvunecontact@gmail.com from your account email; grievances are acknowledged within 48 hours, with resolution aimed within one month or any shorter legal period. Export first if you want a copy: account deletion permanently deletes planner content from active systems and ends paid access, subject to limited legal, tax, payment, security or dispute retention and backup-cycle removal.",
+              },
+              {
+                q: "Is Dayvune medical, financial or legal advice?",
+                a: "No. Dayvune is a personal planning and tracking tool. AI features, summaries, reminders and tracking views are for general information and personal organisation only, not medical, mental-health, financial, tax, legal or other professional advice, and AI output may be incomplete or incorrect. Verify important information, consult a qualified professional for professional decisions, and do not rely on Dayvune for emergencies or time-critical medication, health or payment decisions.",
+              },
+              {
+                q: "Can Dayvune suspend my account? Is availability guaranteed?",
+                a: "Dayvune may suspend or terminate access, with notice where reasonably practicable, for material breach of the Terms, misuse, fraud or payment abuse, unpaid amounts, or security, legal or operational risk. You may stop using Dayvune anytime and export or delete your account in the service. Dayvune is provided on an “as available” basis; maintenance, updates, network issues and third-party outages may interrupt it. Liability limits apply only to the maximum extent permitted by law and do not limit non-limitable liability or statutory rights; where liability can be limited, paid-plan liability is capped at the amount paid for that plan in the previous 12 months.",
+              },
+              {
+                q: "Can the Terms or Privacy Policy change? Which law applies?",
+                a: "Yes. Material changes will be notified through the service, by email, or by updating the effective date, and apply from the stated effective date; continued use after that date means the updated Terms or Privacy Policy applies. The Terms are governed by the laws of India, with disputes subject to competent courts in India, without affecting consumer rights under applicable law. For legal, privacy, billing or copyright questions, email dayvunecontact@gmail.com; for privacy or refund requests, email from your account email and include payment or order ID for billing questions.",
               },
             ].map(({ q, a }) => (
               <details

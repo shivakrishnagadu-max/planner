@@ -1,10 +1,11 @@
-import { LEGAL_VERSION, PreferencesInput, ProfileInput, WIDGET_IDS, nextOccurrence, suggestWaterMl, type DashboardLayout, type Me, type Preferences } from '@lp/shared';
+import { CONSENT_PURPOSES, LEGAL_VERSION, PreferencesInput, ProfileInput, WIDGET_IDS, nextOccurrence, suggestWaterMl, type ConsentChoices, type DashboardLayout, type Me, type Preferences } from '@lp/shared';
 import { z } from 'zod';
 import { route } from '../core/http';
 import { buildUpdate, camel, camelAll, withSystem, type Db } from '../core/db';
 import { aiConfigured, isAdmin, isSupportOperator, speechConfigured, storageConfigured, supportConfigured } from '../core/config';
 import { invalidateUserCache } from '../core/auth';
 import { deleteBlobs } from '../core/storage';
+import { getConsents, setConsents } from '../core/consents';
 
 const DEFAULT_LAYOUT: DashboardLayout = WIDGET_IDS.map((id) => ({ id, visible: true }));
 
@@ -65,6 +66,7 @@ route('meGet', ['GET'], 'me', async (ctx) => {
         supportTeam: isSupportOperator(ctx.user.externalId),
         admin: isAdmin(ctx.user.externalId),
       },
+      consents: await getConsents(db, ctx.user.id),
     };
   });
   return { data };
@@ -85,6 +87,22 @@ route('meLegalAcceptance', ['POST'], 'me/legal-acceptance', async (ctx) => {
     return camel(row!);
   });
   invalidateUserCache(ctx.user.externalId);
+  return { data };
+});
+
+route('meConsentsGet', ['GET'], 'me/consents', async (ctx) => {
+  const data = await ctx.db((db) => getConsents(db, ctx.user.id));
+  return { data };
+});
+
+const ConsentInput = z.object({
+  consents: z.partialRecord(z.enum(CONSENT_PURPOSES), z.boolean()).refine((v) => Object.keys(v).length > 0, 'Choose at least one consent'),
+  source: z.enum(['signup', 'settings', 'api']).default('settings'),
+});
+
+route('meConsentsPut', ['PUT'], 'me/consents', async (ctx) => {
+  const input = await ctx.body(ConsentInput);
+  const data = await ctx.db((db) => setConsents(db, ctx.user.id, input.consents as ConsentChoices, input.source));
   return { data };
 });
 
@@ -147,7 +165,7 @@ const EXPORT_TABLES = [
   'mood_entries', 'medicines', 'medicine_logs', 'habits', 'habit_logs', 'photos', 'photo_events',
   'diary_entries', 'daily_timeline', 'daily_summaries', 'goals', 'goal_milestones',
   'expense_tags', 'expenses', 'expense_tag_links', 'budgets', 'bills', 'daily_checkins', 'activity_logs', 'meal_logs',
-  'focus_sessions', 'billing_orders', 'user_entitlements', 'ai_usage_events', 'email_events', 'body_profiles', 'weight_logs', 'foods', 'food_logs', 'saved_items',
+  'focus_sessions', 'user_consents', 'user_consent_history', 'billing_orders', 'user_entitlements', 'ai_usage_events', 'email_events', 'body_profiles', 'weight_logs', 'foods', 'food_logs', 'saved_items',
   'support_requests', 'support_messages',
   'whatsapp_subscriptions', 'whatsapp_deliveries',
 ] as const;

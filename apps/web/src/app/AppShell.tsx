@@ -17,7 +17,7 @@ import { AssistantPanel } from '@/features/assistant/AssistantPanel';
 import { ErrorBoundary } from './ErrorBoundary';
 import { FocusPill, FocusProvider } from '@/features/focus/FocusProvider';
 import { LEGAL_VERSION } from '@lp/shared';
-import { LegalAcceptanceGate } from '@/features/auth/LegalAgreement';
+import { LegalAcceptanceGate, recordPendingConsents } from '@/features/auth/LegalAgreement';
 
 function Logo() {
   return (
@@ -160,7 +160,8 @@ export function AppShell() {
   const qc = useQueryClient();
   useEffect(() => {
     const p = me.data?.profile;
-    if (!p) return;
+    // The API refuses changes until the Terms are accepted, and this is only tried once.
+    if (!p || p.legalTermsVersion !== LEGAL_VERSION) return;
     const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
     let asked = false;
     try {
@@ -175,6 +176,15 @@ export function AppShell() {
         /* ignore */
       }
       api.put('/me/profile', { timezone: device }).then(() => qc.invalidateQueries());
+    }
+  }, [me.data, qc]);
+
+  // Sign-up optional consents chosen before redirect: record once signed in + legal accepted.
+  useEffect(() => {
+    if (me.data && me.data.profile.legalTermsVersion === LEGAL_VERSION) {
+      recordPendingConsents()
+        .then(() => qc.invalidateQueries({ queryKey: ['me'] }))
+        .catch(() => undefined);
     }
   }, [me.data, qc]);
 

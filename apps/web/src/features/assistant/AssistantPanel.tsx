@@ -91,8 +91,13 @@ export function AssistantPanel() {
     }
   };
 
+  const voiceConsent = me.data?.consents?.find((c) => c.purpose === 'voice')?.granted ?? false;
   const mic = async () => {
     if (listening) return listening.stop();
+    if (!voiceConsent) {
+      push({ from: 'bot', text: 'Voice consent is off. Turn on Voice dictation in Settings > Privacy choices to use the mic. Voice audio is processed by Azure Speech or your browser vendor.' });
+      return;
+    }
     setInterim('');
     const l = listen(engine, setInterim);
     setListening(l);

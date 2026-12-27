@@ -30,6 +30,11 @@ async function signIn(email: string): Promise<Client> {
     return { status: res.status, body: text ? JSON.parse(text) : null };
   };
   await call('POST', '/me/legal-acceptance', { version: LEGAL_VERSION });
+  // Grant AI/voice consent so existing AI/photo/speech paths keep working in integration tests.
+  await call('PUT', '/me/consents', {
+    consents: { ai_assistant: true, ai_diary: true, voice: true },
+    source: 'api',
+  });
   await call('PUT', '/me/profile', { timezone: TZ });
   return call;
 }
@@ -51,6 +56,29 @@ describe.skipIf(!up)('API integration', () => {
     expect(r.status).toBe(401);
   });
 
+  it('DPDP consents default off, grant and withdraw with evidence', async () => {
+    const fresh = await signIn(`consent-${run}@example.test`);
+    // signIn grants ai/voice for other tests; whatsapp/analytics/marketing remain default off.
+    const initial = await fresh('GET', '/me/consents');
+    expect(initial.status).toBe(200);
+    const byPurpose = Object.fromEntries(initial.body.data.map((c: any) => [c.purpose, c.granted]));
+    expect(byPurpose).toMatchObject({ ai_assistant: true, ai_diary: true, voice: true, whatsapp: false, analytics: false, marketing: false });
+    const me = await fresh('GET', '/me');
+    expect(me.body.data.consents).toHaveLength(6);
+
+    const granted = await fresh('PUT', '/me/consents', { consents: { analytics: true }, source: 'settings' });
+    expect(granted.body.data.find((c: any) => c.purpose === 'analytics')).toMatchObject({ granted: true, source: 'settings' });
+    const withdrawn = await fresh('PUT', '/me/consents', { consents: { analytics: false, voice: false }, source: 'settings' });
+    expect(withdrawn.body.data.find((c: any) => c.purpose === 'analytics').granted).toBe(false);
+    expect(withdrawn.body.data.find((c: any) => c.purpose === 'analytics').withdrawnAt).toBeTruthy();
+
+    // Voice consent off blocks Azure Speech token issuance.
+    expect((await fresh('GET', '/speech/token')).status).toBe(403);
+    await fresh('PUT', '/me/consents', { consents: { voice: true }, source: 'settings' });
+    // Granted: no longer consent-blocked (200 if Speech configured, 503 if not in test env).
+    expect([200, 503]).toContain((await fresh('GET', '/speech/token')).status);
+  });
+
   it('loads profile, preferences and persists the theme', async () => {
     const me = await alice('GET', '/me');
     expect(me.status).toBe(200);
@@ -70,9 +98,14 @@ describe.skipIf(!up)('API integration', () => {
     expect(preview.body.data.text).toContain(`Pay rent ${run}`);
     expect(preview.body.data.text).toContain('https://www.dayvune.com/');
     const status = await bob('GET', '/whatsapp');
-    expect(status.body.data).toMatchObject({ entitled: false, connected: false });
+    expect(status.body.data).toMatchObject({ entitled: false, consented: false, connected: false });
     expect([403, 503]).toContain((await bob('POST', '/whatsapp/link', {})).status); // free plan, or not configured
-    expect((await bob('PUT', '/whatsapp', { enabled: true })).status).toBe(404);
+    expect((await bob('PUT', '/whatsapp', { enabled: true })).status).toBe(403); // no consent
+    await bob('PUT', '/me/consents', { consents: { whatsapp: true } });
+    expect((await bob('GET', '/whatsapp')).body.data.consented).toBe(true);
+    expect((await bob('PUT', '/whatsapp', { enabled: true })).status).toBe(404); // not connected
+    await bob('PUT', '/me/consents', { consents: { whatsapp: false } });
+    expect((await bob('GET', '/whatsapp')).body.data.consented).toBe(false);
     const unsigned = await fetch(`${API}/whatsapp/webhook`, { method: 'POST', body: '{}' });
     expect([400, 503]).toContain(unsigned.status);
   });
