@@ -6,7 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { Button, Field, Input, ErrorNote } from '@/components/ui';
 import { ThemeArt } from '@/themes/ThemeArt';
 import { LEGAL_VERSION, type ThemeId } from '@lp/shared';
-import { ALL_CONSENTS, LegalAgreementCheckbox, rememberPendingConsents } from './LegalAgreement';
+import { LegalAgreementCheckbox } from './LegalAgreement';
 
 export function SignInPage() {
   const { signIn, signUp, signInWithProvider, mode, resetPassword } = useAuth();
@@ -26,7 +26,6 @@ export function SignInPage() {
     } catch {
       /* the post-sign-in gate will ask again */
     }
-    rememberPendingConsents(ALL_CONSENTS);
   };
 
   const submit = async (e: React.FormEvent) => {

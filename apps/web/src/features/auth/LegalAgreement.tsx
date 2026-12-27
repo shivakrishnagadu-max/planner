@@ -26,7 +26,7 @@ export function LegalAgreementCheckbox({
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        aria-label="I am 18 or older, I agree to the Dayvune Terms of Service, acknowledge the Privacy Policy, and consent to AI assistant, AI Auto Diary, voice dictation, WhatsApp reminders, product analytics and marketing messages"
+        aria-label="I am 18 or older, I agree to the Dayvune Terms of Service and acknowledge the Privacy Policy"
         className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-[var(--color-primary)]"
       />
       <p>
@@ -40,9 +40,7 @@ export function LegalAgreementCheckbox({
         <Link className={linkClass} to="/privacy" target="_blank" rel="noreferrer">
           Privacy Policy
         </Link>
-        , and I consent to AI assistant/Plan My Day/food estimates, AI Auto Diary, voice dictation,
-        WhatsApp reminders, product analytics and marketing messages. I can withdraw any of these
-        anytime in Settings &gt; Privacy choices.
+.
       </p>
     </div>
   );
@@ -110,7 +108,6 @@ export function LegalAcceptanceGate() {
     setError(null);
     try {
       await api.post('/me/legal-acceptance', { version: LEGAL_VERSION });
-      rememberPendingConsents({ ...ALL_CONSENTS, ...readPendingConsents() });
       await recordPendingConsents().catch(() => undefined);
       try {
         sessionStorage.removeItem('lp-legal-accepted-version');

@@ -56,6 +56,6 @@ describe("legal agreement before sign-up", () => {
     await user.click(create);
     expect(signUp).toHaveBeenCalledWith("/today");
     expect(sessionStorage.getItem("lp-legal-accepted-version")).toBe(LEGAL_VERSION);
-    expect(JSON.parse(sessionStorage.getItem("lp-pending-consents") ?? "{}")).toEqual({ ai_assistant: true, ai_diary: true, voice: true, whatsapp: true, analytics: true, marketing: true });
+    expect(sessionStorage.getItem("lp-pending-consents")).toBeNull();
   });
 });
