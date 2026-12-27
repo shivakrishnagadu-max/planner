@@ -130,6 +130,9 @@ export function assertSafeConfig() {
   if (config.appEnv === 'production' && config.auth.mode === 'dev') {
     throw new Error('AUTH_MODE=dev is not allowed when APP_ENV=production');
   }
+  if (config.appEnv === 'production' && !config.db.ssl) {
+    throw new Error('PGSSLMODE=require is required when APP_ENV=production');
+  }
   if (config.auth.mode === 'dev' && (!config.auth.devSecret || config.auth.devSecret.length < 32)) {
     throw new Error('DEV_AUTH_SECRET must be at least 32 characters in dev auth mode');
   }

@@ -14,6 +14,7 @@ export interface AuthUser {
   externalId: string;
   timezone: string;
   displayName: string;
+  legalTermsVersion: string | null;
 }
 
 let jwks: ReturnType<typeof createRemoteJWKSet> | undefined;
@@ -94,15 +95,15 @@ export async function authenticate(authorization: string | null): Promise<AuthUs
     | undefined;
   const name = (payload.name as string | undefined) ?? email?.split('@')[0] ?? 'Friend';
   const user = await withSystem(async (db) => {
-    const row = await db.one<{ id: string; timezone: string; display_name: string }>(
+    const row = await db.one<{ id: string; timezone: string; display_name: string; legal_terms_version: string | null }>(
       `INSERT INTO users (external_id, email, display_name)
        VALUES ($1, $2, $3)
        ON CONFLICT (external_id) DO UPDATE SET email = COALESCE(EXCLUDED.email, users.email)
-       RETURNING id, timezone, display_name`,
+       RETURNING id, timezone, display_name, legal_terms_version`,
       [externalId, email ?? null, name.slice(0, 100)],
     );
     await db.query('INSERT INTO user_preferences (user_id) VALUES ($1) ON CONFLICT DO NOTHING', [row!.id]);
-    return { id: row!.id, externalId, timezone: row!.timezone, displayName: row!.display_name };
+    return { id: row!.id, externalId, timezone: row!.timezone, displayName: row!.display_name, legalTermsVersion: row!.legal_terms_version };
   });
   cache.set(externalId, { user, at: Date.now() });
   return user;

@@ -24,9 +24,8 @@ param swaLocation = 'eastasia'
 param computeLocation = 'eastasia'
 // The default name was left reserved by the failed Central India attempts.
 param pgServerName = 'psql-lifeplanner-dev-oew4z-ea'
-// Custom domain origins: the SPA sends its own origin as the MSAL redirect URI and calls the
-// Function App cross-origin, so both www and apex must be allowed by Function + Blob CORS.
-param extraCorsOrigins = ['https://www.dayvune.com', 'https://dayvune.com']
+// Dev must not trust production origins. Bicep adds the dev SWA hostname and localhost.
+param extraCorsOrigins = []
 // Accounts that answer in-app support requests (Entra object ids): dayvunecontact@gmail.com.
 param supportOperatorIds = '65d184b5-b899-4931-aee9-9962de9684cc'
 // Accounts that can open the admin view (users, plans, payments): dayvunecontact@gmail.com.

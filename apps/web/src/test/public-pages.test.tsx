@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import LandingPage from "@/features/public/LandingPage";
-import { PricingPage, ShippingPage } from "@/features/public/PolicyPages";
+import { PricingPage, PrivacyPage, ShippingPage, TermsPage } from "@/features/public/PolicyPages";
 
 describe("public Dayvune pages", () => {
   afterEach(() => cleanup());
@@ -35,14 +35,40 @@ describe("public Dayvune pages", () => {
     ).toHaveAttribute("href", "/shipping");
   });
 
-  it("keeps prices as TODO placeholders", () => {
+  it("shows Dayvune pricing plans", () => {
     render(
       <MemoryRouter>
         <PricingPage />
       </MemoryRouter>,
     );
-    expect(screen.getByText("[TODO: Free price]")).toBeInTheDocument();
-    expect(screen.getByText("[TODO: Premium price]")).toBeInTheDocument();
+    expect(screen.getByText("₹99/year")).toBeInTheDocument();
+    expect(screen.getByText("₹299/year")).toBeInTheDocument();
+    expect(screen.getByText("₹499/year")).toBeInTheDocument();
+  });
+
+  it("states copyright, IP and grievance terms clearly", () => {
+    const { unmount } = render(
+      <MemoryRouter>
+        <TermsPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("heading", { name: /intellectual property and copyright/i })).toBeInTheDocument();
+    expect(screen.getAllByText(/© 2026 Dayvune\. All rights reserved/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText(/Copyright complaints/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Data protection and security/i })).toBeInTheDocument();
+    expect(screen.getByText(/reasonable administrative, technical and organisational safeguards/i)).toBeInTheDocument();
+    unmount();
+
+    render(
+      <MemoryRouter>
+        <PrivacyPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("heading", { name: /Cookies and browser storage/i })).toBeInTheDocument();
+    expect(screen.getByText(/acknowledge privacy and consumer grievances within/i)).toBeInTheDocument();
+    expect(screen.getByText(/does not currently use advertising cookies/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Security and incidents/i })).toBeInTheDocument();
+    expect(screen.getByText(/personal-data breach/i)).toBeInTheDocument();
   });
 
   it("states digital delivery clearly", () => {

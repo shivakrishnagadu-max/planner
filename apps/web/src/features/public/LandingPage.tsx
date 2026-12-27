@@ -327,6 +327,8 @@ export default function LandingPage() {
                 srcDoc={heroPromoHtml}
                 title="Dayvune 15 second promo"
                 loading="lazy"
+                sandbox="allow-scripts"
+                referrerPolicy="no-referrer"
               />
             </div>
           </div>

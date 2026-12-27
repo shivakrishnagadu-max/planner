@@ -13,7 +13,7 @@ route(
   'health',
   async () => {
     await getPool().query('SELECT 1');
-    return { data: { status: 'ok', env: config.appEnv } };
+    return { data: { status: 'ok' } };
   },
   { auth: false, rateLimit: { limit: 60, windowSec: 60 } },
 );

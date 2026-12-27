@@ -48,7 +48,7 @@ Creates: Log Analytics + Application Insights, Storage (identity-only, private `
 container, `diary-summaries` queue, soft delete), Key Vault (RBAC), PostgreSQL 17 Flexible Server
 (Entra auth only, `pgcrypto`/`pg_trgm` allow-listed), Azure OpenAI + model deployment, AI Speech,
 Static Web App, Function App (Flex Consumption, Node 22, system-assigned identity) and every role
-assignment it needs. Prod adds zone-redundant HA, geo-redundant backups, ZRS storage, blob
+assignment it needs. Prod currently uses geo-redundant backups, ZRS storage, blob
 versioning, Key Vault purge protection and a 5xx alert.
 
 ### Custom domain (dayvune.com)
@@ -242,10 +242,10 @@ Problems show up in `whatsapp_deliveries.error` and in the `whatsappMorning` log
 
 ## 6. Backup & recovery
 
-- **PostgreSQL**: automated backups (7 days dev / 35 days prod, geo-redundant in prod).
+- **PostgreSQL**: automated backups (7 days dev / 7 days prod currently, geo-redundant in prod). Increase prod retention before paid scale.
   Point-in-time restore creates a new server:
   `az postgres flexible-server restore -g <rg> -n <new-name> --source-server <server> --restore-time <UTC>`.
-  Then point `PGHOST` at it (or swap names). Prod also has zone-redundant HA for automatic failover.
+  Then point `PGHOST` at it (or swap names). Prod HA is currently disabled to control cost; enable it before paid scale if downtime risk requires it.
 - **Photos**: blob soft delete (7/30 days) and container soft delete; versioning in prod.
   Recover with `az storage blob undelete` or the portal.
 - **Key Vault**: soft delete 90 days (+ purge protection in prod).

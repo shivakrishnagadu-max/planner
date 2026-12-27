@@ -7,6 +7,9 @@ export interface UserProfile {
   displayName: string;
   timezone: string;
   createdAt: string;
+  /** Terms/Privacy version accepted (LEGAL_VERSION), null until accepted. */
+  legalTermsVersion: string | null;
+  legalAcceptedAt: string | null;
 }
 
 export interface Preferences {

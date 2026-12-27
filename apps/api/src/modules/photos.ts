@@ -77,6 +77,8 @@ route(
   ['POST'],
   'photos/upload',
   async (ctx) => {
+    const length = Number(ctx.req.headers.get('content-length') ?? 0);
+    if (Number.isFinite(length) && length > MAX_PHOTO_BYTES + 1_048_576) throw badRequest('Image is too large (max 15 MB)');
     let form: FormData;
     try {
       form = (await ctx.req.formData()) as unknown as FormData;
@@ -110,8 +112,8 @@ route(
     if (!info.format || !SUPPORTED_FORMATS.has(info.format)) throw badRequest('Supported formats: JPEG, PNG, WebP, GIF');
 
     // Re-encode: applies EXIF orientation and strips metadata (including GPS location).
-    const display = await sharp(input, { animated: false }).rotate().resize({ width: 2048, height: 2048, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer({ resolveWithObject: true });
-    const thumb = await sharp(input, { animated: false }).rotate().resize({ width: 480, height: 480, fit: 'cover' }).webp({ quality: 74 }).toBuffer();
+    const display = await sharp(input, { animated: false, limitInputPixels: 80_000_000 }).rotate().resize({ width: 2048, height: 2048, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer({ resolveWithObject: true });
+    const thumb = await sharp(input, { animated: false, limitInputPixels: 80_000_000 }).rotate().resize({ width: 480, height: 480, fit: 'cover' }).webp({ quality: 74 }).toBuffer();
 
     const id = randomUUID();
     const base = `${ctx.user.id}/${id}`;

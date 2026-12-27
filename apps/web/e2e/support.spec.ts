@@ -6,6 +6,7 @@ async function signIn(page: Page, email: string, name: string) {
   await page.goto('/login');
   await page.getByLabel('Your name').fill(name);
   await page.getByLabel('Email').fill(email);
+  await page.getByLabel(/I am 18 or older, I agree to the Dayvune Terms of Service/).check();
   await page.getByRole('button', { name: 'Start planning' }).click();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 }
