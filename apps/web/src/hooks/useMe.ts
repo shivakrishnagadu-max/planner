@@ -12,6 +12,7 @@ export const qk = {
   taskStats: (date: string) => ['tasks', 'stats', date] as const,
   reminders: ['reminders'] as const,
   notifications: ['notifications'] as const,
+  support: ['support'] as const,
   water: (date: string) => ['water', date] as const,
   waterHistory: (from: string, to: string) => ['water', 'history', from, to] as const,
   sleep: (from: string, to: string) => ['sleep', from, to] as const,

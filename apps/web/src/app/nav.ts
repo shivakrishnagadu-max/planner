@@ -1,4 +1,4 @@
-import { BookHeart, CalendarDays, HeartPulse, Settings, Sun, Target, Wallet, type LucideIcon } from 'lucide-react';
+import { BookHeart, CalendarDays, HeartPulse, LifeBuoy, Settings, Sun, Target, Wallet, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
   to: string;
@@ -20,3 +20,6 @@ export const NAV: NavItem[] = [
 ];
 
 export const SETTINGS_NAV: NavItem = { to: '/settings', label: 'Settings', icon: Settings };
+
+/** Kept apart from the main sections, at the end of the sidebar and the mobile menu. */
+export const SUPPORT_NAV: NavItem = { to: '/support', label: 'Help & support', icon: LifeBuoy };

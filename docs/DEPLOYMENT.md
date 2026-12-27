@@ -138,6 +138,7 @@ Consumption, builds the SPA with the environment's Entra settings, and publishes
 | `AZURE_SPEECH_REGION`, `AZURE_SPEECH_RESOURCE_ID` | Bicep (empty ⇒ browser speech fallback) |
 | `ASSISTANT_ACTION_SECRET` | Key Vault reference |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Key Vault references / app settings (empty ⇒ checkout returns 503) |
+| `SUPPORT_OPERATOR_IDS` | Bicep param `supportOperatorIds` (empty ⇒ Help & support shows the email address only) |
 
 Razorpay webhook: in the Razorpay dashboard add `POST https://<function-app>.azurewebsites.net/api/billing/webhook`
 with events `payment.captured` and `order.paid`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`.
@@ -163,6 +164,22 @@ domain in Resend first, e.g. `EMAIL_FROM="Dayvune <hello@dayvune.com>"`); option
 (default `dayvunecontact@gmail.com`). A daily timer (03:30 UTC / 09:00 IST) sends
 renewal reminders. No SMTP transport is built in.
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | Bicep |
+
+### In-app support
+
+People write from **Help & support** (`/support`); the team answers at `/support/team`. The inbox opens
+only for the accounts listed in `SUPPORT_OPERATOR_IDS`:
+
+1. Sign in to Dayvune once with the team account, `dayvunecontact@gmail.com`.
+2. In the **External ID** tenant (the one people sign in to), open Entra → Users → that person and copy
+   the **Object ID**. Use the id, not the email: an email address isn't proof of who is signed in.
+3. Set `param supportOperatorIds = '<object-id>,<object-id>'` in the environment's `.bicepparam` file and
+   deploy the infrastructure, or set `SUPPORT_OPERATOR_IDS` on the Function App. If you set it by hand,
+   also put it in the `.bicepparam` file, or the next infrastructure deployment clears it.
+
+Operators get an in-app notification for each request that needs an answer. For an email as well, add an
+Azure Monitor log alert on `traces | where message has "support.waiting"` (it contains the request number
+only, never the message). Deleting an account deletes its support conversations.
 
 ## 6. Backup & recovery
 
