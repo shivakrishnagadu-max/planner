@@ -313,7 +313,7 @@ export const AI_FOODS_PER_DAY = 30;
 const AiItems = z.object({
   items: z.array(
     z.object({
-      query: z.string(),
+      query: z.string().max(200),
       name: z.string().min(1).max(80),
       portion: z.string().max(60).nullable().optional(),
       kcal: z.number().min(0).max(3000),
@@ -321,7 +321,7 @@ const AiItems = z.object({
       fiber_g: z.number().min(0).max(100),
       emoji: z.string().max(16).nullable().optional(),
     }),
-  ),
+  ).max(30),
 });
 type AiItem = z.infer<typeof AiItems>['items'][number];
 
