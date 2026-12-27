@@ -139,6 +139,7 @@ Consumption, builds the SPA with the environment's Entra settings, and publishes
 | `ASSISTANT_ACTION_SECRET` | Key Vault reference |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Key Vault references / app settings (empty ⇒ checkout returns 503) |
 | `SUPPORT_OPERATOR_IDS` | Bicep param `supportOperatorIds` (empty ⇒ Help & support shows the email address only) |
+| `ADMIN_USER_IDS` | Bicep param `adminUserIds` (empty ⇒ nobody can open the admin view) |
 
 Razorpay webhook: in the Razorpay dashboard add `POST https://<function-app>.azurewebsites.net/api/billing/webhook`
 with events `payment.captured` and `order.paid`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`.
@@ -180,6 +181,17 @@ only for the accounts listed in `SUPPORT_OPERATOR_IDS`:
 Operators get an in-app notification for each request that needs an answer. For an email as well, add an
 Azure Monitor log alert on `traces | where message has "support.waiting"` (it contains the request number
 only, never the message). Deleting an account deletes its support conversations.
+
+### Admin view
+
+`/admin` shows users, plans and expiry, payments, WhatsApp opt-ins, AI use and problems to fix. It is
+read-only and opens only for the accounts in `ADMIN_USER_IDS`: Entra object ids, found as above. The list is
+separate from `SUPPORT_OPERATOR_IDS`, so someone can answer support without seeing every user and payment.
+
+- It never reads planner content (tasks, events, journal, health, mood, money, photos). Keep it that way.
+- Opening someone's page is recorded in `admin_audit` and shown at the bottom of that page.
+- Revenue is payments received, by month in India. Refunds made in Razorpay aren't recorded in Dayvune, and
+  deleting an account deletes its orders, so use the Razorpay dashboard for accounting.
 
 ### 5a. Daily WhatsApp message
 

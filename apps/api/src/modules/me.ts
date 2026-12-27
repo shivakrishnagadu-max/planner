@@ -1,7 +1,7 @@
 import { PreferencesInput, ProfileInput, WIDGET_IDS, nextOccurrence, suggestWaterMl, type DashboardLayout, type Me, type Preferences } from '@lp/shared';
 import { route } from '../core/http';
 import { buildUpdate, camel, camelAll, withSystem, type Db } from '../core/db';
-import { aiConfigured, isSupportOperator, speechConfigured, storageConfigured, supportConfigured } from '../core/config';
+import { aiConfigured, isAdmin, isSupportOperator, speechConfigured, storageConfigured, supportConfigured } from '../core/config';
 import { invalidateUserCache } from '../core/auth';
 import { deleteBlobs } from '../core/storage';
 
@@ -62,6 +62,7 @@ route('meGet', ['GET'], 'me', async (ctx) => {
         storage: storageConfigured(),
         support: supportConfigured(),
         supportTeam: isSupportOperator(ctx.user.externalId),
+        admin: isAdmin(ctx.user.externalId),
       },
     };
   });

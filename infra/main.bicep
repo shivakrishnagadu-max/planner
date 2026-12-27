@@ -57,6 +57,8 @@ param extraCorsOrigins array = []
 
 @description('Comma-separated Entra object ids of the accounts that answer in-app support requests. Empty: the app shows the support email instead.')
 param supportOperatorIds string = ''
+@description('Comma-separated Entra object ids of the accounts that can open the admin view (users, plans, payments). Empty: nobody.')
+param adminUserIds string = ''
 
 var isProd = env == 'prod'
 var base = '${appName}-${env}'
@@ -279,6 +281,7 @@ resource func 'Microsoft.Web/sites@2024-04-01' = {
         { name: 'AZURE_SPEECH_REGION', value: deploySpeech ? location : '' }
         { name: 'AZURE_SPEECH_RESOURCE_ID', value: deploySpeech ? speech!.id : '' }
         { name: 'SUPPORT_OPERATOR_IDS', value: supportOperatorIds }
+        { name: 'ADMIN_USER_IDS', value: adminUserIds }
         { name: 'ASSISTANT_ACTION_SECRET', value: '@Microsoft.KeyVault(VaultName=${vault.name};SecretName=assistant-action-secret)' }
       ], enableWhatsApp ? [
         { name: 'WHATSAPP_PHONE_NUMBER_ID', value: whatsAppPhoneNumberId }

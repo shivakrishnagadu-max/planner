@@ -41,6 +41,7 @@
     "SUPPORT_EMAIL": "dayvunecontact@gmail.com",
 
     "SUPPORT_OPERATOR_IDS": "dev:support@example.test",
+    "ADMIN_USER_IDS": "dev:admin@example.test",
 
     "WHATSAPP_ACCESS_TOKEN": "",
     "WHATSAPP_PHONE_NUMBER_ID": "",

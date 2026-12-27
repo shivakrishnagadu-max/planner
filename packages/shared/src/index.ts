@@ -15,4 +15,5 @@ export * from './saved';
 export * from './billing';
 export * from './aiUsage';
 export * from './support';
+export * from './admin';
 export * from './whatsapp';

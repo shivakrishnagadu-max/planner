@@ -10,7 +10,7 @@ import { useUi } from '@/lib/store';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { Button, Spinner } from '@/components/ui';
-import { NAV, SETTINGS_NAV, SUPPORT_NAV, type NavItem } from './nav';
+import { ADMIN_NAV, NAV, SETTINGS_NAV, SUPPORT_NAV, type NavItem } from './nav';
 import { GlobalSearch } from './GlobalSearch';
 import { NotificationsBell } from './Notifications';
 import { AssistantPanel } from '@/features/assistant/AssistantPanel';
@@ -30,11 +30,12 @@ function Logo() {
 }
 
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
+  const admin = useMe().data?.capabilities.admin;
   return (
     <>
       <NavLinks label="Main" items={[...NAV, SETTINGS_NAV]} onNavigate={onNavigate} />
       <div className="my-2 border-t border-border" />
-      <NavLinks label="Help" items={[SUPPORT_NAV]} onNavigate={onNavigate} />
+      <NavLinks label="Help" items={admin ? [SUPPORT_NAV, ADMIN_NAV] : [SUPPORT_NAV]} onNavigate={onNavigate} />
     </>
   );
 }

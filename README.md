@@ -89,6 +89,9 @@ Functions host on every PR.
   a notification for each reply. The team answers at `/support/team`, open only to the accounts in
   `SUPPORT_OPERATOR_IDS`; when that is empty the page shows the support email instead. Locally, sign in as
   `support@example.test` to be the team.
+- **Admin view** (`/admin`, only for the accounts in `ADMIN_USER_IDS`): users, plans and expiry, payments,
+  WhatsApp opt-ins, AI use and problems to fix. Read-only, never shows planner content, and records who opened
+  whose page. Locally, sign in as `admin@example.test`.
 - **Five sections, kept simple on purpose.** *Today* (to-dos, schedule, check-ins, money),
   *Plan* (calendar, tasks with their reminders, goals), *Track* (habits and one-tap check-ins),
   *Money* and *Journal* (diary, photos, Year in Review). Settings holds themes and preferences.

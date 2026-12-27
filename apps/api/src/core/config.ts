@@ -11,6 +11,9 @@ const envNumber = (k: string, fallback: number) => {
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 };
 
+/** Comma-separated sign-in ids (Entra object ids). */
+const idList = (k: string) => env(k, '')!.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+
 export type AuthMode = 'entra' | 'dev';
 
 export const config = {
@@ -90,9 +93,11 @@ export const config = {
     supportEmail: env('SUPPORT_EMAIL', 'dayvunecontact@gmail.com')!,
   },
   support: {
-    /** Sign-in ids (Entra object ids) of the people who answer support requests, comma-separated. */
-    operatorIds: (env('SUPPORT_OPERATOR_IDS', '') as string).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
+    /** Who answers support requests. */
+    operatorIds: idList('SUPPORT_OPERATOR_IDS'),
   },
+  /** Who can open the admin view: users, payments and plans. */
+  adminIds: idList('ADMIN_USER_IDS'),
   whatsapp: {
     accessToken: env('WHATSAPP_ACCESS_TOKEN'),
     phoneNumberId: env('WHATSAPP_PHONE_NUMBER_ID'),
@@ -117,6 +122,7 @@ export const whatsappConfigured = () => {
   const w = config.whatsapp;
   return Boolean(w.accessToken && w.phoneNumberId && w.businessNumber && w.appSecret && w.verifyToken);
 };
+export const isAdmin = (externalId: string) => config.adminIds.includes(externalId.toLowerCase());
 export const storageConfigured = () => Boolean(config.storage.connectionString || config.storage.accountUrl);
 
 /** Fail fast on dangerous combinations. */

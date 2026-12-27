@@ -768,4 +768,45 @@ describe.skipIf(!up)('API integration', () => {
     expect((await uma('GET', '/me/export')).body.support_messages).toHaveLength(4);
     expect((await team('POST', `/support/team/requests/${id}/close`)).status).toBe(204);
   });
+
+  it('admin view: only for admins, searchable, without planner content, and visits are recorded', async () => {
+    const email = `zed-${run}@example.test`;
+    const zed = await signIn(email);
+    const admin = await signIn('admin@example.test'); // listed in ADMIN_USER_IDS
+    const team = await signIn('support@example.test'); // answers support, but is not an admin
+    await zed('POST', '/tasks', { title: `Private plan ${run}` });
+    const id = (await zed('GET', '/me')).body.data.profile.id;
+
+    for (const who of [zed, team]) {
+      expect((await who('GET', '/me')).body.data.capabilities.admin).toBe(false);
+      expect((await who('GET', '/manage/overview')).status).toBe(403);
+      expect((await who('GET', '/manage/attention')).status).toBe(403);
+      expect((await who('POST', '/manage/users/search', {})).status).toBe(403);
+      expect((await who('GET', `/manage/users/${id}`)).status).toBe(403);
+    }
+    expect((await fetch(`${API}/manage/overview`)).status).toBe(401);
+
+    expect((await admin('GET', '/me')).body.data.capabilities).toMatchObject({ admin: true, supportTeam: false });
+    const o = (await admin('GET', '/manage/overview')).body.data;
+    expect(o.users.total).toBeGreaterThanOrEqual(3);
+    expect(o.paying.total).toBe(o.paying.byPlan.founding + o.paying.byPlan.base + o.paying.byPlan.ai_premium);
+
+    const find = async (body: unknown) => (await admin('POST', '/manage/users/search', body)).body.data;
+    const hit = await find({ q: email.toUpperCase(), plan: 'free', whatsapp: 'off' });
+    expect(hit).toMatchObject({ total: 1, users: [{ id, email, plan: 'free', planActive: true, whatsapp: 'none' }] });
+    expect((await find({ q: email, plan: 'paying' })).total).toBe(0);
+    expect((await find({ q: email, expiringDays: 30, sort: 'expiry' })).total).toBe(0);
+    expect((await find({ q: '%' + run })).total).toBe(0); // plain text, not a pattern
+    expect((await admin('POST', '/manage/users/search', { plan: 'gold' })).status).toBe(400);
+    expect((await admin('GET', '/manage/attention')).status).toBe(200);
+
+    const first = await admin('GET', `/manage/users/${id}`);
+    expect(first.status).toBe(200);
+    expect(JSON.stringify(first.body)).not.toContain('Private plan');
+    // A refresh is not a second visit.
+    const again = (await admin('GET', `/manage/users/${id}`)).body.data;
+    expect(again.views).toHaveLength(1);
+    expect(again.views[0].by).toBe('admin@example.test');
+    expect((await admin('GET', '/manage/users/00000000-0000-4000-8000-000000000000')).status).toBe(404);
+  });
 });

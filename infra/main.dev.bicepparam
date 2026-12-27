@@ -29,3 +29,5 @@ param pgServerName = 'psql-lifeplanner-dev-oew4z-ea'
 param extraCorsOrigins = ['https://www.dayvune.com', 'https://dayvune.com']
 // Accounts that answer in-app support requests (Entra object ids): dayvunecontact@gmail.com.
 param supportOperatorIds = '65d184b5-b899-4931-aee9-9962de9684cc'
+// Accounts that can open the admin view (users, plans, payments): dayvunecontact@gmail.com.
+param adminUserIds = '65d184b5-b899-4931-aee9-9962de9684cc'

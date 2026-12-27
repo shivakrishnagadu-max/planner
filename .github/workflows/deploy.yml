@@ -65,7 +65,7 @@ jobs:
             "DEV_AUTH_SECRET": "$(openssl rand -hex 32)", "ASSISTANT_ACTION_SECRET": "$(openssl rand -hex 32)",
             "PGHOST": "localhost", "PGPORT": "5432", "PGDATABASE": "lifeplanner", "PGUSER": "lifeplanner_app", "PGPASSWORD": "ci_app",
             "STORAGE_CONNECTION_STRING": "UseDevelopmentStorage=true",
-            "SUPPORT_OPERATOR_IDS": "dev:support@example.test" } }
+            "SUPPORT_OPERATOR_IDS": "dev:support@example.test", "ADMIN_USER_IDS": "dev:admin@example.test" } }
           EOF
           (cd ../.. && npx azurite --silent --location /tmp/azurite --skipApiVersionCheck --loose &)
           npx func start --javascript --port 7071 > /tmp/func.log 2>&1 &

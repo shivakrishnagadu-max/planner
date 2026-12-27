@@ -13,6 +13,7 @@ export const qk = {
   reminders: ['reminders'] as const,
   notifications: ['notifications'] as const,
   support: ['support'] as const,
+  admin: (view: string, params?: unknown) => ['admin', view, params ?? null] as const,
   water: (date: string) => ['water', date] as const,
   waterHistory: (from: string, to: string) => ['water', 'history', from, to] as const,
   sleep: (from: string, to: string) => ['sleep', from, to] as const,

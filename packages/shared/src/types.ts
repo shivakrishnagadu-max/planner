@@ -53,7 +53,7 @@ export interface DailyCheckin {
 export interface Me {
   profile: UserProfile;
   preferences: Preferences;
-  capabilities: { ai: boolean; speech: 'azure' | 'browser'; storage: boolean; support: boolean; supportTeam: boolean };
+  capabilities: { ai: boolean; speech: 'azure' | 'browser'; storage: boolean; support: boolean; supportTeam: boolean; admin: boolean };
 }
 
 export interface PhotoRef {
