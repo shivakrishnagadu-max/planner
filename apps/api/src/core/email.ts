@@ -29,8 +29,9 @@ export interface PlanEmailInput {
   periodEnd?: string | Date | null;
 }
 
-const esc = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+// Single-pass escape avoids double-escaping alerts and keeps output identical.
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ESCAPES[c]!);
 
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`;
 const fmtDate = (d: string | Date) =>

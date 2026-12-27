@@ -112,21 +112,20 @@ async function safeFetch(raw: string): Promise<Fetched | null> {
   return null;
 }
 
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'", '#x27': "'" };
+// Single-pass decode: chained replaces double-unescape (e.g. &amp;lt; -> <).
 const decode = (s: string) =>
   s
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&#x27;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_m, d: string) => String.fromCodePoint(Number(d)))
+    .replace(/&(amp|lt|gt|quot|apos|#39|#x27|#(\d+));/g, (_m, name: string, code?: string) =>
+      code ? String.fromCodePoint(Math.min(Number(code), 0x10ffff)) : ENTITIES[name]!,
+    )
     .replace(/\s+/g, ' ')
     .trim();
 
 function meta(html: string, key: string): string | null {
-  const re = new RegExp(`<meta[^>]+(?:property|name)=["']${key}["'][^>]*>`, 'i');
+  const re = new RegExp(`<meta[^>]{0,512}?(?:property|name)=["']${key}["'][^>]{0,512}>`, 'i');
   const tag = html.match(re)?.[0];
-  const content = tag?.match(/content=["']([^"']*)["']/i)?.[1];
+  const content = tag?.match(/content=["']([^"']{0,1000})["']/i)?.[1];
   return content ? decode(content) : null;
 }
 
@@ -154,14 +153,15 @@ export async function linkPreview(raw: string): Promise<LinkPreview> {
     }
     const r = await safeFetch(raw);
     if (!r || r.status >= 400 || !r.body) return empty;
-    const title = meta(r.body, 'og:title') ?? meta(r.body, 'twitter:title') ?? (r.body.match(/<title[^>]*>([^<]{1,300})<\/title>/i)?.[1] ? decode(r.body.match(/<title[^>]*>([^<]{1,300})<\/title>/i)![1]!) : null);
+    const head = r.body.slice(0, 200_000);
+    const title = meta(head, 'og:title') ?? meta(head, 'twitter:title') ?? (head.match(/<title[^>]{0,256}>([^<]{1,300})<\/title>/i)?.[1] ? decode(head.match(/<title[^>]{0,256}>([^<]{1,300})<\/title>/i)![1]!) : null);
     // Instagram's logged-out page title is just "Instagram": not useful as a title.
     const useful = title && !/^(instagram|login • instagram|facebook|log in)$/i.test(title) ? title.slice(0, 200) : null;
     return {
       ...empty,
       title: useful,
-      siteName: meta(r.body, 'og:site_name')?.slice(0, 80) ?? empty.siteName,
-      thumbnailUrl: httpsOnly(meta(r.body, 'og:image') ?? meta(r.body, 'twitter:image'), r.url),
+      siteName: meta(head, 'og:site_name')?.slice(0, 80) ?? empty.siteName,
+      thumbnailUrl: httpsOnly(meta(head, 'og:image') ?? meta(head, 'twitter:image'), r.url),
     };
   } catch {
     return empty;
