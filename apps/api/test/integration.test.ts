@@ -148,7 +148,7 @@ describe.skipIf(!up)('API integration', () => {
     const at = atLocalTime(addDays(today, 1), '21:00', TZ).toISOString();
     const r = await alice('POST', '/reminders', { title: 'Take tablet', startAt: at, rrule: 'FREQ=DAILY' });
     expect(r.status).toBe(201);
-    expect(r.body.data.nextFireAt).toBe(at.replace('.000Z', '.000Z'));
+    expect(r.body.data.nextFireAt).toBe(at);
     const s = await alice('POST', `/reminders/${r.body.data.id}/snooze`, { minutes: 10 });
     expect(s.body.data.snoozedUntil).toBeTruthy();
     const c = await alice('POST', `/reminders/${r.body.data.id}/complete`);
