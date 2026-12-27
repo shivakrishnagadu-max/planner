@@ -49,7 +49,7 @@ async function request<T>(method: string, path: string, body?: unknown, opts: { 
     throw new ApiError(401, 'UNAUTHORIZED', 'Please sign in again.');
   }
   if (res.status === 204) return { data: undefined as T };
-  if (opts.raw) return { data: (await res.blob()) as T };
+  if (opts.raw && res.ok) return { data: (await res.blob()) as T };
   const json = await res.json().catch(() => null);
   if (!res.ok) {
     const e = json?.error;
@@ -66,7 +66,7 @@ export const api = {
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body).then((r) => r.data),
   del: (path: string) => request<void>('DELETE', path).then(() => undefined),
   upload: <T>(path: string, form: FormData) => request<T>('POST', path, form).then((r) => r.data),
-  blob: (path: string) => request<Blob>('GET', path, undefined, { raw: true }).then((r) => r.data),
+  blob: (path: string, body?: unknown) => request<Blob>(body === undefined ? 'GET' : 'POST', path, body, { raw: true }).then((r) => r.data),
 };
 
 /** Build a query string, skipping empty values. */

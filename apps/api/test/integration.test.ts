@@ -51,6 +51,23 @@ describe.skipIf(!up)('API integration', () => {
     bob = await signIn(`bob-${run}@example.test`);
   });
 
+  it('export requires confirm; deleted account cannot silently recreate', async () => {
+    const email = `gone-${run}@example.test`;
+    const c = await signIn(email);
+    expect((await c('POST', '/me/export', { confirm: 'NOPE' })).status).toBe(400);
+    const exp = await c('POST', '/me/export', { confirm: 'EXPORT' });
+    expect(exp.status).toBe(200);
+    expect(exp.body.photoManifest).toEqual([]);
+    expect(exp.body.profile.email).toBe(email);
+    expect((await c('DELETE', '/me?confirm=DELETE')).status).toBe(204);
+    // Same identity signing in again must be refused, not recreated empty.
+    const r = await fetch(`${API}/dev/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, name: 'gone' }) });
+    const { data } = await r.json();
+    const me = await fetch(`${API}/me`, { headers: { authorization: `Bearer ${data.token}` } });
+    expect(me.status).toBe(403);
+  });
+
+
   it('rejects unauthenticated requests', async () => {
     const r = await fetch(`${API}/tasks`);
     expect(r.status).toBe(401);
@@ -800,7 +817,7 @@ describe.skipIf(!up)('API integration', () => {
     expect((await team('GET', '/notifications')).body.data.filter((n: any) => n.link === `/support/team/${id}`)).toHaveLength(2);
 
     // It is part of the person's export.
-    expect((await uma('GET', '/me/export')).body.support_messages).toHaveLength(4);
+    expect((await uma('POST', '/me/export', { confirm: 'EXPORT' })).body.support_messages).toHaveLength(4);
     expect((await team('POST', `/support/team/requests/${id}/close`)).status).toBe(204);
   });
 

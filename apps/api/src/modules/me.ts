@@ -4,7 +4,9 @@ import { route } from '../core/http';
 import { buildUpdate, camel, camelAll, withSystem, type Db } from '../core/db';
 import { aiConfigured, isAdmin, isSupportOperator, speechConfigured, storageConfigured, supportConfigured } from '../core/config';
 import { invalidateUserCache } from '../core/auth';
-import { deleteBlobs } from '../core/storage';
+import { deleteBlobsStrict, signedUrl } from '../core/storage';
+import { hashIdentifier, recordAudit } from '../core/privacy';
+import { unavailable } from '../core/errors';
 import { getConsents, setConsents } from '../core/consents';
 
 const DEFAULT_LAYOUT: DashboardLayout = WIDGET_IDS.map((id) => ({ id, visible: true }));
@@ -162,26 +164,60 @@ route('mePreferences', ['PUT'], 'me/preferences', async (ctx) => {
 
 const EXPORT_TABLES = [
   'user_preferences', 'calendar_events', 'tasks', 'reminders', 'notifications', 'water_logs', 'sleep_logs',
-  'mood_entries', 'medicines', 'medicine_logs', 'habits', 'habit_logs', 'photos', 'photo_events',
+  'mood_entries', 'medicines', 'medicine_logs', 'habits', 'habit_logs', 'photo_events',
   'diary_entries', 'daily_timeline', 'daily_summaries', 'goals', 'goal_milestones',
   'expense_tags', 'expenses', 'expense_tag_links', 'budgets', 'bills', 'daily_checkins', 'activity_logs', 'meal_logs',
-  'focus_sessions', 'user_consents', 'user_consent_history', 'billing_orders', 'user_entitlements', 'ai_usage_events', 'email_events', 'body_profiles', 'weight_logs', 'foods', 'food_logs', 'saved_items',
-  'support_requests', 'support_messages',
-  'whatsapp_subscriptions', 'whatsapp_deliveries',
+  'focus_sessions', 'user_consents', 'user_consent_history', 'user_entitlements', 'body_profiles', 'weight_logs', 'foods', 'food_logs', 'saved_items',
 ] as const;
+
+/** Explicit column allow-lists for tables carrying internal/provider fields. */
+const EXPORT_COLUMNS: Record<string, string> = {
+  photos: 'id, content_type, size_bytes, width, height, caption, taken_on, category, pinned, created_at, updated_at',
+  billing_orders: 'id, plan, amount_paise, currency, status, founding, paid_at, created_at',
+  ai_usage_events: 'feature, model, status, prompt_tokens, completion_tokens, total_tokens, estimated_cost_paise, created_at',
+  email_events: 'type, status, subject, sent_at, created_at',
+  support_requests: 'id, ref, topic, subject, status, unread, last_message_at, created_at, updated_at',
+  support_messages: 'id, request_id, sender, body, created_at',
+  whatsapp_subscriptions: 'phone, enabled, send_at, linked_at, created_at, updated_at',
+  whatsapp_deliveries: 'send_date, status, attempts, created_at, updated_at',
+};
+const EXPORT_EXTRA_TABLES = ['photos', 'billing_orders', 'ai_usage_events', 'email_events', 'support_requests', 'support_messages', 'whatsapp_subscriptions', 'whatsapp_deliveries'] as const;
 
 route(
   'meExport',
-  ['GET'],
+  ['POST'],
   'me/export',
   async (ctx) => {
+    const input = await ctx.body(z.object({ confirm: z.literal('EXPORT') }));
+    void input;
     const data = await ctx.db(async (db) => {
       const out: Record<string, unknown> = {
         exportedAt: new Date().toISOString(),
-        profile: camel((await db.one('SELECT id, email, display_name, timezone, created_at, legal_terms_version, legal_accepted_at FROM users WHERE id = $1', [ctx.user.id]))!),
+        profile: camel((await db.one('SELECT email, display_name, timezone, created_at, legal_terms_version, legal_accepted_at FROM users WHERE id = $1', [ctx.user.id]))!),
       };
-      // Table names are a fixed allow-list; RLS scopes every SELECT to this user.
-      for (const t of EXPORT_TABLES) out[t] = camelAll(await db.query(`SELECT * FROM ${t}`));
+      // Table/column names are fixed allow-lists; RLS scopes every SELECT to this user.
+      for (const t of EXPORT_TABLES) {
+        const rows = await db.query<Record<string, unknown>>(`SELECT * FROM ${t}`);
+        out[t] = camelAll(rows.map(({ user_id: _u, ...rest }) => rest));
+      }
+      for (const t of EXPORT_EXTRA_TABLES) out[t] = camelAll(await db.query(`SELECT ${EXPORT_COLUMNS[t]} FROM ${t}`));
+      // Photo manifest with short-lived signed download URLs (best effort).
+      const photos = await db.query<{ id: string; blob_path: string; original_path: string | null; caption: string | null; taken_on: string; content_type: string; size_bytes: number }>(
+        'SELECT id, blob_path, original_path, caption, taken_on, content_type, size_bytes FROM photos ORDER BY taken_on',
+      );
+      out.photoManifest = await Promise.all(
+        photos.map(async (ph) => ({
+          id: ph.id,
+          filename: `${ph.taken_on}-${ph.id}.${ph.content_type.split('/')[1] ?? 'bin'}`,
+          caption: ph.caption,
+          takenOn: ph.taken_on,
+          contentType: ph.content_type,
+          sizeBytes: ph.size_bytes,
+          downloadUrl: storageConfigured() ? await signedUrl(ph.original_path ?? ph.blob_path).catch(() => null) : null,
+          downloadUrlNote: 'Signed URL expires soon; export again if it stops working.',
+        })),
+      );
+      await recordAudit(db, ctx.user.id, 'data_export', { photoCount: photos.length });
       return out;
     });
     return {
@@ -189,7 +225,7 @@ route(
         status: 200,
         headers: {
           'Content-Type': 'application/json',
-          'Content-Disposition': `attachment; filename="my-life-planner-export-${new Date().toISOString().slice(0, 10)}.json"`,
+          'Content-Disposition': `attachment; filename="dayvune-export-${new Date().toISOString().slice(0, 10)}.json"`,
           'Cache-Control': 'no-store',
         },
         body: JSON.stringify(data, null, 2),
@@ -211,9 +247,25 @@ route(
         'SELECT blob_path, thumb_path, original_path FROM photos',
       ),
     );
-    await deleteBlobs(paths.flatMap((p) => [p.blob_path, p.thumb_path, p.original_path])).catch(() => undefined);
-    // Cascades to every user-owned table.
-    await withSystem((db) => db.query('DELETE FROM users WHERE id = $1', [ctx.user.id]));
+    try {
+      // Abort before DB deletion if photos cannot be deleted: no silent orphans.
+      await deleteBlobsStrict(paths.flatMap((p) => [p.blob_path, p.thumb_path, p.original_path]));
+    } catch (err) {
+      await withSystem((db) => recordAudit(db, ctx.user.id, 'account_delete_failed', { stage: 'photos' })).catch(() => undefined);
+      throw unavailable('Your photos could not be deleted, so your account was not deleted. Please try again or contact dayvunecontact@gmail.com.');
+    }
+    await withSystem(async (db) => {
+      const u = await db.one<{ email: string | null }>('SELECT email FROM users WHERE id = $1', [ctx.user.id]);
+      await db.query(
+        `INSERT INTO deleted_accounts (external_id_hash, email_hash) VALUES ($1, $2)
+         ON CONFLICT (external_id_hash) DO UPDATE SET deleted_at = now()`,
+        [hashIdentifier(ctx.user.externalId), u?.email ? hashIdentifier(u.email) : null],
+      );
+      await recordAudit(db, ctx.user.id, 'account_deleted', { photoCount: paths.length });
+      // Cascades to every user-owned table. Billing/tax records held by
+      // Razorpay and in backups follow the retention schedule.
+      await db.query('DELETE FROM users WHERE id = $1', [ctx.user.id]);
+    });
     invalidateUserCache(ctx.user.externalId);
   },
   { rateLimit: { limit: 3, windowSec: 3600 } },

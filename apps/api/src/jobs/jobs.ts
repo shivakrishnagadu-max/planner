@@ -16,6 +16,7 @@ import { dispatchDueReminders } from '../modules/notifications';
 import { generateForUser } from '../modules/diary';
 import { sendRenewalReminders } from '../core/email';
 import { dispatchMorningMessages } from '../modules/whatsapp';
+import { purgeTransientData } from '../core/privacy';
 
 const QUEUE = 'diary-summaries';
 const queueOutput = output.storageQueue({ queueName: QUEUE, connection: 'AzureWebJobsStorage' });
@@ -81,5 +82,14 @@ app.timer('planRenewalReminders', {
   handler: async (_timer, ctx) => {
     const sent = await sendRenewalReminders();
     if (sent) ctx.log(`Sent ${sent} plan renewal email(s)`);
+  },
+});
+
+app.timer('retentionPurge', {
+  schedule: '0 45 3 * * 0', // weekly Sun 03:45 UTC
+  runOnStartup: false,
+  handler: async (_timer, ctx) => {
+    const counts = await purgeTransientData();
+    ctx.log(`Retention purge: ${JSON.stringify(counts)}`);
   },
 });

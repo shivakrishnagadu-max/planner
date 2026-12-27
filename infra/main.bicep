@@ -43,6 +43,14 @@ param openAiLocation string = location
 param deploySpeech bool = true
 
 @description('Static Web Apps region: one of westus2, centralus, eastus2, westeurope, eastasia.')
+@description('Default-deny network ACLs on Storage/Key Vault/OpenAI/Speech (AzureServices bypass). Keep false until Function outbound path is verified in dev; see docs/network-cutover.md.')
+param networkDefaultDeny bool = false
+@description('PostgreSQL public network access. Disabling requires VNet/private access first or the API and pipeline migrations lose DB access.')
+@allowed(['Enabled', 'Disabled'])
+param pgPublicNetworkAccess string = 'Enabled'
+@description('Email receiver for operational alerts.')
+param alertEmail string = 'dayvunecontact@gmail.com'
+
 param swaLocation string = 'westeurope'
 
 @description('Turn on the daily WhatsApp message. First add the Key Vault secrets whatsapp-access-token, whatsapp-app-secret and whatsapp-verify-token.')
@@ -93,6 +101,7 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
     allowSharedKeyAccess: false // identity-only access
     supportsHttpsTrafficOnly: true
     defaultToOAuthAuthentication: true
+    networkAcls: { bypass: 'AzureServices', defaultAction: networkDefaultDeny ? 'Deny' : 'Allow' }
   }
 }
 
@@ -152,6 +161,7 @@ resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
     softDeleteRetentionInDays: 90
     enablePurgeProtection: isProd ? true : null
     publicNetworkAccess: 'Enabled'
+    networkAcls: { bypass: 'AzureServices', defaultAction: networkDefaultDeny ? 'Deny' : 'Allow' }
   }
 }
 
@@ -168,7 +178,7 @@ resource pg 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
     backup: { backupRetentionDays: 7, geoRedundantBackup: isProd ? 'Enabled' : 'Disabled' }
     highAvailability: { mode: 'Disabled' } // Enable zone-redundant HA when revenue/load justifies the standby cost
     authConfig: { activeDirectoryAuth: 'Enabled', passwordAuth: 'Disabled', tenantId: subscription().tenantId }
-    network: { publicNetworkAccess: 'Enabled' }
+    network: { publicNetworkAccess: pgPublicNetworkAccess }
   }
 }
 
@@ -193,7 +203,7 @@ resource pgExtensions 'Microsoft.DBforPostgreSQL/flexibleServers/configurations@
 }
 
 // Allow Azure-hosted services (Functions Flex outbound). For stricter isolation use VNet integration + private endpoint.
-resource pgAllowAzure 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRules@2024-08-01' = {
+resource pgAllowAzure 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRules@2024-08-01' = if (pgPublicNetworkAccess == 'Enabled') {
   parent: pg
   name: 'AllowAzureServices'
   properties: { startIpAddress: '0.0.0.0', endIpAddress: '0.0.0.0' }
@@ -207,7 +217,7 @@ resource openai 'Microsoft.CognitiveServices/accounts@2024-10-01' = if (deployOp
   tags: tags
   kind: 'OpenAI'
   sku: { name: 'S0' }
-  properties: { customSubDomainName: 'oai-${base}-${suffix}', publicNetworkAccess: 'Enabled', disableLocalAuth: true }
+  properties: { customSubDomainName: 'oai-${base}-${suffix}', publicNetworkAccess: 'Enabled', disableLocalAuth: true, networkAcls: { defaultAction: networkDefaultDeny ? 'Deny' : 'Allow' } }
 }
 
 resource openaiDeployment 'Microsoft.CognitiveServices/accounts/deployments@2024-10-01' = if (deployOpenAi) {
@@ -223,7 +233,7 @@ resource speech 'Microsoft.CognitiveServices/accounts@2024-10-01' = if (deploySp
   tags: tags
   kind: 'SpeechServices'
   sku: { name: isProd ? 'S0' : 'F0' }
-  properties: { customSubDomainName: 'spch-${base}-${suffix}', publicNetworkAccess: 'Enabled', disableLocalAuth: true }
+  properties: { customSubDomainName: 'spch-${base}-${suffix}', publicNetworkAccess: 'Enabled', disableLocalAuth: true, networkAcls: { defaultAction: networkDefaultDeny ? 'Deny' : 'Allow' } }
 }
 
 // ---------- frontend ----------
@@ -350,9 +360,21 @@ resource raMonitor 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 }
 
 // ---------- alerts ----------
-resource failuresAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (isProd) {
+resource alertGroup 'Microsoft.Insights/actionGroups@2023-01-01' = {
+  name: 'ag-${base}'
+  location: 'global'
+  tags: tags
+  properties: {
+    groupShortName: take('dv-${env}', 12)
+    enabled: true
+    emailReceivers: [{ name: 'Dayvune contact', emailAddress: alertEmail, useCommonAlertSchema: true }]
+  }
+}
+
+resource failuresAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
   name: 'alert-${base}-http5xx'
   location: 'global'
+  tags: tags
   properties: {
     severity: 2
     enabled: true
@@ -363,6 +385,7 @@ resource failuresAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (isProd
       'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
       allOf: [{ name: 'failedRequests', metricNamespace: 'Microsoft.Insights/components', metricName: 'requests/failed', operator: 'GreaterThan', threshold: 10, timeAggregation: 'Count', criterionType: 'StaticThresholdCriterion' }]
     }
+    actions: [{ actionGroupId: alertGroup.id }]
   }
 }
 
@@ -375,3 +398,34 @@ output postgresHost string = pg.properties.fullyQualifiedDomainName
 output keyVaultName string = vault.name
 output storageAccountName string = storage.name
 output appInsightsConnectionString string = insights.properties.ConnectionString
+
+// ---------- diagnostic settings (existing Log Analytics workspace) ----------
+resource funcDiag 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
+  scope: func
+  name: 'to-log-analytics'
+  properties: {
+    workspaceId: logs.id
+    logs: [{ category: 'FunctionAppLogs', enabled: true }]
+    metrics: [{ category: 'AllMetrics', enabled: true }]
+  }
+}
+
+resource vaultDiag 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
+  scope: vault
+  name: 'to-log-analytics'
+  properties: {
+    workspaceId: logs.id
+    logs: [{ category: 'AuditEvent', enabled: true }]
+    metrics: [{ category: 'AllMetrics', enabled: true }]
+  }
+}
+
+resource pgDiag 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
+  scope: pg
+  name: 'to-log-analytics'
+  properties: {
+    workspaceId: logs.id
+    logs: [{ category: 'PostgreSQLLogs', enabled: true }]
+    metrics: [{ category: 'AllMetrics', enabled: true }]
+  }
+}

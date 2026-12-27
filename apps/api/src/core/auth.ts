@@ -7,7 +7,8 @@
 import { createRemoteJWKSet, decodeJwt, jwtVerify, SignJWT, type JWTPayload } from 'jose';
 import { config } from './config';
 import { withSystem } from './db';
-import { unauthorized } from './errors';
+import { forbidden, unauthorized } from './errors';
+import { isDeletedAccount } from './privacy';
 
 export interface AuthUser {
   id: string;
@@ -94,6 +95,11 @@ export async function authenticate(authorization: string | null): Promise<AuthUs
     | string
     | undefined;
   const name = (payload.name as string | undefined) ?? email?.split('@')[0] ?? 'Friend';
+  const existing = await withSystem((db) => db.one('SELECT id FROM users WHERE external_id = $1', [externalId]));
+  if (!existing && (await isDeletedAccount(externalId))) {
+    logRefusal('deleted-account', token);
+    throw forbidden('This account was deleted. Contact dayvunecontact@gmail.com if you want to return to Dayvune.');
+  }
   const user = await withSystem(async (db) => {
     const row = await db.one<{ id: string; timezone: string; display_name: string; legal_terms_version: string | null }>(
       `INSERT INTO users (external_id, email, display_name)
