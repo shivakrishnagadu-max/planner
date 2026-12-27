@@ -3,6 +3,7 @@ export * from './types';
 export * from './time';
 export * from './recurrence';
 export * from './habits';
+export * from './atomic';
 export * from './planner';
 export * from './quotes';
 export * from './money';

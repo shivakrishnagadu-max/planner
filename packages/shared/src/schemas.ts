@@ -170,6 +170,9 @@ const TaskBase = z.object({
 export const TaskInput = TaskBase;
 export const TaskPatch = patchOf(TaskBase);
 export type TaskInput = z.infer<typeof TaskInput>;
+/** The 2-minute version of a task or habit. */
+export const ShrinkInput = z.object({ step: trimmed(120) });
+export const TinyStepsInput = z.object({ title: trimmed(200) });
 
 // ---------- reminders ----------
 export const ReminderInput = z.object({
@@ -244,7 +247,13 @@ export const HabitInput = z.object({
   targetPerWeek: z.number().int().min(1).max(7).optional().nullable(),
   /** For custom: 0 = Sunday … 6 = Saturday. */
   daysOfWeek: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional().nullable(),
+  /** Habit stacking: "after a routine" (anchorRoutine) or "at a time" (cueTime). */
+  cueType: z.enum(['routine', 'time']).default('routine'),
+  anchorRoutine: trimmed(80).optional().nullable(),
+  cueTime: HHmm.optional().nullable(),
+  dayPeriod: z.enum(['morning', 'day', 'evening']).optional().nullable(),
 });
+export type HabitInput = z.infer<typeof HabitInput>;
 export const HabitPatch = patchOf(HabitInput).extend({ archived: z.boolean().optional() });
 export const HabitLogInput = z.object({ date: IsoDate, done: z.boolean() });
 

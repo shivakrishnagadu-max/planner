@@ -107,6 +107,11 @@ export interface Task {
   updatedAt: string;
   /** Has a "remind me" reminder at its due time. */
   remind?: boolean;
+  /** Times this was moved to a later day. */
+  rolloverCount: number;
+  /** The title is a 2-minute step; the full task is in originalTitle. */
+  isShrunk: boolean;
+  originalTitle: string | null;
 }
 
 export interface Reminder {
@@ -199,6 +204,15 @@ export interface Habit {
   daysOfWeek: number[] | null;
   archived: boolean;
   createdAt: string;
+  /** The daily moment it is attached to: after a routine, or at a time (HH:mm). */
+  cueType: 'routine' | 'time';
+  anchorRoutine: string | null;
+  cueTime: string | null;
+  /** Where it shows on Today; null = any time. */
+  dayPeriod: 'morning' | 'day' | 'evening' | null;
+  /** The name is a 2-minute step; the full habit is in originalName. */
+  isShrunk: boolean;
+  originalName: string | null;
   /** Completed dates within the requested window. */
   doneDates: string[];
   streak: { current: number; best: number; unit: 'days' | 'weeks' };

@@ -327,6 +327,105 @@ describe.skipIf(!up)('API integration', () => {
     expect(apply.body.data.saved).toBeGreaterThan(0);
   });
 
+  it('shrinks a task to a 2-minute step, counts moves to later days, and brings the full task back', async () => {
+    const at = (d: string, t = '18:00') => atLocalTime(d, t, TZ).toISOString();
+    const t = (await alice('POST', '/tasks', { title: 'Finish the quarterly report', dueAt: at(today, '23:30'), remind: false })).body.data;
+    expect(t).toMatchObject({ rolloverCount: 0, isShrunk: false, originalTitle: null });
+    const put = async (body: unknown) => (await alice('PUT', `/tasks/${t.id}`, body)).body.data;
+    expect((await put({ dueAt: at(today, '23:45') })).rolloverCount).toBe(0); // same day
+    expect((await put({ dueAt: at(addDays(today, 1)) })).rolloverCount).toBe(1);
+    expect((await put({ dueAt: at(today, '23:30') })).rolloverCount).toBe(1); // earlier is not a move away
+    expect((await put({ dueAt: at(addDays(today, 3)), rolloverCount: 50, isShrunk: true })).rolloverCount).toBe(2); // counters can't be set by hand
+
+    expect((await bob('POST', `/tasks/${t.id}/shrink`, { step: 'x' })).status).toBe(404);
+    expect((await bob('POST', `/tasks/${t.id}/restore`)).status).toBe(404);
+    expect((await alice('POST', `/tasks/${t.id}/shrink`, { step: '   ' })).status).toBe(400);
+    const small = await alice('POST', `/tasks/${t.id}/shrink`, { step: 'Open the report' });
+    expect(small.body.data).toMatchObject({ title: 'Open the report', isShrunk: true, originalTitle: 'Finish the quarterly report' });
+    // Shrinking again keeps the first full title; search still finds it.
+    expect((await alice('POST', `/tasks/${t.id}/shrink`, { step: 'Write one line' })).body.data.originalTitle).toBe('Finish the quarterly report');
+    expect((await alice('GET', '/tasks?q=quarterly')).body.data.map((x: any) => x.id)).toContain(t.id);
+
+    await put({ status: 'completed' });
+    const labels = async () => (await alice('GET', `/diary/day/${today}`)).body.data.timeline.map((i: any) => i.label);
+    expect(await labels()).toContain('Started tiny on “Finish the quarterly report”');
+    expect((await alice('POST', `/tasks/${t.id}/shrink`, { step: 'x' })).status).toBe(404); // only open tasks
+    const full = await alice('POST', `/tasks/${t.id}/restore`);
+    expect(full.body.data).toMatchObject({ title: 'Finish the quarterly report', status: 'pending', isShrunk: false, originalTitle: null, rolloverCount: 0, completedAt: null });
+    expect(await labels()).not.toContain('Started tiny on “Finish the quarterly report”');
+    await alice('DELETE', `/tasks/${t.id}`);
+  });
+
+  it('a 2-minute start on a goal step leaves the step open', async () => {
+    const g = (await alice('POST', '/goals', { title: 'Write a book' })).body.data;
+    const m = (await alice('POST', `/goals/${g.id}/milestones`, { title: 'Draft chapter one' })).body.data.milestones[0];
+    await alice('POST', `/milestones/${m.id}/task`, { when: 'today' });
+    const task = (await alice('GET', '/tasks?q=Draft%20chapter%20one')).body.data[0];
+    await alice('POST', `/tasks/${task.id}/shrink`, { step: 'Write one sentence' });
+    await alice('PUT', `/milestones/${m.id}`, { title: 'Draft chapter 1' });
+    const done = (await alice('PUT', `/tasks/${task.id}`, { status: 'completed' })).body.data;
+    expect(done).toMatchObject({ title: 'Write one sentence', originalTitle: 'Draft chapter 1' });
+    const step = (await alice('GET', '/goals')).body.data.find((x: any) => x.id === g.id).milestones[0];
+    expect(step.done).toBe(false);
+  });
+
+  it('suggests two tiny steps', async () => {
+    const r = await alice('POST', '/tiny-steps', { title: 'Clean the garage' });
+    expect(r.status).toBe(200);
+    expect(r.body.data.steps).toHaveLength(2);
+    expect((await alice('POST', '/tiny-steps', { title: '' })).status).toBe(400);
+  });
+
+  it('attaches habits to a moment, and notes a bounce back in the diary', async () => {
+    const eve = await signIn(`eve-${run}@example.test`);
+    const old = (await eve('POST', '/habits', { name: 'Plain habit' })).body.data;
+    expect(old).toMatchObject({ cueType: 'routine', anchorRoutine: null, dayPeriod: null });
+    const h = (await eve('POST', '/habits', { name: 'Stretch', anchorRoutine: 'Finish lunch' })).body.data;
+    expect(h).toMatchObject({ cueType: 'routine', anchorRoutine: 'Finish lunch', dayPeriod: 'day' });
+    const timed = (await eve('PUT', `/habits/${h.id}`, { cueType: 'time', cueTime: '07:00' })).body.data;
+    expect(timed).toMatchObject({ cueType: 'time', cueTime: '07:00', anchorRoutine: null, dayPeriod: 'morning' });
+    expect((await eve('PUT', `/habits/${h.id}`, { dayPeriod: 'evening' })).body.data).toMatchObject({ cueTime: '07:00', dayPeriod: 'evening' });
+    expect((await eve('PUT', `/habits/${h.id}`, { name: 'Stretch well' })).body.data).toMatchObject({ cueTime: '07:00', dayPeriod: 'evening' });
+    expect((await eve('POST', '/habits', { name: 'x', dayPeriod: 'noon' })).status).toBe(400);
+
+    const log = (d: string, done = true) => eve('POST', `/habits/${h.id}/logs`, { date: d, done });
+    const lines = async (d = today) => (await eve('GET', `/diary/day/${d}`)).body.data.timeline.filter((i: any) => i.sourceType === 'habit').map((i: any) => i.label);
+    await log(addDays(today, -2));
+    expect(await lines()).toEqual([]);
+    // Shrunk habits still use their full name in the diary.
+    expect((await bob('POST', `/habits/${h.id}/shrink`, { step: 'x' })).status).toBe(404);
+    expect((await eve('POST', `/habits/${h.id}/shrink`, { step: 'One slow stretch' })).body.data).toMatchObject({ name: 'One slow stretch', isShrunk: true, originalName: 'Stretch well' });
+    await log(today);
+    expect(await lines()).toEqual(['Bounced back on Stretch well after a rest day—rhythm intact.']);
+    await log(addDays(today, -1)); // yesterday filled in later: nothing was missed
+    expect(await lines()).toEqual([]);
+    expect((await eve('POST', `/habits/${h.id}/restore`)).body.data).toMatchObject({ name: 'Stretch well', isShrunk: false, originalName: null });
+  });
+
+  it('stacks a habit and shrinks a task through the assistant, only after confirming', async () => {
+    const fay = await signIn(`fay-${run}@example.test`);
+    const cmd = (await fay('POST', '/assistant/command', { text: 'I want to stretch after evening tea' })).body.data;
+    expect(cmd).toMatchObject({ kind: 'confirm', message: 'Shall I stack this?' });
+    expect(cmd.preview.fields).toEqual([
+      { label: 'Cue', value: 'After evening tea' },
+      { label: 'Habit', value: 'Stretch' },
+      { label: 'Day period', value: 'Evening' },
+    ]);
+    expect((await fay('GET', '/habits')).body.data).toEqual([]);
+    expect((await fay('POST', '/assistant/confirm', { actionToken: cmd.actionToken })).body.data.message).toContain('Stretch, after evening tea');
+    expect((await fay('GET', '/habits')).body.data).toMatchObject([{ name: 'Stretch', anchorRoutine: 'evening tea', dayPeriod: 'evening' }]);
+    expect((await fay('POST', '/assistant/command', { text: 'I want to stretch after lunch' })).body.data.warnings).toHaveLength(1);
+
+    const none = (await fay('POST', '/assistant/command', { text: 'Shrink the tax form' })).body.data;
+    expect(none.kind).toBe('clarify');
+    for (const title of ['Clean the garage', 'Clean the kitchen']) await fay('POST', '/tasks', { title });
+    expect((await fay('POST', '/assistant/command', { text: 'Make clean the smaller' })).body.data.kind).toBe('clarify');
+    const s = (await fay('POST', '/assistant/command', { text: 'Shrink clean the garage' })).body.data;
+    expect(s.preview.fields[0]).toEqual({ label: 'Full task', value: 'Clean the garage' });
+    await fay('POST', '/assistant/confirm', { actionToken: s.actionToken });
+    expect((await fay('GET', '/tasks?q=garage')).body.data).toMatchObject([{ isShrunk: true, originalTitle: 'Clean the garage', title: s.preview.fields[1].value }]);
+  });
+
   it('isolates users completely', async () => {
     const a = await alice('POST', '/tasks', { title: 'Alice secret' });
     const bobTasks = await bob('GET', '/tasks');

@@ -91,7 +91,7 @@ export function morningVariables(d: MorningDigest): string[] {
     templateText(d.name, 40) || 'friend',
     templateText(`“${d.quote.text}” — ${d.quote.author}`, 180),
     list(d.events.map((e) => (e.allDay ? `${e.title} (all day)` : `${clock(e.start, d.timeZone)} ${e.title}`)), 'Nothing booked, the day is yours'),
-    list(d.tasks.map((t) => (t.overdue ? `${t.title} (overdue)` : t.title)), 'Nothing due, pick one small win'),
+    list(d.tasks.map((t) => (t.overdue ? `${t.title} (carried over)` : t.title)), 'Nothing due, pick one small win'),
     list(d.reminders.map((r) => `${clock(r.at, d.timeZone)} ${r.title}`), 'None today'),
   ];
 }

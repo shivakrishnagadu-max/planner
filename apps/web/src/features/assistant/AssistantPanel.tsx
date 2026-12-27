@@ -20,7 +20,7 @@ interface Msg {
   skipped?: number[];
 }
 
-const EXAMPLES = ['Remind me to take my tablet at 9 PM', 'I spent 250 on groceries', 'How much did I spend this month?','I slept at 11 PM and woke up at 7 AM', 'Plan my day tomorrow', 'What did I do last Monday?', 'Show me my pending tasks'];
+const EXAMPLES = ['I want to stretch after evening tea', 'Remind me to take my tablet at 9 PM', 'I spent 250 on groceries', 'How much did I spend this month?','I slept at 11 PM and woke up at 7 AM', 'Plan my day tomorrow', 'What did I do last Monday?', 'Show me my pending tasks'];
 
 let nextId = 1;
 
@@ -48,7 +48,7 @@ export function AssistantPanel() {
   }, [assistantOpen, listening, engine]);
 
   const push = (m: Omit<Msg, 'id'>) => setMsgs((xs) => [...xs, { ...m, id: nextId++ }]);
-  const refreshAll = () => invalidate(['tasks'], ['reminders'], ['events'], ['water'], ['sleep'], ['notifications'], ['money']);
+  const refreshAll = () => invalidate(['tasks'], ['reminders'], ['events'], ['water'], ['sleep'], ['notifications'], ['money'], ['habits'], ['diary']);
 
   const handle = (res: AssistantResponse) => {
     push({ from: 'bot', text: res.message, res, state: res.kind === 'confirm' ? 'pending' : undefined });

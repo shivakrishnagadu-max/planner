@@ -307,7 +307,7 @@ export default function TodayPage() {
   const habits = (
     <Card key="habits">
       <CardHeader title="Habits" icon={<Repeat className="h-4 w-4" />} action={<Link to="/track" className="text-xs font-semibold text-primary">Manage</Link>} />
-      <DiyaRow date={today} />
+      <DiyaRow date={today} mode={mode} />
     </Card>
   );
   const tasksCard = <TodayTasks key="tasks" date={today} />;

@@ -3,6 +3,7 @@ import { route, uuidParam } from '../core/http';
 import { buildUpdate, camel, camelAll, type Db } from '../core/db';
 import { badRequest, notFound } from '../core/errors';
 import { getPreferences } from './me';
+import { trackRollover } from './tasks';
 
 export async function loadGoals(db: Db, where = '', params: unknown[] = []): Promise<Goal[]> {
   const goals = camelAll<Goal>(await db.query(`SELECT * FROM goals ${where} ORDER BY (status = 'achieved'), target_date NULLS LAST, created_at`, params));
@@ -90,10 +91,10 @@ route('milestonesUpdate', ['PUT'], 'milestones/{id}', async (ctx) => {
     if (!row) throw notFound('Milestone');
     // Finishing the step finishes the task planned for it (its reminder goes with it).
     if (input.done === true) {
-      const done = await db.query<{ id: string }>("UPDATE tasks SET status = 'completed', completed_at = coalesce(completed_at, now()) WHERE milestone_id = $1 AND status = 'pending' RETURNING id", [id]);
+      const done = await db.query<{ id: string }>("UPDATE tasks SET status = 'completed', completed_at = coalesce(completed_at, now()), title = coalesce(original_title, title), original_title = NULL, is_shrunk = false WHERE milestone_id = $1 AND status = 'pending' RETURNING id", [id]);
       if (done.length) await db.query('DELETE FROM reminders WHERE task_id = ANY($1::uuid[])', [done.map((t) => t.id)]);
     }
-    if (input.title) await db.query("UPDATE tasks SET title = $2 WHERE milestone_id = $1 AND status = 'pending'", [id, input.title]);
+    if (input.title) await db.query("UPDATE tasks SET title = CASE WHEN is_shrunk THEN title ELSE $2 END, original_title = CASE WHEN is_shrunk THEN $2 END WHERE milestone_id = $1 AND status = 'pending'", [id, input.title]);
     return one(db, row.goal_id);
   });
   return { data };
@@ -117,8 +118,11 @@ route('milestonesPlan', ['POST'], 'milestones/{id}/task', async (ctx) => {
       if (due.getTime() <= Date.now()) due = atLocalTime(today, '23:59', tz);
     }
     const existing = await db.one<{ id: string }>("SELECT id FROM tasks WHERE milestone_id = $1 AND status = 'pending' LIMIT 1", [id]);
-    if (existing) await db.query('UPDATE tasks SET due_at = $2 WHERE id = $1', [existing.id, due]);
-    else
+    if (existing) {
+      const countMove = await trackRollover(db, existing.id, tz);
+      await db.query('UPDATE tasks SET due_at = $2 WHERE id = $1', [existing.id, due]);
+      await countMove();
+    } else
       await db.query("INSERT INTO tasks (user_id, title, description, due_at, milestone_id, category) VALUES ($1,$2,$3,$4,$5,'personal')", [
         ctx.user.id,
         m.title,

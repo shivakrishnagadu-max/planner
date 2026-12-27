@@ -205,3 +205,24 @@ describe('spending', () => {
     expect(p('how much did I spend on food last month')).toMatchObject({ intent: 'query_spending', period: 'last_month', tag: 'food' });
   });
 });
+
+describe('habit stacking and shrinking', () => {
+  it('attaches a habit to a moment', () => {
+    expect(p('I want to stretch after evening tea')).toEqual({ intent: 'create_habit', name: 'Stretch', after: 'evening tea', dayPeriod: 'evening' });
+    expect(p('I’d like to read 5 pages after I wake up.')).toMatchObject({ intent: 'create_habit', name: 'Read 5 pages', after: 'Wake up', dayPeriod: 'morning' });
+    expect(p('After lunch, I will walk for a bit')).toMatchObject({ intent: 'create_habit', name: 'Walk for a bit', after: 'Finish lunch', dayPeriod: 'day' });
+    expect(parseCommands('I want to stretch and breathe after dinner', { now, timeZone: tz }).intents).toMatchObject([{ intent: 'create_habit', name: 'Stretch and breathe' }]);
+  });
+
+  it('leaves one-off things and reminders alone', () => {
+    for (const t of ['Remind me to stretch after 2 hours', 'I want to call mum after lunch tomorrow', 'Meeting with Sam after lunch', 'I will call Ravi after lunch', 'I need to call the bank after 5 pm'])
+      expect(p(t).intent).not.toBe('create_habit');
+  });
+
+  it('understands "make it smaller"', () => {
+    expect(p('Shrink the quarterly report')).toEqual({ intent: 'shrink_task', task: 'quarterly report' });
+    expect(p('Shrink my essay to 2 mins')).toEqual({ intent: 'shrink_task', task: 'essay' });
+    expect(p('Make “Clean the garage” smaller')).toEqual({ intent: 'shrink_task', task: 'Clean the garage' });
+    expect(p('The tax form feels too big today')).toEqual({ intent: 'shrink_task', task: 'tax form' });
+  });
+});

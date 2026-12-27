@@ -42,6 +42,7 @@ const FEATURE_CONSENT: Record<AiFeature, ConsentPurpose> = {
   plan_my_day: 'ai_assistant',
   food_estimate: 'ai_assistant',
   diary_summary: 'ai_diary',
+  tiny_step: 'ai_assistant',
 };
 
 async function trackedChat(system: string, user: string, opts: AiCallOptions, json: boolean): Promise<string | null> {

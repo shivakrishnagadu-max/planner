@@ -17,6 +17,8 @@ import { useTimeZone, useToday } from '@/lib/dates';
 import { cn } from '@/lib/cn';
 import { soft } from '../money/MoneyVisuals';
 import { fmtDue } from './WhenPicker';
+import { ShrinkSheet, shrinkableTask } from '../atomic/ShrinkSheet';
+import { FullTask, ShrinkPill, TaskMenu, useFinishTask, wantsShrink } from '../atomic/taskActions';
 
 function Frog({ hop }: { hop: boolean }) {
   const reduce = useReducedMotion();
@@ -51,14 +53,16 @@ export function FrogHero({ task, others, onOpen }: { task: Task; others: number;
   const dayEnd = useMe().data?.preferences.dayEnd ?? '22:00';
   const invalidate = useInvalidate();
   const [hop, setHop] = useState(false);
+  const { finish, refresh } = useFinishTask();
+  const [shrink, setShrink] = useState(false);
   const overdue = task.dueAt && new Date(task.dueAt) < new Date();
 
   const eat = async () => {
     setHop(true);
     try {
-      await api.put(`/tasks/${task.id}`, { status: 'completed' });
-      toast.success(`🐸 Frog eaten: “${task.title}”. The rest of the day is lighter.`);
-      setTimeout(() => invalidate(['tasks'], ['reminders'], ['goals']), 650);
+      const saved = await finish(task.id);
+      if (!saved.isShrunk) toast.success(`🐸 Frog eaten: “${task.title}”. The rest of the day is lighter.`);
+      setTimeout(refresh, 650);
     } catch (e) {
       setHop(false);
       toast.error((e as Error).message);
@@ -79,11 +83,13 @@ export function FrogHero({ task, others, onOpen }: { task: Task; others: number;
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       aria-label="Today's frog"
-      className="relative overflow-hidden rounded-3xl border border-border p-4 shadow-sm sm:p-5"
+      className="relative rounded-3xl border border-border p-4 shadow-sm sm:p-5"
       style={{ background: `linear-gradient(140deg, ${soft('#5cc96b', 30)}, ${soft('#a6eaa0', 12)})` }}
     >
       {/* lily pad */}
-      <div aria-hidden className="pointer-events-none absolute -bottom-10 -right-8 h-36 w-36 rounded-full opacity-40" style={{ background: 'radial-gradient(circle at 40% 40%, #7fd88a, #3f9f4d)' }} />
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
+        <div className="absolute -bottom-10 -right-8 h-36 w-36 rounded-full opacity-40" style={{ background: 'radial-gradient(circle at 40% 40%, #7fd88a, #3f9f4d)' }} />
+      </div>
       <div className="relative flex items-center gap-4">
         <Frog hop={hop} />
         <div className="min-w-0 flex-1">
@@ -93,9 +99,10 @@ export function FrogHero({ task, others, onOpen }: { task: Task; others: number;
           <button onClick={onOpen} className="block max-w-full cursor-pointer text-left">
             <h3 className={cn('font-display text-xl font-bold leading-snug sm:text-2xl', hop && 'text-muted line-through')}>{task.title}</h3>
           </button>
-          <p className={cn('mt-0.5 flex flex-wrap items-center gap-x-2 text-xs', overdue ? 'font-semibold text-danger' : 'text-muted')}>
+          <FullTask task={task} />
+          <p className={cn('mt-0.5 flex flex-wrap items-center gap-x-2 text-xs', 'text-muted')}>
             {task.remind && <Bell className="h-3 w-3" aria-label="Reminder on" />}
-            {task.dueAt ? `${overdue ? 'Overdue · ' : ''}${fmtDue(task.dueAt, tz, today, dayEnd)}` : 'The one thing that makes today a good day'}
+            {task.dueAt ? `${overdue ? 'Carried over · ' : ''}${fmtDue(task.dueAt, tz, today, dayEnd)}` : 'The one thing that makes today a good day'}
             {others > 0 && <span className="text-muted">· then {others} more must-do{others === 1 ? '' : 's'}</span>}
           </p>
           {!hop && (
@@ -108,6 +115,8 @@ export function FrogHero({ task, others, onOpen }: { task: Task; others: number;
               <Target className="h-3.5 w-3.5" /> Focus on it
             </Link>
           )}
+          {!hop && wantsShrink(task) && <ShrinkPill className="mt-2 block" onClick={() => setShrink(true)} />}
+          {shrink && <ShrinkSheet item={shrinkableTask(task)} onClose={() => setShrink(false)} />}
         </div>
         <div className="flex shrink-0 flex-col items-center gap-1">
           <motion.button
@@ -123,6 +132,7 @@ export function FrogHero({ task, others, onOpen }: { task: Task; others: number;
           <button onClick={unstar} className="cursor-pointer text-[11px] text-muted hover:text-text" aria-label={`Unstar “${task.title}”`}>
             not today
           </button>
+          {!hop && <TaskMenu task={task} onShrink={() => setShrink(true)} />}
         </div>
       </div>
     </motion.section>

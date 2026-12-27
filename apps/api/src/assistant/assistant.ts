@@ -21,6 +21,12 @@ import {
   ReminderInput,
   TaskInput,
   CalendarEventInput,
+  DAY_PERIOD_LABEL,
+  HabitInput,
+  completeCue,
+  cueLabel,
+  tinySteps,
+  toRoutine,
   SavedItemInput,
   SleepInput,
   shortLink,
@@ -49,7 +55,8 @@ import { aiConfigured, chatJson } from '../core/ai';
 import { Intent, AUTO_EXECUTE, WRITE_INTENTS } from './intents';
 import { parseCommands } from './rules';
 import { computeNextFire, createReminder, findDuplicateReminder } from '../modules/reminders';
-import { createTask, findDuplicateTask, pendingTasks } from '../modules/tasks';
+import { createTask, findDuplicateTask, pendingTasks, shrinkTask, trackRollover } from '../modules/tasks';
+import { createHabit, findDuplicateHabit } from '../modules/habits';
 import { createEvent, eventOccurrences, findDuplicateEvent, findEventConflicts } from '../modules/calendar';
 import { logSleep, logWater, waterDay } from '../modules/health';
 import { addDiaryEntry, loadDay } from '../modules/diary';
@@ -101,6 +108,9 @@ Allowed intents (exact field names):
 - {"intent":"create_reminder","title":str,"at":iso,"rrule":RRULE|null}
 - {"intent":"create_event","title":str,"startAt":iso,"endAt":iso,"kind":"event|meeting|appointment|birthday|anniversary","allDay":bool,"rrule":RRULE|null}
 - {"intent":"create_task","title":str,"dueAt":iso|null,"priority":"low|medium|high|urgent","estimateMinutes":int|null}
+- {"intent":"create_habit","name":str,"after":str|null,"time":"HH:mm"|null,"dayPeriod":"morning|day|evening"|null}
+    ← a habit attached to a daily routine ("I want to stretch after evening tea" → name "Stretch", after "evening tea") or a new habit they want to build. Not for one-off to-dos, and not when they say "remind me".
+- {"intent":"shrink_task","task":str,"step":str}   ← an existing task feels too big ("make the report smaller"); task = their words for it, step = a concrete first step doable in 2 minutes, at most 9 words
 - {"intent":"log_water","amountMl":int}
 - {"intent":"log_food","text":str,"meal":"breakfast|lunch|dinner|snack"|null,"date":"YYYY-MM-DD"}   ← food already eaten ("I ate 2 chapatis", "I had a cup of rice"); text is just the food words
 - {"intent":"log_sleep","bedtime":iso,"wakeTime":iso,"quality":1-5|null}
@@ -188,6 +198,27 @@ async function resolveExpenseTags(db: Db, description: string, named: string[] |
 const METHOD_LABEL: Record<string, string> = { cash: 'Cash', card: 'Card', upi: 'UPI', bank: 'Bank transfer', wallet: 'Wallet', other: 'Other' };
 const money = (n: number, currency: string | null) => (currency ? formatMoney(n, currency) : n.toFixed(2));
 
+// ---------- habits & tiny steps ----------
+type HabitIntent = Extract<Intent, { intent: 'create_habit' }>;
+const habitCue = (i: HabitIntent) =>
+  completeCue(i.after || !i.time ? { cueType: 'routine', anchorRoutine: i.after ? toRoutine(i.after) : null, dayPeriod: i.dayPeriod } : { cueType: 'time', cueTime: i.time, dayPeriod: i.dayPeriod });
+
+/** Pin "make the report smaller" to one pending task and one step, so what is confirmed is what is saved. */
+async function resolveShrink(db: Db, intent: Intent): Promise<Intent> {
+  if (intent.intent !== 'shrink_task') return intent;
+  const rows = await db.query<{ id: string; title: string; full: string }>(
+    `SELECT id, title, coalesce(original_title, title) AS full FROM tasks
+     WHERE status = 'pending' AND (strpos(lower(title), lower($1)) > 0 OR strpos(lower(coalesce(original_title, '')), lower($1)) > 0)
+     ORDER BY (lower(coalesce(original_title, title)) = lower($1)) DESC, coalesce(scheduled_start, due_at) NULLS LAST, created_at LIMIT 4`,
+    [intent.task],
+  );
+  const hit = rows[0];
+  if (!hit) return { intent: 'clarify', question: `I couldn’t find a pending task like “${intent.task.slice(0, 80)}”. Which task should I make smaller?` };
+  if (rows.length > 1 && hit.full.toLowerCase() !== intent.task.toLowerCase())
+    return { intent: 'clarify', question: `Which one: ${rows.slice(0, 3).map((r) => `“${r.full.slice(0, 60)}”`).join(', ')}? Please say “shrink” and its full name.` };
+  return { ...intent, task: hit.full, taskId: hit.id, step: intent.step ?? tinySteps(hit.full)[0] };
+}
+
 // ---------- previews & duplicate checks ----------
 interface Preview {
   title: string;
@@ -246,6 +277,21 @@ async function preview(db: Db, intent: Intent, tz: string): Promise<Preview> {
         warnings: dup ? [`You already have a pending task “${dup.title}”.`] : [],
       };
     }
+    case 'create_habit': {
+      const cue = habitCue(intent);
+      const dup = await findDuplicateHabit(db, intent.name);
+      return {
+        title: 'New habit',
+        fields: [
+          { label: 'Cue', value: cueLabel(cue) ?? 'Any time' },
+          { label: 'Habit', value: intent.name },
+          { label: 'Day period', value: cue.dayPeriod ? DAY_PERIOD_LABEL[cue.dayPeriod] : 'Any time' },
+        ],
+        warnings: dup ? [`You already have a habit “${dup.name}”.`] : [],
+      };
+    }
+    case 'shrink_task':
+      return { title: 'Make it smaller', fields: [{ label: 'Full task', value: intent.task }, { label: '2-min step', value: intent.step ?? '' }], warnings: [] };
     case 'log_sleep': {
       const mins = Math.round((Date.parse(intent.wakeTime) - Date.parse(intent.bedtime)) / 60_000);
       return {
@@ -305,6 +351,16 @@ async function preview(db: Db, intent: Intent, tz: string): Promise<Preview> {
 // ---------- execution (validated, via domain services) ----------
 async function execute(db: Db, userId: string, tz: string, intent: Intent): Promise<{ message: string; ref?: string; navigateTo?: string }> {
   switch (intent.intent) {
+    case 'create_habit': {
+      const cue = habitCue(intent);
+      const h = await createHabit(db, userId, tz, HabitInput.parse({ name: intent.name, icon: '🌱', color: '#a855f7', ...cue }));
+      return { message: `Stacked: ${[h.name, cueLabel(cue)?.toLowerCase().replace(/ (am|pm)$/, (m) => m.toUpperCase())].filter(Boolean).join(', ')}. Its diya is waiting on Today.`, ref: `habit:${h.id}`, navigateTo: '/today' };
+    }
+    case 'shrink_task': {
+      if (!intent.taskId || !intent.step) throw badRequest('Which task should I make smaller?');
+      const t = await shrinkTask(db, userId, tz, intent.taskId, intent.step);
+      return { message: `Just start tiny: “${t.title}”. The full task is safe underneath.`, ref: `task:${t.id}`, navigateTo: '/today' };
+    }
     case 'create_reminder': {
       const r = await createReminder(db, userId, tz, ReminderInput.parse({ title: intent.title, startAt: intent.at, rrule: intent.rrule ?? null, priority: intent.priority ?? 'medium' }));
       return { message: `Done! I'll remind you: “${r.title}” — ${fmt(r.nextFireAt!, tz)}${r.rrule ? `, ${describeRule(r.rrule)}` : ''}.`, ref: `reminder:${r.id}`, navigateTo: '/reminders' };
@@ -515,7 +571,7 @@ async function answer(db: Db, userId: string, tz: string, intent: Intent): Promi
 
 const CommandBody = AssistantCommandInput.extend({ context: z.string().trim().max(1000).optional() });
 
-const intentTitle = (i: Intent) => ('title' in i && i.title ? i.title.trim().toLowerCase() : i.intent === 'save_idea' && i.url ? i.url : null);
+const intentTitle = (i: Intent) => (i.intent === 'create_habit' ? i.name.toLowerCase() : i.intent === 'shrink_task' ? (i.taskId ?? i.task) : 'title' in i && i.title ? i.title.trim().toLowerCase() : i.intent === 'save_idea' && i.url ? i.url : null);
 
 /** Several writes from one message: preview each (with duplicate checks), one signed token for all. */
 async function confirmBatch(db: Db, userId: string, tz: string, writes: Intent[], planDate: string | undefined, parser: 'ai' | 'rules'): Promise<AssistantResponse> {
@@ -558,15 +614,17 @@ route(
     const text = input.context ? `${input.context} ${input.text}` : input.text;
     const extracted = await extractIntents(ctx.user.id, text, now, tz);
     const { parser, planDate } = extracted;
-    // A follow-up question anywhere in the list wins: never save half of an ambiguous request.
-    const clarify = extracted.intents.find((i) => i.intent === 'clarify');
-    const writes = extracted.intents.filter((i) => WRITE_INTENTS.has(i.intent));
-    const isBatch = !clarify && (writes.length > 1 || (writes.length === 1 && !!planDate));
-    const intent: Intent = clarify ?? (writes.length === 1 ? writes[0]! : extracted.intents[0]!);
 
     const res = await ctx.db(async (db): Promise<AssistantResponse> => {
+      const intents: Intent[] = [];
+      for (const i of extracted.intents) intents.push(await resolveShrink(db, i));
+      // A follow-up question anywhere in the list wins: never save half of an ambiguous request.
+      const clarify = intents.find((i) => i.intent === 'clarify');
+      const writes = intents.filter((i) => WRITE_INTENTS.has(i.intent));
+      const isBatch = !clarify && (writes.length > 1 || (writes.length === 1 && !!planDate));
+      const intent: Intent = clarify ?? (writes.length === 1 ? writes[0]! : intents[0]!);
       if (isBatch) return confirmBatch(db, ctx.user.id, tz, writes, planDate, parser);
-      if (intent.intent === 'clarify') return { kind: 'clarify', message: intent.question, parser, data: { context: text } };
+      if (intent.intent === 'clarify') return { kind: 'clarify', message: intent.question, parser, ...(extracted.intents.includes(intent) ? { data: { context: text } } : {}) };
       if (intent.intent === 'unknown')
         return {
           kind: 'error',
@@ -585,7 +643,7 @@ route(
       const token = sign({ u: ctx.user.id, n: randomUUID(), e: Date.now() + 10 * 60_000, i: [intent] });
       return {
         kind: 'confirm',
-        message: p.warnings.length ? 'Please check before I save this:' : 'Shall I save this?',
+        message: p.warnings.length ? 'Please check before I save this:' : intent.intent === 'create_habit' ? 'Shall I stack this?' : intent.intent === 'shrink_task' ? 'Shall I make it smaller?' : 'Shall I save this?',
         preview: { title: p.title, fields: p.fields },
         warnings: p.warnings,
         actionToken: token,
@@ -749,10 +807,12 @@ route('assistantPlanApply', ['POST'], 'assistant/plan-day/apply', async (ctx) =>
     let saved = 0;
     for (const i of items) {
       const minutes = Math.round((i.end.getTime() - i.start.getTime()) / 60_000);
+      const countMove = await trackRollover(db, i.taskId, tz);
       const r = await db.query(
         "UPDATE tasks SET scheduled_start = $2, estimate_minutes = coalesce(estimate_minutes, $3) WHERE id = $1 AND status = 'pending' RETURNING id",
         [i.taskId, i.start, Math.max(5, Math.min(1440, minutes))],
       );
+      await countMove();
       saved += r.length;
     }
     return { saved };

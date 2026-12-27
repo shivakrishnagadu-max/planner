@@ -4,7 +4,8 @@
  *                    moves along an arc with the time.
  *   TrainLine      — the day's timed plans are stations; a little train sits at "now", with a
  *                    countdown to the next stop.
- *   DiyaRow        — today's habits as diyas that light when done.
+ *   DiyaRow        — today's habits as diyas that light when done, grouped by the moment they belong
+ *                    to. A gentle nudge appears after one missed day, and a smaller step after two.
  *   EveningCard    — "How was today?": mood, what got done, one line, and Close the day.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -13,15 +14,19 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { BookHeart, Moon, Sun, Sunrise } from 'lucide-react';
 import { toast } from 'sonner';
-import { isScheduledOn, toWallClock, type DiaryDay, type Habit } from '@lp/shared';
+import { DAY_PERIOD_LABEL, RHYTHM_DAYS, cueLabel, isScheduledOn, toWallClock, type DayPeriod, type DiaryDay, type Habit } from '@lp/shared';
 import { api, qs } from '@/lib/api';
 import { qk, useInvalidate } from '@/hooks/useMe';
-import { addDays, fmtTime } from '@/lib/dates';
+import { addDays, fmtTime, useTimeZone } from '@/lib/dates';
 import { Button, Card, CardHeader, Input, Skeleton } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { MOODS } from '@/features/track';
+import { celebrate, keepAsIs, markTipSeen, rhythmOf, useChoices } from '../atomic/local';
+import { ShrinkSheet, shrinkableHabit, type Shrinkable } from '../atomic/ShrinkSheet';
+import { VunePose } from '../atomic/Vune';
+import { play } from '../focus/sounds';
 
-export type DayMode = 'morning' | 'day' | 'evening';
+export type DayMode = DayPeriod;
 /** Morning 4:00–11:59, day 12:00–16:59, evening 17:00–3:59. */
 export const modeFor = (hour: number): DayMode => (hour >= 4 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'day' : 'evening');
 
@@ -210,10 +215,10 @@ export function TrainLine({ stops, tz }: { stops: Stop[]; tz: string }) {
 }
 
 // ---------------------------------------------------------------- diyas
-function Diya({ lit, name, emoji, onClick, planned }: { lit: boolean; name: string; emoji: string; onClick: () => void; planned: boolean }) {
+function Diya({ lit, name, emoji, onClick, planned, cue, stacked }: { lit: boolean; name: string; emoji: string; onClick: () => void; planned: boolean; cue: string | null; stacked: boolean }) {
   const reduce = useReducedMotion();
   return (
-    <button onClick={onClick} aria-pressed={lit} aria-label={lit ? `Done: ${name}. Tap to undo` : `Light the diya: ${name}`} className={cn('flex w-20 cursor-pointer flex-col items-center gap-1 rounded-2xl p-1.5 transition hover:bg-surface-2', !planned && !lit && 'opacity-45')}>
+    <button onClick={onClick} aria-pressed={lit} aria-label={lit ? `Done: ${name}. Tap to undo` : `Light the diya: ${name}`} className={cn('relative flex w-24 shrink-0 cursor-pointer flex-col items-center gap-1 rounded-2xl p-1.5 transition hover:bg-surface-2', !planned && !lit && 'opacity-45')}>
       <svg viewBox="0 0 60 56" className="h-14 w-16" aria-hidden>
         {lit && <circle cx={30} cy={20} r={18} fill="#ffcf6b" opacity={0.28} />}
         <AnimatePresence>
@@ -221,7 +226,7 @@ function Diya({ lit, name, emoji, onClick, planned }: { lit: boolean; name: stri
             <motion.g initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0, opacity: 0 }} style={{ originX: 0.5, originY: 1 }}>
               <motion.path
                 d="M30 6 C23 16 25 26 30 27 C35 26 37 16 30 6 Z"
-                fill="#ffb02e"
+                fill="#F59E0B"
                 animate={reduce ? undefined : { scaleY: [1, 1.12, 0.94, 1.06, 1], skewX: [0, 4, -3, 2, 0] }}
                 transition={{ duration: 1.6, repeat: Infinity }}
                 style={{ originX: 0.5, originY: 1 }}
@@ -239,17 +244,36 @@ function Diya({ lit, name, emoji, onClick, planned }: { lit: boolean; name: stri
         <circle cx={30} cy={44} r={1.5} fill="#ffd166" opacity={lit ? 0.9 : 0.4} />
         <circle cx={42} cy={41} r={1.5} fill="#ffd166" opacity={lit ? 0.9 : 0.4} />
       </svg>
-      <span className="w-full truncate text-center text-[11px] font-semibold">
+      <span className="line-clamp-2 w-full text-center text-[11px] font-semibold leading-tight">
         <span aria-hidden>{emoji} </span>
         {name}
       </span>
+      {(cue || stacked) && <span className="w-full text-center text-[10px] leading-tight text-muted">{stacked ? <b className="text-text">Smoothly stacked.</b> : cue}</span>}
+      {stacked && !reduce && (
+        <motion.span
+          className="pointer-events-none absolute -right-1 -top-2"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: [0, 1, 1, 0], y: [10, -4, -4, -8], scaleX: [1, 1.2, 0.88, 1.15, 1] }}
+          transition={{ duration: 0.8, ease: 'easeOut' }}
+        >
+          <VunePose size={44} />
+        </motion.span>
+      )}
     </button>
   );
 }
 
-export function DiyaRow({ date }: { date: string }) {
+/** The current part of the day comes first; habits without a moment come last. */
+const PERIOD_ORDER: Record<DayMode, DayMode[]> = { morning: ['morning', 'day', 'evening'], day: ['day', 'evening', 'morning'], evening: ['evening', 'morning', 'day'] };
+
+export function DiyaRow({ date, mode }: { date: string; mode: DayMode }) {
   const invalidate = useInvalidate();
-  const from = addDays(date, -6);
+  const tz = useTimeZone();
+  const choices = useChoices();
+  const [stacked, setStacked] = useState<string | null>(null);
+  const [tip, setTip] = useState<string | null>(null);
+  const [shrink, setShrink] = useState<Shrinkable | null>(null);
+  const from = addDays(date, -RHYTHM_DAYS);
   const habits = useQuery({ queryKey: [...qk.habits(from, date), 'active'], queryFn: () => api.get<Habit[]>(`/habits${qs({ from, to: date, archived: 'false' })}`) });
   const toggle = useMutation({
     mutationFn: (v: { id: string; done: boolean }) => api.post(`/habits/${v.id}/logs`, { date, done: v.done }),
@@ -267,16 +291,98 @@ export function DiyaRow({ date }: { date: string }) {
   // Today's planned habits first; the rest rest unlit (you can still light them).
   const sorted = [...list].sort((a, b) => Number(isScheduledOn(b, date)) - Number(isScheduledOn(a, date)));
   const lit = list.filter((h) => h.doneDates.includes(date)).length;
+
+  const light = (h: Habit) => {
+    const done = !h.doneDates.includes(date);
+    setTip(null);
+    toggle.mutate(
+      { id: h.id, done },
+      {
+        onSuccess: () => {
+          if (!done) return;
+          if (rhythmOf(h, date, tz).state === 'missed_yesterday_only') {
+            play('chime');
+            celebrate('bounced', 'Missed yesterday? Handled today.');
+          } else if (cueLabel(h)) {
+            setStacked(h.id);
+            window.setTimeout(() => setStacked((s) => (s === h.id ? null : s)), 2200);
+          }
+        },
+      },
+    );
+  };
+  /** Which habits get a full-width row with a kind word: one missed day, or a couple. */
+  const nudge = (h: Habit) => {
+    if (h.doneDates.includes(date) || !isScheduledOn(h, date)) return null;
+    const { state } = rhythmOf(h, date, tz);
+    if (state === 'missed_two_plus') return h.isShrunk || choices.kept[h.id] === date ? null : state;
+    return state === 'ok' ? null : state;
+  };
+  const tile = (h: Habit) => (
+    <Diya key={h.id} name={h.name} emoji={h.icon || '✨'} lit={h.doneDates.includes(date)} planned={isScheduledOn(h, date)} cue={cueLabel(h)} stacked={stacked === h.id} onClick={() => light(h)} />
+  );
+  const blocks = [
+    ...PERIOD_ORDER[mode].map((p) => ({ key: p as string, title: `${DAY_PERIOD_LABEL[p]}${p === mode ? ' · now' : ''}`, habits: sorted.filter((h) => h.dayPeriod === p) })),
+    { key: 'any', title: 'Any time', habits: sorted.filter((h) => !h.dayPeriod) },
+  ].filter((b) => b.habits.length);
+
   return (
     <div>
       <p className="mb-1 text-xs text-muted" aria-live="polite">
         {lit === 0 ? 'Light a diya for each habit you do today.' : `${lit} diya${lit === 1 ? '' : 's'} lit today`}
       </p>
-      <div className="flex flex-wrap gap-1">
-        {sorted.map((h) => (
-          <Diya key={h.id} name={h.name} emoji={h.icon || '✨'} lit={h.doneDates.includes(date)} planned={isScheduledOn(h, date)} onClick={() => toggle.mutate({ id: h.id, done: !h.doneDates.includes(date) })} />
+      <div className="divide-y divide-border">
+        {blocks.map((b) => (
+          <section key={b.key} aria-label={b.title} className="py-2.5 last:pb-0">
+            <h3 className="mb-1 text-xs font-bold text-primary">{b.title}</h3>
+            {b.habits.filter(nudge).map((h) => (
+              <div key={h.id} className="relative mb-1 flex items-center gap-2 overflow-hidden rounded-2xl bg-surface-2/60 pr-2">
+                {tile(h)}
+                {nudge(h) === 'missed_yesterday_only' ? (
+                  <>
+                    <div className="min-w-0 flex-1 py-2 pr-14">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          // The very first tap explains; every later one lights the diya.
+                          if (choices.tipSeen) return light(h);
+                          markTipSeen();
+                          setTip(h.id);
+                        }}
+                        className="min-h-10 cursor-pointer rounded-full bg-[#FEF3C7] px-4 text-sm font-semibold text-[#1E293B] hover:bg-[#FDE68A]"
+                      >
+                        Bounce back
+                      </button>
+                      {tip === h.id && (
+                        <p role="status" className="mt-2 text-xs">
+                          Missing once is life. Showing up today keeps the rhythm alive. · Never Miss Twice
+                        </p>
+                      )}
+                    </div>
+                    <span className="pointer-events-none absolute -bottom-7 -right-3">
+                      <VunePose size={82} />
+                    </span>
+                  </>
+                ) : (
+                  <div className="min-w-0 flex-1 py-2.5 text-sm">
+                    Been a full couple of days? Shrink this to 2 mins until it feels easy again.
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      <Button size="sm" onClick={() => setShrink(shrinkableHabit(h))}>
+                        Shrink it
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => keepAsIs(h.id, date)}>
+                        Keep as is
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+            <div className="flex flex-wrap gap-1">{b.habits.filter((h) => !nudge(h)).map(tile)}</div>
+          </section>
         ))}
       </div>
+      {shrink && <ShrinkSheet item={shrink} onClose={() => setShrink(null)} />}
     </div>
   );
 }

@@ -355,7 +355,7 @@ export function smallWins(s: MoneySummary, money: Money): Win[] {
   for (const t of within.slice(0, 2))
     wins.push({ emoji: '🎯', text: s.isCurrentMonth ? `${t.name} is inside its budget — ${money(t.budget! - t.total)} to spare` : `Stayed inside your ${t.name} budget` });
 
-  if (s.billsPaid > 0 && s.billsOverdue === 0) wins.push({ emoji: '🧾', text: `${s.billsPaid} bill${s.billsPaid === 1 ? '' : 's'} paid${s.isCurrentMonth ? ', nothing overdue' : ''}` });
+  if (s.billsPaid > 0 && s.billsOverdue === 0) wins.push({ emoji: '🧾', text: `${s.billsPaid} bill${s.billsPaid === 1 ? '' : 's'} paid${s.isCurrentMonth ? ', all on time' : ''}` });
   if (s.count >= 5 && !s.byTag.some((t) => !t.tagId)) wins.push({ emoji: '🏷️', text: 'Every expense has a tag — you know exactly where it went' });
   return wins.slice(0, 4);
 }
@@ -388,7 +388,7 @@ export function SmallWins({ s }: { s: MoneySummary }) {
         </ul>
       ) : (
         <p className="flex-1 rounded-2xl border border-dashed border-border p-4 text-sm text-muted">
-          Wins show up here as the month goes — spending less on a tag than last month, staying inside a budget, paying bills with nothing overdue.
+          Wins show up here as the month goes — spending less on a tag than last month, staying inside a budget, paying bills on time.
         </p>
       )}
     </div>

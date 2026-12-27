@@ -3,7 +3,7 @@
  * configured or fails. Understands the common phrasings for every supported intent and asks a
  * clarifying question whenever a date, time or quantity is ambiguous instead of guessing.
  */
-import { addDays, atLocalTime, dayOfWeek, localDate, localTime } from '@lp/shared';
+import { addDays, atLocalTime, dayOfWeek, localDate, localTime, periodOfRoutine, toRoutine } from '@lp/shared';
 import { BYDAY, DAYS, NUMBER_WORDS, extractUrl, findDate, findRecurrence, findTime, tryWhen, type ParseContext } from '@lp/shared';
 export type { ParseContext } from '@lp/shared';
 import type { Intent } from './intents';
@@ -176,6 +176,42 @@ export function splitTaskList(list: string): string[] {
     .filter((s) => s.length > 1);
 }
 
+const WANT = String.raw`(?:please\s+)?(?:i(?:'d| would)?\s+(?:want|like|plan|wish)\s+to|help me(?:\s+to)?|(?:add|create|start|build)\s+(?:a\s+|the\s+)?(?:new\s+)?habit(?:\s+(?:to|of|:))?)`;
+const HABIT_THEN_CUE = new RegExp(`^${WANT}\\s+(.+?),?\\s+(?:every ?day\\s+|daily\\s+)?(?:right |just )?after\\s+(.+?)(?:\\s+(?:every ?day|daily))?$`, 'i');
+const CUE_THEN_HABIT = new RegExp(`^(?:every ?day\\s+)?(?:right |just )?after\\s+(.+?),?\\s+(?:i(?:'ll| will)|${WANT})\\s+(.+)$`, 'i');
+
+/** "I want to stretch after evening tea" → a habit attached to that moment. */
+function parseHabit(text: string, ctx: ParseContext): Intent | null {
+  const t = text.trim().replace(/[’]/g, "'").replace(/[\s.!]+$/, '');
+  const s = t.toLowerCase();
+  // A date, a clock time or "after 2 hours" means one particular occasion, not a routine.
+  if (/\bremind|\b(meeting|appointment|task)\b|\bafter\s+(?:\d|an?\s+(?:hour|minute|week|day|month|while)|half|one|two|three|four|five|ten|some|that|this|these|next)\b/.test(s)) return null;
+  if (findDate(s, ctx) || findTime(s.replace(/\b(morning|noon|afternoon|evening|night|midnight)\b/g, ' '))) return null;
+  const a = t.match(HABIT_THEN_CUE);
+  const b = a ? null : t.match(CUE_THEN_HABIT);
+  const name = (a?.[1] ?? b?.[2])?.trim();
+  const after = (a?.[2] ?? b?.[1])?.trim();
+  if (!name || !after || name.length > 120 || after.length > 80) return null;
+  const routine = toRoutine(after);
+  return { intent: 'create_habit', name: name.charAt(0).toUpperCase() + name.slice(1), after: routine, dayPeriod: periodOfRoutine(routine) };
+}
+
+/** "Shrink the quarterly report", "make my essay smaller", "the report feels too big today". */
+function parseShrink(text: string): Intent | null {
+  const t = text.trim().replace(/[\s.!]+$/, '');
+  const m =
+    t.match(/^(?:please\s+)?shrink\s+(.+?)(?:\s+(?:down\s+)?(?:to|into)\s+(?:a\s+)?(?:2|two)[\s-]*min(?:ute)?s?(?:\s+\w+)?)?$/i) ??
+    t.match(/^(?:please\s+)?make\s+(.+?)\s+(?:smaller|tiny|easier to start)$/i) ??
+    t.match(/^(.+?)\s+(?:is|feels|looks|seems)\s+too big(?:\s+(?:for\s+)?(?:today|now|right now))?$/i);
+  const task = m?.[1]!
+    .replace(/^(?:the|my|this)\s+/i, '')
+    .replace(/^task\s+/i, '')
+    .replace(/\s+task$/i, '')
+    .replace(/^["“”']+|["“”']+$/g, '')
+    .trim();
+  return task ? { intent: 'shrink_task', task: task.slice(0, 200) } : null;
+}
+
 export interface ParsedCommands {
   intents: Intent[];
   /** The user also asked to plan that day ("… plan it"). */
@@ -192,6 +228,9 @@ export function parseCommands(input: string, ctx: ParseContext): ParsedCommands 
   const single = (): ParsedCommands => ({ intents: [parseCommand(text, ctx)] });
   // A link is something to save for later, whatever else the message says.
   if (extractUrl(text)) return single();
+  // One habit or one task to shrink, even when it contains "and" ("stretch and breathe after tea").
+  const own = parseHabit(text, ctx) ?? parseShrink(text);
+  if (own) return { intents: [own] };
 
   // "Yesterday I spent 200 on lunch and 300 on the cab" → two expenses.
   if (/\b(spent|paid)\b/.test(s) && !/\bhow much\b/.test(s)) {
@@ -268,6 +307,10 @@ export function parseCommand(input: string, ctx: ParseContext): Intent {
     const when = tryWhen(s, ctx);
     return { intent: 'query_ideas', date: when?.date ?? null };
   }
+
+  // ---- habit stacking & 2-minute shrink ----
+  const own = parseHabit(text, ctx) ?? parseShrink(text);
+  if (own) return own;
 
   // ---- queries ----
   if (/\bhow much water\b|\bwater (did i|have i)\b/.test(s)) return { intent: 'query_water', date: findDate(s, ctx, 'past')?.date ?? today };

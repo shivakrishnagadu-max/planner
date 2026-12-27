@@ -2,20 +2,23 @@
  * Habits & hobbies as a compact list: one row per habit, showing this week from Monday to Sunday.
  * Ticking a day pops the habit's emoji into that day's circle; tap the name (or the calendar) for
  * the whole month. Hobby ideas add a new hobby in one tap.
- * No streak counters or percentages — just whether you showed up.
+ * No streak counters or percentages — just whether you showed up. After one missed day, today's
+ * circle glows softly; once ticked, a small bridge joins the two ("never miss twice").
  */
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Archive, ArchiveRestore, CalendarDays, Check, ChevronLeft, ChevronRight, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { isScheduledOn, weekStart, type Habit } from '@lp/shared';
+import { RHYTHM_DAYS, cueLabel, isScheduledOn, weekStart, type Habit } from '@lp/shared';
 import { api, qs } from '@/lib/api';
 import { qk, useInvalidate } from '@/hooks/useMe';
-import { addDays, fmtDate, monthMatrix, useToday } from '@/lib/dates';
+import { addDays, fmtDate, monthMatrix, useTimeZone, useToday } from '@/lib/dates';
 import { Skeleton, Switch } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { HabitDialog, describeHabit } from './HabitDialog';
+import { celebrate, rhythmOf } from '../atomic/local';
+import { play } from '../focus/sounds';
 
 /** One-tap hobby starters (added as "2× a week"; edit them afterwards). Only what you tap is created. */
 const HOBBY_IDEAS = [
@@ -35,12 +38,6 @@ const HOBBY_IDEAS = [
 
 const LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const WEEK_HEAD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-function missedYesterday(h: Habit, date: string) {
-  if (h.frequency === 'weekly' || h.doneDates.includes(date)) return false;
-  const y = addDays(date, -1);
-  return isScheduledOn(h, y) && h.createdAt.slice(0, 10) <= y && !h.doneDates.includes(y);
-}
 
 function Burst({ color }: { color: string }) {
   return (
@@ -164,7 +161,7 @@ function HabitRow({
   habit: Habit;
   date: string;
   today: string;
-  onToggle: (day: string, done: boolean) => void;
+  onToggle: (day: string, done: boolean, saved?: () => void) => void;
   onEdit: () => void;
   onArchive: () => void;
   onDelete: () => void;
@@ -177,8 +174,21 @@ function HabitRow({
   const [showMonth, setShowMonth] = useState(false);
   const doneOnDate = done.has(date);
   const [burst, setBurst] = useState(0);
-  const nudge = !habit.archived && missedYesterday(habit, date);
+  const tz = useTimeZone();
+  const cue = cueLabel(habit);
+  const rhythm = rhythmOf(habit, date, tz);
+  const missedOnce = !habit.archived && rhythm.state === 'missed_yesterday_only' ? rhythm.missed : null;
+  const glow = missedOnce && !doneOnDate;
+  /** Columns the bridge joins; -1 = the missed day was last week, so it comes in from the edge. */
+  const bridge = missedOnce && doneOnDate ? { from: days.indexOf(missedOnce), to: days.indexOf(date) } : null;
   const weekDone = days.filter((d) => done.has(d)).length;
+  const toggleToday = () => {
+    if (!doneOnDate) setBurst((b) => b + 1);
+    onToggle(date, !doneOnDate, glow && date === today ? () => {
+      play('chime');
+      celebrate('bounced', 'Missed yesterday? Handled today.');
+    } : undefined);
+  };
 
   return (
     <motion.li
@@ -196,11 +206,26 @@ function HabitRow({
       </span>
       <button onClick={() => setShowMonth((v) => !v)} aria-expanded={showMonth} title="Show the month" className="min-w-0 flex-1 cursor-pointer text-left">
         <p className="truncate font-semibold leading-tight">{habit.name}</p>
-        <p className="truncate text-xs text-muted">{nudge ? <span className="font-semibold text-primary">Back at it today?</span> : `${describeHabit(habit)} · ${weekDone} this week`}</p>
+        <p className="truncate text-xs text-muted">{cue ? (habit.frequency === 'daily' ? cue : `${cue} · ${describeHabit(habit)}`) : `${describeHabit(habit)} · ${weekDone} this week`}</p>
+        {habit.isShrunk && <p className="truncate text-xs text-muted">Full habit: {habit.originalName}</p>}
       </button>
 
       {/* the week: done days show the habit's emoji (below the name on phones) */}
-      <div className="order-last flex w-full justify-between gap-1 pl-[3.25rem] sm:order-none sm:w-auto sm:justify-start sm:pl-0" role="group" aria-label={`${habit.name}, this week`}>
+      <div className="order-last w-full pl-[3.25rem] sm:order-none sm:w-auto sm:pl-0" role="group" aria-label={`${habit.name}, this week`}>
+        <div className="relative flex justify-between gap-1">
+        {bridge && (
+          <span
+            aria-hidden
+            data-testid="bounce-bridge"
+            className="pointer-events-none absolute top-full h-2 rounded-b-full border-2 border-t-0 border-[#C4B5FD]"
+            style={
+              // Circles are 32px wide and evenly spread, so their centres run from 16px to 100% - 16px.
+              bridge.from < 0
+                ? { left: 0, width: `calc(16px + (100% - 32px) * ${bridge.to / 6})`, borderLeft: 0, borderBottomLeftRadius: 0 }
+                : { left: `calc(16px + (100% - 32px) * ${bridge.from / 6})`, width: `calc((100% - 32px) * ${(bridge.to - bridge.from) / 6})` }
+            }
+          />
+        )}
         {days.map((d) => {
           const isDone = done.has(d);
           const scheduled = isScheduledOn(habit, d) && habit.createdAt.slice(0, 10) <= d;
@@ -211,7 +236,7 @@ function HabitRow({
               key={d}
               type="button"
               disabled={d > today || habit.archived}
-              onClick={() => onToggle(d, !isDone)}
+              onClick={() => (d === date ? toggleToday() : onToggle(d, !isDone))}
               aria-pressed={isDone}
               aria-label={label}
               title={label}
@@ -221,6 +246,8 @@ function HabitRow({
                 !scheduled && !isDone && 'opacity-40',
                 d === date && !isDone && 'border-solid border-primary',
                 d > today && 'opacity-30',
+                !isDone && d === missedOnce && 'border-solid',
+                glow && d === date && 'bounce-halo',
               )}
               style={isDone ? { background: `color-mix(in srgb, ${color} 30%, var(--surface))` } : undefined}
             >
@@ -238,15 +265,13 @@ function HabitRow({
             </button>
           );
         })}
+        </div>
       </div>
 
       {!habit.archived && (
         <motion.button
           whileTap={{ scale: 0.9 }}
-          onClick={() => {
-            if (!doneOnDate) setBurst((b) => b + 1);
-            onToggle(date, !doneOnDate);
-          }}
+          onClick={toggleToday}
           aria-pressed={doneOnDate}
           aria-label={doneOnDate ? `Undo ${habit.name}` : `Done: ${habit.name}`}
           title={doneOnDate ? 'Done — tap to undo' : date === today ? 'Tick it off' : 'Mark done'}
@@ -296,14 +321,14 @@ export function HabitGarden({ date }: { date: string }) {
   const [editing, setEditing] = useState<Habit | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [showIdeas, setShowIdeas] = useState(false);
-  // This week, Monday to Sunday (days after today stay empty).
-  const from = weekStart(date);
-  const to = addDays(from, 6);
+  // This week, Monday to Sunday (days after today stay empty), plus the days before that tell the rhythm.
+  const from = addDays(weekStart(date), -RHYTHM_DAYS);
+  const to = addDays(weekStart(date), 6);
   const habits = useQuery({
     queryKey: [...qk.habits(from, to), archived ? 'archived' : 'active'],
     queryFn: () => api.get<Habit[]>(`/habits${qs({ from, to, archived: archived ? 'true' : 'false' })}`),
   });
-  const refresh = () => invalidate(['habits']);
+  const refresh = () => invalidate(['habits'], ['diary']);
   const onErr = (e: unknown) => toast.error((e as Error).message);
   const toggle = useMutation({ mutationFn: (v: { id: string; date: string; done: boolean }) => api.post(`/habits/${v.id}/logs`, { date: v.date, done: v.done }), onSuccess: refresh, onError: onErr });
   const archive = useMutation({
@@ -361,7 +386,7 @@ export function HabitGarden({ date }: { date: string }) {
                 habit={h}
                 date={date}
                 today={today}
-                onToggle={(day, done) => toggle.mutate({ id: h.id, date: day, done })}
+                onToggle={(day, done, saved) => toggle.mutate({ id: h.id, date: day, done }, { onSuccess: saved })}
                 onEdit={() => {
                   setEditing(h);
                   setDialogOpen(true);

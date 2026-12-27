@@ -122,3 +122,8 @@
     break-inside: avoid;
   }
 }
+
+/* Today's circle after one missed day: a soft, slow amber glow. */
+.bounce-halo { border-color: #F59E0B !important; animation: bounce-halo 1.5s ease-out infinite; }
+@keyframes bounce-halo { from { box-shadow: 0 0 0 0 rgb(245 158 11 / 0.55); } to { box-shadow: 0 0 0 9px rgb(245 158 11 / 0); } }
+@media (prefers-reduced-motion: reduce) { .bounce-halo { animation: none; box-shadow: 0 0 0 4px rgb(245 158 11 / 0.35); } }

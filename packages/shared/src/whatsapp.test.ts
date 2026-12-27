@@ -25,7 +25,7 @@ describe('morning message', () => {
     );
     expect(text).toContain('Good morning, Asha!');
     expect(text).toContain('Calendar: Holi (all day) • 9:30 am Standup\n');
-    expect(text).toContain('To do: Pay rent (overdue) • Call mom\n');
+    expect(text).toContain('To do: Pay rent (carried over) • Call mom\n');
     expect(text).toContain('Reminders: 8 pm Water plants\n');
     expect(text).toContain(DAYVUNE_URL);
   });

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import type { Habit } from '@lp/shared';
+import { completeCue, type Cue, type Habit } from '@lp/shared';
 import { api } from '@/lib/api';
 import { useInvalidate } from '@/hooks/useMe';
-import { Button, ErrorNote, Field, Input, Modal, Select } from '@/components/ui';
+import { Button, ErrorNote, Field, Modal, Select } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { HabitMoment } from '../atomic/HabitMoment';
 
 export const HABIT_ICONS = ['🧘', '🏃', '📚', '💧', '🥗', '😴', '✍️', '🎸', '🧹', '🌱', '💪', '🙏', '🚶', '🦷', '💊', '🎨', '🍳', '📷', '♟️', '💃', '🧶', '🧩', '🎹', '🗣️'];
 export const HABIT_COLORS = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#a855f7'];
@@ -24,9 +25,10 @@ interface HabitForm {
   frequency: 'daily' | 'weekly' | 'custom';
   targetPerWeek: number;
   daysOfWeek: number[];
+  cue: Cue;
 }
 
-const blank = (): HabitForm => ({ name: '', icon: HABIT_ICONS[0]!, color: HABIT_COLORS[3]!, frequency: 'daily', targetPerWeek: 3, daysOfWeek: [1, 3, 5] });
+const blank = (): HabitForm => ({ name: '', icon: HABIT_ICONS[0]!, color: HABIT_COLORS[3]!, frequency: 'daily', targetPerWeek: 3, daysOfWeek: [1, 3, 5], cue: completeCue({}) });
 
 /** Create (habit = null) or edit a habit. */
 export function HabitDialog({ open, habit, onClose }: { open: boolean; habit: Habit | null; onClose: () => void }) {
@@ -39,7 +41,7 @@ export function HabitDialog({ open, habit, onClose }: { open: boolean; habit: Ha
     setError(null);
     setForm(
       habit
-        ? { name: habit.name, icon: habit.icon ?? '', color: habit.color ?? HABIT_COLORS[3]!, frequency: habit.frequency, targetPerWeek: habit.targetPerWeek ?? 3, daysOfWeek: habit.daysOfWeek ?? [] }
+        ? { name: habit.name, icon: habit.icon ?? '', color: habit.color ?? HABIT_COLORS[3]!, frequency: habit.frequency, targetPerWeek: habit.targetPerWeek ?? 3, daysOfWeek: habit.daysOfWeek ?? [], cue: { cueType: habit.cueType, anchorRoutine: habit.anchorRoutine, cueTime: habit.cueTime, dayPeriod: habit.dayPeriod } }
         : blank(),
     );
   }, [open, habit]);
@@ -53,12 +55,22 @@ export function HabitDialog({ open, habit, onClose }: { open: boolean; habit: Ha
         frequency: f.frequency,
         targetPerWeek: f.frequency === 'weekly' ? f.targetPerWeek : null,
         daysOfWeek: f.frequency === 'custom' ? f.daysOfWeek : null,
+        ...f.cue,
       };
       return habit ? api.put(`/habits/${habit.id}`, body) : api.post('/habits', body);
     },
     onSuccess: () => {
       invalidate(['habits']);
       toast.success(habit ? 'Habit updated' : 'Habit added 🌱');
+      onClose();
+    },
+    onError: (e) => setError((e as Error).message),
+  });
+  const restore = useMutation({
+    mutationFn: () => api.post(`/habits/${habit!.id}/restore`),
+    onSuccess: () => {
+      invalidate(['habits'], ['diary']);
+      toast('Back to the full habit.');
       onClose();
     },
     onError: (e) => setError((e as Error).message),
@@ -81,15 +93,22 @@ export function HabitDialog({ open, habit, onClose }: { open: boolean; habit: Ha
             Cancel
           </Button>
           <Button loading={save.isPending} onClick={submit}>
-            Save
+            Light this diya
           </Button>
         </>
       }
     >
       <div className="grid gap-4">
-        <Field label="Name">
-          {(id) => <Input id={id} maxLength={120} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Read 10 pages" />}
-        </Field>
+        <HabitMoment name={form.name} onName={(name) => setForm((f) => ({ ...f, name }))} cue={form.cue} onCue={(cue) => setForm((f) => ({ ...f, cue }))} />
+        {habit?.isShrunk && (
+          <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
+            <span className="min-w-0 break-words">Full habit: {habit.originalName}</span>
+            <Button size="sm" variant="soft" loading={restore.isPending} onClick={() => restore.mutate()}>
+              Bring it back
+            </Button>
+          </p>
+        )}
+        <hr className="border-border" />
         <div>
           <p className="mb-1.5 text-xs font-semibold text-muted">Icon</p>
           <div className="flex flex-wrap gap-1.5">

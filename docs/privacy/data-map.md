@@ -19,7 +19,7 @@ grantable/withdrawable in Settings, and enforced server-side (verify each gate i
 
 | Purpose | Processing if granted | If off / withdrawn |
 |---|---|---|
-| `ai_assistant` | Azure OpenAI: assistant, Plan My Day, food estimates (request + needed planner context) | Deterministic/non-AI fallbacks |
+| `ai_assistant` | Azure OpenAI: assistant, Plan My Day, food estimates (request + needed planner context), 2-minute step ideas (only the task or habit title, when "Just start tiny" is opened) | Deterministic/non-AI fallbacks |
 | `ai_diary` | Azure OpenAI: journal + timeline → diary summaries, incl. nightly Auto Diary | No AI diary generation |
 | `voice` | Azure Speech, or browser vendor if browser speech recognition is used | Voice dictation / Azure Speech tokens blocked |
 | `whatsapp` | Meta WhatsApp Business Platform reminders to a user-provided mobile number (**future, not yet built**) | No WhatsApp reminders |

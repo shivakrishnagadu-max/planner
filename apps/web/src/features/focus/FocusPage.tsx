@@ -18,6 +18,7 @@ import { soft } from '../money/MoneyVisuals';
 import { fmtClock, useFocus } from './FocusProvider';
 import { Scene } from './FocusVisuals';
 import { TECHNIQUES, technique } from './techniques';
+import { useFinishTask } from '../atomic/taskActions';
 
 const LAST_KEY = 'lp-focus-last';
 function loadLast(): { technique: FocusTechnique; minutes: number; ticking: boolean } {
@@ -306,6 +307,7 @@ function Done() {
   const run = f.run!;
   const t = technique(run.technique);
   const invalidate = useInvalidate();
+  const { finish, refresh } = useFinishTask();
   const [taskDone, setTaskDone] = useState(false);
   const minutes = run.focusedMinutes ?? 0;
   const completed = run.outcome === 'completed';
@@ -314,10 +316,10 @@ function Done() {
   const finishTask = async () => {
     if (!run.taskId) return;
     try {
-      await api.put(`/tasks/${run.taskId}`, { status: 'completed' });
-      invalidate(['tasks'], ['reminders'], ['goals']);
+      const saved = await finish(run.taskId);
+      refresh();
       setTaskDone(true);
-      toast.success(`Done: “${run.taskTitle}”`);
+      if (!saved.isShrunk) toast.success(`Done: “${run.taskTitle}”`);
     } catch (e) {
       toast.error((e as Error).message);
     }

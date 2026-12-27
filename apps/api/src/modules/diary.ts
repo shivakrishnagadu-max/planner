@@ -19,7 +19,9 @@ import {
   dayRangeUtc,
   eachDate,
   expandOccurrences,
+  RHYTHM_DAYS,
   formatMoney,
+  habitRhythm,
   isScheduledOn,
   localDate,
   localTime,
@@ -75,10 +77,21 @@ async function rawTimeline(db: Db, date: string, tz: string, photos: Photo[]): P
 
   const q = (sql: string, extra: unknown[] = []) => db.query<Record<string, any>>(sql, [start, end, ...extra]);
 
-  for (const t of await q('SELECT id, title, completed_at, category FROM tasks WHERE completed_at >= $1 AND completed_at < $2')) {
-    items.push({ sourceType: 'task', sourceId: t.id, at: t.completed_at, label: `Completed “${t.title}”`, detail: t.category, origin: 'auto' });
+  for (const t of await q('SELECT id, title, original_title, is_shrunk, completed_at, category FROM tasks WHERE completed_at >= $1 AND completed_at < $2')) {
+    items.push({ sourceType: 'task', sourceId: t.id, at: t.completed_at, label: t.is_shrunk ? `Started tiny on “${t.original_title}”` : `Completed “${t.title}”`, detail: t.category, origin: 'auto' });
   }
-  // Quiet diary: only memorable items get a line. Water, sleep, medicines, habits, mood, reminders
+  // Coming back to a habit the day after a single missed one is worth a line; ordinary ticks are not.
+  const done = await db.query<{ id: string; name: string; frequency: 'daily' | 'weekly' | 'custom'; days_of_week: number[] | null; created_at: Date; logged_at: Date; dates: string[] }>(
+    `SELECT h.id, coalesce(h.original_name, h.name) AS name, h.frequency, h.days_of_week, h.created_at, l.created_at AS logged_at,
+       ARRAY(SELECT p.log_date::text FROM habit_logs p WHERE p.habit_id = h.id AND p.log_date >= $2 AND p.log_date < $1) AS dates
+     FROM habit_logs l JOIN habits h ON h.id = l.habit_id WHERE l.log_date = $1`,
+    [date, addDays(date, -RHYTHM_DAYS)],
+  );
+  for (const h of done) {
+    if (habitRhythm({ frequency: h.frequency, daysOfWeek: h.days_of_week }, h.dates, date, localDate(h.created_at, tz)).state !== 'missed_yesterday_only') continue;
+    items.push({ sourceType: 'habit', sourceId: h.id, at: sameDay(h.logged_at), label: `Bounced back on ${h.name} after a rest day—rhythm intact.`, detail: null, origin: 'auto' });
+  }
+  // Quiet diary: only memorable items get a line. Water, sleep, medicines, other habits, mood, reminders
   // and spending are summarised from `dayStats` in one line instead of one entry per log.
   for (const p of photos) {
     items.push({ sourceType: 'photo', sourceId: p.id, at: sameDay(new Date(p.createdAt)), label: p.caption ? `Photo: ${p.caption}` : 'Added a photo', detail: p.category, origin: 'auto', thumbUrl: p.thumbUrl });
@@ -209,15 +222,20 @@ function templateSummary(day: DiaryDay, tz: string): string {
   if (!visible.length && !day.entries.length) return 'Nothing was recorded for this day yet. Add a journal note or a photo, and your diary will fill in.';
   const parts: string[] = [];
   const events = visible.filter((t) => t.sourceType === 'event');
-  const tasks = visible.filter((t) => t.sourceType === 'task');
+  const TINY = /^Started tiny on /;
+  const tasks = visible.filter((t) => t.sourceType === 'task' && !TINY.test(t.label));
+  const tiny = visible.filter((t) => t.sourceType === 'task' && TINY.test(t.label));
+  const bounced = visible.filter((t) => t.sourceType === 'habit');
   if (s.sleepRating) parts.push(`You slept ${['', 'roughly', 'okay', 'well'][s.sleepRating]}.`);
   else if (s.sleepMinutes) parts.push(`You slept ${Math.floor(s.sleepMinutes / 60)}h ${s.sleepMinutes % 60}m.`);
   if (events.length) parts.push(`On your calendar: ${events.map((e) => (e.at ? `${e.label} at ${localTime(new Date(e.at), tz)}` : e.label)).join('; ')}.`);
   if (tasks.length) parts.push(`You completed ${tasks.length} task${tasks.length > 1 ? 's' : ''}: ${tasks.map((t) => t.label.replace(/^Completed /, '')).join(', ')}.`);
+  if (tiny.length) parts.push(`You made a tiny start on ${tiny.map((t) => t.label.replace(TINY, '')).join(', ')}.`);
   if (s.tasksPending) parts.push(`${s.tasksPending} task${s.tasksPending > 1 ? 's are' : ' is'} still pending.`);
   if (s.waterMl) parts.push(`You drank ${s.waterMl} ml of water.`);
   if (s.spent) parts.push(`You spent ${formatMoney(s.spent, s.currency)}.`);
   if (s.habitsDone) parts.push(`You kept ${s.habitsDone} habit${s.habitsDone > 1 ? 's' : ''}${s.habitsScheduled ? ` of ${s.habitsScheduled} scheduled` : ''}.`);
+  if (bounced.length) parts.push(bounced.map((t) => t.label).join(' '));
   if (s.medicinesTaken || s.medicinesSkipped) parts.push(`Medicines: ${s.medicinesTaken} taken${s.medicinesSkipped ? `, ${s.medicinesSkipped} skipped` : ''}.`);
   if (s.photos) parts.push(`You saved ${s.photos} photo${s.photos > 1 ? 's' : ''} to your memories.`);
   const grat = day.entries.filter((e) => e.kind === 'gratitude');
@@ -230,6 +248,7 @@ const SUMMARY_SYSTEM = `You write a warm, friendly personal diary summary for th
 STRICT RULES:
 - Use ONLY the facts provided in the JSON. Never invent activities, people, places, feelings, times or numbers.
 - If something is not in the facts, do not mention it. Do not assume pending tasks were done.
+- "Started tiny on X" means they did a 2-minute start on X, not that X is finished. Never mention missed days as failures.
 - Journal entries are the user's own words; you may reflect on them gently but must not change their meaning.
 - 120–220 words, plain text, short paragraphs, no headings, at most two emoji.
 - Cover, when present: what happened, important activities, achievements, pending tasks, health & habits, memories/photos, reflections.`;

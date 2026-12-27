@@ -1,6 +1,6 @@
 import type { BillingPlanId } from './billing';
 
-export type AiFeature = 'assistant' | 'plan_my_day' | 'food_estimate' | 'diary_summary';
+export type AiFeature = 'assistant' | 'plan_my_day' | 'food_estimate' | 'diary_summary' | 'tiny_step';
 
 export interface AiPlanLimits {
   monthlyRequests: number;

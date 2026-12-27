@@ -3,7 +3,7 @@
  * produces must validate against this schema; free-form actions, SQL or tool names are impossible.
  */
 import { z } from 'zod';
-import { IsoDate, IsoDateTime, PaymentMethod, Priority, RRuleString } from '@lp/shared';
+import { HHmm, IsoDate, IsoDateTime, PaymentMethod, Priority, RRuleString } from '@lp/shared';
 
 const title = z.string().trim().min(1).max(200);
 
@@ -19,6 +19,16 @@ export const Intent = z.discriminatedUnion('intent', [
     rrule: RRuleString.nullable().optional(),
   }),
   z.object({ intent: z.literal('create_task'), title, dueAt: IsoDateTime.nullable().optional(), priority: Priority.optional(), estimateMinutes: z.number().int().min(5).max(1440).nullable().optional() }),
+  /** Habit stacking: "I want to stretch after evening tea". */
+  z.object({
+    intent: z.literal('create_habit'),
+    name: z.string().trim().min(1).max(120),
+    after: z.string().trim().min(1).max(80).nullable().optional(),
+    time: HHmm.nullable().optional(),
+    dayPeriod: z.enum(['morning', 'day', 'evening']).nullable().optional(),
+  }),
+  /** Swap a pending task for a 2-minute first step. taskId is filled in by the server, never by the parser. */
+  z.object({ intent: z.literal('shrink_task'), task: title, step: z.string().trim().min(1).max(120).nullable().optional(), taskId: z.uuid().nullable().optional() }),
   z.object({ intent: z.literal('log_water'), amountMl: z.number().int().min(10).max(5000) }),
   z.object({ intent: z.literal('log_food'), text: z.string().trim().min(1).max(500), meal: z.enum(['breakfast', 'lunch', 'dinner', 'snack']).nullable().optional(), date: IsoDate }),
   z.object({ intent: z.literal('log_sleep'), bedtime: IsoDateTime, wakeTime: IsoDateTime, quality: z.number().int().min(1).max(5).nullable().optional() }),
@@ -53,6 +63,6 @@ export const Intent = z.discriminatedUnion('intent', [
 ]);
 export type Intent = z.infer<typeof Intent>;
 
-export const WRITE_INTENTS = new Set(['create_reminder', 'create_event', 'create_task', 'log_water', 'log_food', 'log_sleep', 'add_diary_entry', 'log_expense', 'save_idea']);
+export const WRITE_INTENTS = new Set(['create_reminder', 'create_event', 'create_task', 'log_water', 'log_food', 'log_sleep', 'add_diary_entry', 'log_expense', 'save_idea', 'create_habit', 'shrink_task']);
 /** Low-risk writes executed immediately (they are shown in the reply and easy to undo). */
 export const AUTO_EXECUTE = new Set(['log_water', 'add_diary_entry']);

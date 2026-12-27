@@ -13,6 +13,7 @@ import { Button, Spinner } from '@/components/ui';
 import { ADMIN_NAV, NAV, SETTINGS_NAV, SUPPORT_NAV, type NavItem } from './nav';
 import { GlobalSearch } from './GlobalSearch';
 import { NotificationsBell } from './Notifications';
+import { VuneParty } from '@/features/atomic/Vune';
 import { AssistantPanel } from '@/features/assistant/AssistantPanel';
 import { ErrorBoundary } from './ErrorBoundary';
 import { FocusPill, FocusProvider } from '@/features/focus/FocusProvider';
@@ -296,6 +297,7 @@ export function AppShell() {
       <FocusPill />
       <GlobalSearch />
       <AssistantPanel />
+      <VuneParty />
     </div>
     </FocusProvider>
   );

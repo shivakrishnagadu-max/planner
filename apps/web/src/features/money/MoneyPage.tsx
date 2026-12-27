@@ -59,7 +59,7 @@ const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.p
 
 function dueText(today: string, due: string) {
   const d = daysBetween(today, due);
-  if (d < 0) return { text: `Overdue by ${-d} day${d === -1 ? '' : 's'}`, tone: 'danger' as const };
+  if (d < 0) return { text: d === -1 ? 'Was due yesterday' : `Was due ${-d} days ago`, tone: 'warning' as const };
   if (d === 0) return { text: 'Due today', tone: 'warning' as const };
   if (d === 1) return { text: 'Due tomorrow', tone: 'warning' as const };
   if (d <= 7) return { text: `Due in ${d} days`, tone: 'primary' as const };

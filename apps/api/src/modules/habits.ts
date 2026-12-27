@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { HabitInput, HabitLogInput, HabitPatch, IsoDate, addDays, completionRate, computeStreak, localDate, type Habit } from '@lp/shared';
+import { HabitInput, HabitLogInput, HabitPatch, IsoDate, ShrinkInput, addDays, completeCue, completionRate, computeStreak, localDate, type Cue, type Habit } from '@lp/shared';
 import { route, uuidParam } from '../core/http';
 import { buildUpdate, type Db } from '../core/db';
 import { badRequest, notFound } from '../core/errors';
@@ -14,6 +14,12 @@ type Row = {
   days_of_week: number[] | null;
   archived: boolean;
   created_at: Date;
+  cue_type: Habit['cueType'];
+  anchor_routine: string | null;
+  cue_time: string | null;
+  day_period: Habit['dayPeriod'];
+  is_shrunk: boolean;
+  original_name: string | null;
 };
 
 /** Habits with completion dates in [from, to] and streaks computed up to `today`. */
@@ -40,6 +46,12 @@ export async function habitsWithProgress(db: Db, today: string, from: string, to
       daysOfWeek: r.days_of_week,
       archived: r.archived,
       createdAt: r.created_at.toISOString(),
+      cueType: r.cue_type,
+      anchorRoutine: r.anchor_routine,
+      cueTime: r.cue_time,
+      dayPeriod: r.day_period,
+      isShrunk: r.is_shrunk,
+      originalName: r.original_name,
       doneDates: dates.filter((d) => d >= from && d <= to).sort(),
       streak: computeStreak(rule, dates, today),
       rate30: completionRate(rule, dates, addDays(today, -29), today),
@@ -62,35 +74,80 @@ route('habitsList', ['GET'], 'habits', async (ctx) => {
   return { data: await ctx.db((db) => habitsWithProgress(db, today, from, to, q.archived === 'true')) };
 });
 
+async function oneHabit(db: Db, tz: string, id: string): Promise<Habit> {
+  const today = localDate(new Date(), tz);
+  const h = (await habitsWithProgress(db, today, addDays(today, -27), today, true)).find((x) => x.id === id);
+  if (!h) throw notFound('Habit');
+  return h;
+}
+
+export async function createHabit(db: Db, userId: string, tz: string, input: HabitInput): Promise<Habit> {
+  const cue = completeCue(input);
+  const row = await db.one<{ id: string }>(
+    `INSERT INTO habits (user_id, name, icon, color, frequency, target_per_week, days_of_week, cue_type, anchor_routine, cue_time, day_period)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+    [userId, input.name, input.icon ?? null, input.color ?? null, input.frequency, input.frequency === 'weekly' ? (input.targetPerWeek ?? 3) : null, input.frequency === 'custom' ? input.daysOfWeek : null, cue.cueType, cue.anchorRoutine, cue.cueTime, cue.dayPeriod],
+  );
+  return oneHabit(db, tz, row!.id);
+}
+
+export async function findDuplicateHabit(db: Db, name: string) {
+  return db.one<{ id: string; name: string }>('SELECT id, name FROM habits WHERE NOT archived AND (lower(name) = lower($1) OR lower(original_name) = lower($1)) LIMIT 1', [name]);
+}
+
 route('habitsCreate', ['POST'], 'habits', async (ctx) => {
   const input = await ctx.body(HabitInput);
   validateRule(input);
-  const today = localDate(new Date(), ctx.user.timezone);
-  const data = await ctx.db(async (db) => {
-    const row = await db.one<{ id: string }>(
-      `INSERT INTO habits (user_id, name, icon, color, frequency, target_per_week, days_of_week) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
-      [ctx.user.id, input.name, input.icon ?? null, input.color ?? null, input.frequency, input.frequency === 'weekly' ? (input.targetPerWeek ?? 3) : null, input.frequency === 'custom' ? input.daysOfWeek : null],
-    );
-    return (await habitsWithProgress(db, today, addDays(today, -27), today)).find((h) => h.id === row!.id);
-  });
-  return { status: 201, data };
+  return { status: 201, data: await ctx.db((db) => createHabit(db, ctx.user.id, ctx.user.timezone, input)) };
 });
 
 route('habitsUpdate', ['PUT'], 'habits/{id}', async (ctx) => {
   const id = uuidParam(ctx);
   const input = await ctx.body(HabitPatch);
   validateRule(input);
-  const today = localDate(new Date(), ctx.user.timezone);
   const data = await ctx.db(async (db) => {
+    // A new cue replaces the old one as a whole, so a habit never keeps both a routine and a time.
+    if (input.cueType || input.anchorRoutine !== undefined || input.cueTime !== undefined) {
+      const cur = await db.one<{ cue_type: Cue['cueType']; anchor_routine: string | null; cue_time: string | null }>('SELECT cue_type, anchor_routine, cue_time FROM habits WHERE id = $1', [id]);
+      if (!cur) throw notFound('Habit');
+      Object.assign(
+        input,
+        completeCue({
+          cueType: input.cueType ?? cur.cue_type,
+          anchorRoutine: input.anchorRoutine === undefined ? cur.anchor_routine : input.anchorRoutine,
+          cueTime: input.cueTime === undefined ? cur.cue_time : input.cueTime,
+          dayPeriod: input.dayPeriod,
+        }),
+      );
+    }
     const { sql, values } = buildUpdate(
       input,
-      { name: 'name', icon: 'icon', color: 'color', frequency: 'frequency', targetPerWeek: 'target_per_week', daysOfWeek: 'days_of_week', archived: 'archived' },
+      { name: 'name', icon: 'icon', color: 'color', frequency: 'frequency', targetPerWeek: 'target_per_week', daysOfWeek: 'days_of_week', archived: 'archived', cueType: 'cue_type', anchorRoutine: 'anchor_routine', cueTime: 'cue_time', dayPeriod: 'day_period' },
       2,
     );
     if (sql && !(await db.query(`UPDATE habits SET ${sql} WHERE id = $1 RETURNING id`, [id, ...values])).length) throw notFound('Habit');
-    const h = (await habitsWithProgress(db, today, addDays(today, -27), today, true)).find((x) => x.id === id);
-    if (!h) throw notFound('Habit');
-    return h;
+    return oneHabit(db, ctx.user.timezone, id);
+  });
+  return { data };
+});
+
+/** Use a 2-minute version of the habit until it feels easy again (the full name is kept). */
+route('habitsShrink', ['POST'], 'habits/{id}/shrink', async (ctx) => {
+  const id = uuidParam(ctx);
+  const { step } = await ctx.body(ShrinkInput);
+  const data = await ctx.db(async (db) => {
+    const r = await db.query('UPDATE habits SET original_name = CASE WHEN is_shrunk THEN original_name ELSE name END, name = $2, is_shrunk = true WHERE id = $1 RETURNING id', [id, step]);
+    if (!r.length) throw notFound('Habit');
+    return oneHabit(db, ctx.user.timezone, id);
+  });
+  return { data };
+});
+
+route('habitsRestore', ['POST'], 'habits/{id}/restore', async (ctx) => {
+  const id = uuidParam(ctx);
+  const data = await ctx.db(async (db) => {
+    await db.query('UPDATE habits SET name = original_name, original_name = NULL, is_shrunk = false WHERE id = $1 AND is_shrunk', [id]);
+    return oneHabit(db, ctx.user.timezone, id);
   });
   return { data };
 });

@@ -14,6 +14,8 @@ import { cn } from '@/lib/cn';
 import { useDebounced } from '../calendar/utils';
 import { RemindersSection } from '../reminders/RemindersPage';
 import { TaskDialog } from './TaskDialog';
+import { ShrinkSheet, shrinkableTask } from '../atomic/ShrinkSheet';
+import { FullTask, ShrinkPill, TaskMenu, useFinishTask, wantsShrink } from '../atomic/taskActions';
 import { DoneGarden, FrogHero, FrogHint } from './TaskVisuals';
 
 export function TaskRow({ task, onOpen, compact }: { task: Task; onOpen: () => void; compact?: boolean }) {
@@ -22,8 +24,10 @@ export function TaskRow({ task, onOpen, compact }: { task: Task; onOpen: () => v
   const dayEnd = useMe().data?.preferences.dayEnd ?? '22:00';
   const invalidate = useInvalidate();
   const done = task.status === 'completed';
+  const { finish, refresh } = useFinishTask();
+  const [shrink, setShrink] = useState(false);
   const overdue = !done && task.dueAt && new Date(task.dueAt) < new Date();
-  // Due later today: stands out like overdue does, in the primary colour instead of red.
+  // Due later today stands out in the primary colour; carried-over tasks get a quiet amber edge.
   const dueToday = !done && !overdue && task.dueAt && localDate(new Date(task.dueAt), tz) === today;
   const put = async (body: Partial<Task>, msg?: string) => {
     try {
@@ -35,6 +39,15 @@ export function TaskRow({ task, onOpen, compact }: { task: Task; onOpen: () => v
       toast.error((e as Error).message);
     }
   };
+  const complete = async () => {
+    try {
+      const saved = await finish(task.id);
+      refresh();
+      if (!saved.isShrunk) toast.success(`Done: “${task.title}”`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
   return (
     <motion.li
       layout
@@ -42,14 +55,14 @@ export function TaskRow({ task, onOpen, compact }: { task: Task; onOpen: () => v
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -20 }}
       className={cn(
-        'relative flex items-center gap-3 overflow-hidden rounded-2xl border bg-surface px-3',
+        'relative flex flex-wrap items-center gap-x-3 rounded-2xl border bg-surface px-3',
         compact ? 'py-2' : 'py-3',
-        dueToday ? 'border-primary/40 bg-primary-soft/40' : overdue ? 'border-danger/30' : 'border-border',
+        dueToday ? 'border-primary/40 bg-primary-soft/40' : 'border-border',
       )}
     >
-      {(dueToday || overdue) && <span aria-hidden className={cn('absolute inset-y-0 left-0 w-1', dueToday ? 'bg-primary' : 'bg-danger')} />}
+      {(dueToday || overdue) && <span aria-hidden className={cn('absolute inset-y-2.5 left-0 w-1 rounded-r-full', dueToday ? 'bg-primary' : 'bg-[#FCD34D]')} />}
       <button
-        onClick={() => put({ status: done ? 'pending' : 'completed' }, done ? undefined : `Done: “${task.title}”`)}
+        onClick={() => void (done ? put({ status: 'pending' }) : complete())}
         className="shrink-0 cursor-pointer text-primary"
         aria-label={done ? `Mark “${task.title}” as not done` : `Complete “${task.title}”`}
       >
@@ -57,11 +70,12 @@ export function TaskRow({ task, onOpen, compact }: { task: Task; onOpen: () => v
       </button>
       <button onClick={onOpen} className="min-w-0 flex-1 cursor-pointer text-left">
         <p className={cn('truncate font-semibold', done && 'text-muted line-through')}>{task.title}</p>
+        <FullTask task={task} />
         {(task.dueAt || task.remind) && !done && (
-          <p className={cn('mt-0.5 flex items-center gap-1 text-xs', overdue ? 'font-semibold text-danger' : dueToday ? 'font-bold text-primary' : 'text-muted')}>
+          <p className={cn('mt-0.5 flex items-center gap-1 text-xs', dueToday ? 'font-bold text-primary' : 'text-muted')}>
             {task.remind && <Bell className="h-3 w-3" aria-label="Reminder on" />}
             {dueToday && !task.remind && <Sun className="h-3 w-3" aria-hidden />}
-            {task.dueAt && `${overdue ? 'Overdue · ' : ''}${fmtDue(task.dueAt, tz, today, dayEnd)}`}
+            {task.dueAt && `${overdue ? 'Carried over · ' : ''}${fmtDue(task.dueAt, tz, today, dayEnd)}`}
           </p>
         )}
       </button>
@@ -70,7 +84,7 @@ export function TaskRow({ task, onOpen, compact }: { task: Task; onOpen: () => v
           to={`/focus?task=${task.id}`}
           aria-label={`Focus on “${task.title}”`}
           title="Focus on this"
-          className="shrink-0 cursor-pointer rounded-lg p-1 text-muted hover:text-primary"
+          className="hidden shrink-0 cursor-pointer rounded-lg p-1 text-muted hover:text-primary sm:block"
         >
           <Target className="h-5 w-5" />
         </Link>
@@ -85,6 +99,13 @@ export function TaskRow({ task, onOpen, compact }: { task: Task; onOpen: () => v
           <Star className={cn('h-5 w-5', task.isTopPriority && 'fill-accent-2 text-accent-2')} />
         </button>
       )}
+      {!done && <TaskMenu task={task} onShrink={() => setShrink(true)} />}
+      {wantsShrink(task) && (
+        <div className="basis-full pb-1 pl-9 pt-1.5">
+          <ShrinkPill onClick={() => setShrink(true)} />
+        </div>
+      )}
+      {shrink && <ShrinkSheet item={shrinkableTask(task)} onClose={() => setShrink(false)} />}
     </motion.li>
   );
 }
