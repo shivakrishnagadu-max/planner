@@ -1,5 +1,4 @@
 -- Help & support: private conversations between a user and the Dayvune team.
--- (013 is reserved by the WhatsApp branch.)
 CREATE TABLE support_requests (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   ref             bigint GENERATED ALWAYS AS IDENTITY (START WITH 1001) UNIQUE,

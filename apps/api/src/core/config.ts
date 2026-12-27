@@ -93,6 +93,17 @@ export const config = {
     /** Sign-in ids (Entra object ids) of the people who answer support requests, comma-separated. */
     operatorIds: (env('SUPPORT_OPERATOR_IDS', '') as string).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
   },
+  whatsapp: {
+    accessToken: env('WHATSAPP_ACCESS_TOKEN'),
+    phoneNumberId: env('WHATSAPP_PHONE_NUMBER_ID'),
+    /** The business number people write to, with country code. */
+    businessNumber: env('WHATSAPP_BUSINESS_NUMBER'),
+    appSecret: env('WHATSAPP_APP_SECRET'),
+    verifyToken: env('WHATSAPP_VERIFY_TOKEN'),
+    template: env('WHATSAPP_TEMPLATE', 'dayvune_good_morning')!,
+    templateLanguage: env('WHATSAPP_TEMPLATE_LANGUAGE', 'en')!,
+    apiBase: env('WHATSAPP_API_BASE', 'https://graph.facebook.com/v26.0')!,
+  },
   actionSecret: env('ASSISTANT_ACTION_SECRET') ?? env('DEV_AUTH_SECRET'),
 };
 
@@ -102,6 +113,10 @@ export const emailConfigured = () => Boolean(config.email.resendApiKey && config
 export const razorpayConfigured = () => Boolean(config.razorpay.keyId && config.razorpay.keySecret);
 export const supportConfigured = () => config.support.operatorIds.length > 0;
 export const isSupportOperator = (externalId: string) => config.support.operatorIds.includes(externalId.toLowerCase());
+export const whatsappConfigured = () => {
+  const w = config.whatsapp;
+  return Boolean(w.accessToken && w.phoneNumberId && w.businessNumber && w.appSecret && w.verifyToken);
+};
 export const storageConfigured = () => Boolean(config.storage.connectionString || config.storage.accountUrl);
 
 /** Fail fast on dangerous combinations. */

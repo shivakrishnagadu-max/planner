@@ -114,7 +114,7 @@ function toEntitlement(row: EntitlementRow | undefined): BillingEntitlement {
   };
 }
 
-async function getEntitlement(db: Db, userId: string): Promise<BillingEntitlement> {
+export async function getEntitlement(db: Db, userId: string): Promise<BillingEntitlement> {
   const row = await db.one<EntitlementRow>(
     'SELECT plan, status, period_start, period_end, founding FROM user_entitlements WHERE user_id = $1',
     [userId],

@@ -22,5 +22,6 @@ import './modules/body';
 import './modules/saved';
 import './modules/billing';
 import './modules/support';
+import './modules/whatsapp';
 import './assistant/assistant';
 import './jobs/jobs';

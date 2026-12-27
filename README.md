@@ -200,6 +200,10 @@ Functions host on every PR.
   token, duplicates are flagged, and execution goes through the same services as the UI.
 - **Plan My Day never moves calendar events.** It proposes time slots for tasks; nothing is saved
   until you approve, and the plan is re-validated against your calendar at save time.
+- **Good morning on WhatsApp** (paid plans, Settings): one message a day at a time you pick, with a short
+  quote, today's calendar, to-dos and reminders, and a link back to the planner. You connect by sending a
+  one-time code from your own WhatsApp; replying STOP turns it off. Medicine reminders appear only as
+  "Medicine". Setup: [docs/DEPLOYMENT.md §5a](docs/DEPLOYMENT.md).
 - **Reminders run on the server** (timer Function, every minute, idempotent), so they don't depend on
   an open tab.
 - **Money tracker** (`/money`). Log an expense with an amount, a description and any number of

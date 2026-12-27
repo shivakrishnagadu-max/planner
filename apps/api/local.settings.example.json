@@ -40,7 +40,13 @@
     "APP_BASE_URL": "https://www.dayvune.com",
     "SUPPORT_EMAIL": "dayvunecontact@gmail.com",
 
-    "SUPPORT_OPERATOR_IDS": "dev:support@example.test"
+    "SUPPORT_OPERATOR_IDS": "dev:support@example.test",
+
+    "WHATSAPP_ACCESS_TOKEN": "",
+    "WHATSAPP_PHONE_NUMBER_ID": "",
+    "WHATSAPP_BUSINESS_NUMBER": "",
+    "WHATSAPP_APP_SECRET": "",
+    "WHATSAPP_VERIFY_TOKEN": ""
   },
   "Host": {
     "LocalHttpPort": 7071,
