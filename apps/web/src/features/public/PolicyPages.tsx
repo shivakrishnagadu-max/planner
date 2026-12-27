@@ -455,7 +455,11 @@ export function PrivacyPage() {
           security or dispute records and to removal from backups in the
           ordinary backup cycle. Payment and transaction records may be kept
           for as long as required for accounting, tax and fraud-prevention
-          purposes.
+          purposes. Read notifications are purged after 180 days; AI usage and
+          plan-email event records are purged after 13 months. Export includes
+          a photo manifest with short-lived download links. After deletion,
+          the same sign-in cannot silently recreate an account; contact us if
+          you want to return.
         </p>
       </Section>
       <Section title="8. Your choices and rights">

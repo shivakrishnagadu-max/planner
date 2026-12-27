@@ -66,6 +66,20 @@ export async function deleteBlobs(paths: (string | null | undefined)[]) {
   await Promise.all(paths.filter(Boolean).map((p) => c.deleteBlob(p!, { deleteSnapshots: 'include' }).catch(() => undefined)));
 }
 
+/** Like deleteBlobs but fails loudly (except already-gone blobs) so account
+ * deletion never silently orphans photos. */
+export async function deleteBlobsStrict(paths: (string | null | undefined)[]) {
+  const c = await photos();
+  const results = await Promise.allSettled(
+    paths.filter(Boolean).map((p) => c.deleteBlob(p!, { deleteSnapshots: 'include' })),
+  );
+  const failures = results.filter(
+    (r): r is PromiseRejectedResult =>
+      r.status === 'rejected' && (r.reason as { statusCode?: number })?.statusCode !== 404,
+  );
+  if (failures.length) throw new Error(`Photo deletion failed for ${failures.length} file(s); account not deleted`);
+}
+
 export async function readBlob(path: string): Promise<Buffer> {
   const c = await photos();
   return c.getBlobClient(path).downloadToBuffer();

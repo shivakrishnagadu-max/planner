@@ -49,7 +49,7 @@ export default function SettingsPage() {
 
   const exportData = async () => {
     try {
-      const blob = await api.blob('/me/export');
+      const blob = await api.blob('/me/export', { confirm: 'EXPORT' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
