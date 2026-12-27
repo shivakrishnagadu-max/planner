@@ -8,7 +8,7 @@ import { useUi } from '@/lib/store';
 import { useMe, useInvalidate } from '@/hooks/useMe';
 import { Button } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { availableEngine, listen, type Listening } from './speech';
+import { availableEngine, listen, preloadSpeech, type Listening } from './speech';
 
 interface Msg {
   id: number;
@@ -34,6 +34,7 @@ export function AssistantPanel() {
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState<Listening | null>(null);
   const [interim, setInterim] = useState('');
+  const [micReady, setMicReady] = useState(false);
   const [context, setContext] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const engine = availableEngine(me.data?.capabilities.speech);
@@ -43,7 +44,8 @@ export function AssistantPanel() {
   }, [msgs, interim]);
   useEffect(() => {
     if (!assistantOpen) listening?.stop();
-  }, [assistantOpen, listening]);
+    else preloadSpeech(engine);
+  }, [assistantOpen, listening, engine]);
 
   const push = (m: Omit<Msg, 'id'>) => setMsgs((xs) => [...xs, { ...m, id: nextId++ }]);
   const refreshAll = () => invalidate(['tasks'], ['reminders'], ['events'], ['water'], ['sleep'], ['notifications'], ['money']);
@@ -99,7 +101,8 @@ export function AssistantPanel() {
       return;
     }
     setInterim('');
-    const l = listen(engine, setInterim);
+    setMicReady(false);
+    const l = listen(engine, setInterim, () => setMicReady(true));
     setListening(l);
     try {
       const heard = await l.result;
@@ -257,7 +260,7 @@ export function AssistantPanel() {
                     <motion.span key={i} className="w-1.5 rounded-full bg-primary" animate={{ height: [8, 32, 12, 26, 8] }} transition={{ duration: 1, repeat: Infinity, delay: i * 0.1 }} />
                   ))}
                 </div>
-                <p className="text-xs font-semibold text-primary">Listening… tap stop when you're done</p>
+                <p className="text-xs font-semibold text-primary">{micReady ? "Listening… tap stop when you're done" : 'Getting the mic ready…'}</p>
               </div>
             )}
 
