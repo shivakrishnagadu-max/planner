@@ -5,7 +5,8 @@ import { LogIn, ShieldCheck, UserPlus } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { Button, Field, Input, ErrorNote } from '@/components/ui';
 import { ThemeArt } from '@/themes/ThemeArt';
-import type { ThemeId } from '@lp/shared';
+import { LEGAL_VERSION, type ThemeId } from '@lp/shared';
+import { LegalAgreementCheckbox } from './LegalAgreement';
 
 export function SignInPage() {
   const { signIn, signUp, signInWithProvider, mode, resetPassword } = useAuth();
@@ -16,10 +17,24 @@ export function SignInPage() {
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [agreed, setAgreed] = useState(false);
   const theme = (document.documentElement.dataset.theme ?? 'balloons') as ThemeId;
+
+  const rememberAgreement = () => {
+    try {
+      sessionStorage.setItem('lp-legal-accepted-version', LEGAL_VERSION);
+    } catch {
+      /* the post-sign-in gate will ask again */
+    }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (mode === 'dev' && !agreed) {
+      setError(new Error('Please agree to the Terms of Service to create your account.'));
+      return;
+    }
+    if (agreed) rememberAgreement();
     setBusy('signin');
     setError(null);
     try {
@@ -56,18 +71,20 @@ export function SignInPage() {
               <ShieldCheck className="h-4 w-4 text-success" /> Sign in or create an account with email and password.
             </p>
           )}
+          <LegalAgreementCheckbox checked={agreed} onChange={setAgreed} />
+          {!agreed && <p className="text-xs text-muted">Tick the box to create an account or continue with Google. Existing users can sign in and will be asked once inside.</p>}
           <ErrorNote error={error} />
-          <Button type="submit" size="lg" variant="gradient" loading={busy === 'signin'} disabled={busy !== null}>
+          <Button type="submit" size="lg" variant="gradient" loading={busy === 'signin'} disabled={busy !== null || (mode === 'dev' && !agreed)}>
             <LogIn className="h-4 w-4" /> {mode === 'dev' ? 'Start planning' : 'Sign in'}
           </Button>
           {signUp && (
-            <Button type="button" size="lg" variant="outline" loading={busy === 'signup'} disabled={busy !== null} onClick={() => { setBusy('signup'); setError(null); signUp(returnTo).catch((err) => { setError(err); setBusy(null); }); }}>
+            <Button type="button" size="lg" variant="outline" loading={busy === 'signup'} disabled={busy !== null || !agreed} onClick={() => { rememberAgreement(); setBusy('signup'); setError(null); signUp(returnTo).catch((err) => { setError(err); setBusy(null); }); }}>
               <UserPlus className="h-4 w-4" /> Create account
             </Button>
           )}
           {signInWithProvider && (
             <div className="grid gap-2">
-              <Button type="button" size="lg" variant="outline" loading={busy === 'google'} disabled={busy !== null} onClick={() => { setBusy('google'); setError(null); signInWithProvider('google', returnTo).catch((err) => { setError(err); setBusy(null); }); }}>
+              <Button type="button" size="lg" variant="outline" loading={busy === 'google'} disabled={busy !== null || !agreed} onClick={() => { rememberAgreement(); setBusy('google'); setError(null); signInWithProvider('google', returnTo).catch((err) => { setError(err); setBusy(null); }); }}>
                 Continue with Google
               </Button>
             </div>

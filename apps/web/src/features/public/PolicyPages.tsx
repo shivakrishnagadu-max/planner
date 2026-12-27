@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { LEGAL_EFFECTIVE_DATE } from "@lp/shared";
 import { Link } from "react-router";
 import {
   CONTACT_EMAIL,
@@ -7,7 +8,7 @@ import {
   PublicShell,
 } from "./PublicChrome";
 
-const EFFECTIVE_DATE = "26 December 2026";
+const EFFECTIVE_DATE = LEGAL_EFFECTIVE_DATE;
 const linkClass =
   "font-bold text-[#2a67b8] underline underline-offset-4";
 
@@ -133,7 +134,7 @@ export function TermsPage() {
   return (
     <PolicyPage
       title="Terms of Service"
-      intro="These terms govern your use of Dayvune, a digital personal planning service. By creating an account or using Dayvune, you agree to these terms."
+      intro="These terms govern your use of Dayvune, a digital personal planning service. You must tick the agreement box before creating an account, and existing users must accept the current version before entering Dayvune."
     >
       <Section title="1. Operator and service">
         <p>
@@ -154,6 +155,7 @@ export function TermsPage() {
             "Provide accurate account information and keep it up to date.",
             "You are responsible for keeping your sign-in credentials and devices secure and for activity under your account. Tell us promptly at the contact email above if you suspect unauthorised access.",
             "One account is for one person. Do not share paid access or use another person's account without permission.",
+            "We record the version of these terms and the Privacy Policy you accepted and the date and time of acceptance.",
           ]}
         />
       </Section>
@@ -220,7 +222,35 @@ export function TermsPage() {
           content and do not sell it.
         </p>
       </Section>
-      <Section title="7. AI, health and financial information">
+      <Section title="7. Dayvune intellectual property and copyright">
+        <p>
+          © 2026 Dayvune. All rights reserved. Dayvune, its name, logo,
+          software, design, text, graphics, themes and other service content
+          are owned by or licensed to {OPERATOR_NAME} and are protected by
+          copyright, trademark and other intellectual-property laws. We give
+          you a limited, personal, non-exclusive, non-transferable licence to
+          use Dayvune for your own personal planning while you comply with
+          these terms. No other rights are granted.
+        </p>
+        <Bullets
+          items={[
+            "Do not copy, reproduce, distribute, sell, rent, modify, create derivative works from, or commercially exploit Dayvune or its content except as expressly allowed by these terms or applicable law.",
+            "Do not remove copyright, trademark or other proprietary notices, and do not use the Dayvune name or logo in a way that suggests endorsement or affiliation without written permission.",
+            "Third-party software, fonts, icons and data used in Dayvune remain subject to their own licences and attribution requirements. Starter food data is attributed in the service to its sources, including the Indian Nutrient Databank (INDB) and USDA FoodData Central.",
+            "If you send feedback or suggestions, you allow us to use them to improve Dayvune without payment or restriction, while you retain any rights you already have in that feedback.",
+            "Subject to these terms and third-party rights, you may use AI-generated summaries and diary text created for your account for your personal purposes. AI output may not be unique and may resemble output generated for others.",
+          ]}
+        />
+        <p>
+          Copyright complaints: if you believe content in Dayvune infringes
+          your copyright, email <ContactEmail /> with your contact details,
+          identification of the work and the allegedly infringing material,
+          where it appears, and a statement that you believe in good faith
+          that the use is not authorised. We may remove or disable access to
+          material and may suspend or terminate repeat infringers.
+        </p>
+      </Section>
+      <Section title="8. AI, health and financial information">
         <p>
           Dayvune is a personal planning and tracking tool. AI features,
           summaries, reminders and tracking views are for general information
@@ -232,20 +262,23 @@ export function TermsPage() {
           time-critical medication, health or payment decisions.
         </p>
       </Section>
-      <Section title="8. Suspension and termination">
+      <Section title="9. Suspension and termination">
         <p>
           We may suspend or terminate access, with notice where reasonably
           practicable, if you materially breach these terms, misuse the
           service, engage in fraud or payment abuse, fail to pay amounts due,
           or if continued access would create a security, legal or operational
           risk. You may stop using Dayvune at any time and may export your
-          data or delete your account from within the service. Sections that
+          data or delete your account from within the service. Export first if
+          you want a copy: deleting your account permanently deletes your
+          planner content and ends any paid access, subject to the Refunds
+          and Cancellation policy. Sections that
           by their nature should survive termination, including content
           ownership, liability limits and governing law, will continue to
           apply.
         </p>
       </Section>
-      <Section title="9. Availability and liability">
+      <Section title="10. Availability and liability">
         <p>
           We work to keep Dayvune available and reliable, but the service is
           provided on an “as available” basis. Maintenance, updates, network
@@ -261,7 +294,7 @@ export function TermsPage() {
           before the claim arose.
         </p>
       </Section>
-      <Section title="10. Changes and governing law">
+      <Section title="11. Changes and governing law">
         <p>
           We may update these terms from time to time. Material changes will
           be notified through the service, by email, or by updating the
@@ -298,6 +331,8 @@ export function PrivacyPage() {
             "Reminder preferences, including a mobile number and opt-in choices if you enable WhatsApp reminders when that feature launches.",
             "Device, diagnostic and usage information needed to operate and secure the service, such as browser or device type, timestamps, error logs and feature-usage records.",
             "Support messages and contact details you send us.",
+            "Legal acceptance records: the Terms/Privacy version you accepted and the date and time of acceptance.",
+            "Links you save to try, including the URL, title, thumbnail and your notes. To create a preview, Dayvune may request public preview information from the linked site or its oEmbed provider.",
             "Payment status information from Razorpay, such as plan, amount, order ID, payment ID, payment status and expiry date. Dayvune does not receive or store your full card number, UPI PIN, net-banking credentials or other payment credentials; those are handled by Razorpay and your payment provider.",
           ]}
         />
@@ -326,8 +361,18 @@ export function PrivacyPage() {
             "Razorpay for payment processing, receipts and refunds.",
             "Azure OpenAI and Azure Speech when you use AI assistant, Plan My Day or voice features, to process the request you submit.",
             "Meta WhatsApp Business Platform when you opt in to WhatsApp reminders, to deliver those reminders to the mobile number you provide.",
+            "Resend, when transactional plan emails are enabled, to send payment, renewal and expiry emails to your account email.",
+            "Google Fonts, to load the fonts used by the website; this may send your IP address and browser information to Google.",
           ]}
         />
+        <p>
+          When you use Azure OpenAI features, the content needed for that
+          request is processed by Microsoft Azure. Microsoft states that
+          Azure OpenAI prompts and completions are not used to train
+          foundation models without permission. Some service providers may
+          process information outside India, subject to applicable law and
+          their privacy and security commitments.
+        </p>
         <p>
           These providers process information under their own terms and
           privacy commitments. We may also disclose information where required
@@ -335,7 +380,20 @@ export function PrivacyPage() {
           transfer subject to this policy.
         </p>
       </Section>
-      <Section title="5. Retention, export and deletion">
+      <Section title="5. Cookies and browser storage">
+        <p>
+          Dayvune does not currently use advertising cookies. We use browser
+          local and session storage for essential functions such as sign-in,
+          your theme and timezone preferences, focus-timer state and legal
+          acceptance. Microsoft Entra, Google, Razorpay and other service
+          providers may set their own cookies or similar technologies when
+          you use their sign-in, font, payment or related services. You can
+          clear browser storage in your browser settings, but some features
+          may stop working or ask you to sign in or accept the current terms
+          again.
+        </p>
+      </Section>
+      <Section title="6. Retention, export and deletion">
         <p>
           We keep your account and planner content while your account is
           active so the service works for you. Data export and full account
@@ -348,21 +406,23 @@ export function PrivacyPage() {
           purposes.
         </p>
       </Section>
-      <Section title="6. Your choices and rights">
+      <Section title="7. Your choices and rights">
         <p>
           You can access and correct much of your information in Dayvune,
           export your data, delete your account, and withdraw reminder
           opt-ins at any time. Subject to applicable law, you may also
-          request access, correction, deletion, restriction, or withdrawal of
-          consent for your personal information, and raise a privacy
-          grievance, by emailing <ContactEmail /> from your account email.
-          We will respond within a reasonable time and, where applicable law
-          sets a period, within that period. Withdrawing consent for
+          request access, correction, completion, updating, erasure,
+          restriction, or withdrawal of consent for your personal
+          information, nominate another person to exercise your rights where
+          applicable law allows, and raise a privacy grievance, by emailing <ContactEmail /> from your account email.
+          We will acknowledge privacy and consumer grievances within
+          48 hours and aim to resolve them within one month, or within any
+          shorter period required by applicable law. Withdrawing consent for
           processing that is essential to the service may mean we can no
           longer provide some or all of Dayvune to you.
         </p>
       </Section>
-      <Section title="7. Security">
+      <Section title="8. Security">
         <p>
           Dayvune uses authenticated access, per-user data isolation, private
           photo storage and encrypted connections. No online service can
@@ -371,16 +431,17 @@ export function PrivacyPage() {
           unauthorised access.
         </p>
       </Section>
-      <Section title="8. Children">
+      <Section title="9. Children">
         <p>
           Dayvune is intended for users aged 18 and over, or younger users
           with parent or legal-guardian consent and supervision. If you
           believe a child has provided personal information without
           appropriate consent, contact <ContactEmail /> and we will review and
-          delete it where required.
+          delete it where required. Dayvune does not use children's personal
+          information for targeted advertising.
         </p>
       </Section>
-      <Section title="9. Changes to this policy">
+      <Section title="10. Changes to this policy">
         <p>
           We may update this policy as the service changes. Material changes
           will be notified through the service, by email, or by updating the
@@ -489,8 +550,10 @@ export function ContactPage() {
       </Section>
       <Section title="Privacy and grievances">
         <p>
-          For privacy requests or grievances, email <ContactEmail /> from your
-          account email describing your request. See the{" "}
+          For privacy requests or consumer grievances, email <ContactEmail />{" "}
+          from your account email describing your request. We acknowledge
+          grievances within 48 hours and aim to resolve them within one
+          month. See the{" "}
           <Link className={linkClass} to="/privacy">
             Privacy Policy
           </Link>{" "}

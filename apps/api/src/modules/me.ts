@@ -1,4 +1,5 @@
-import { PreferencesInput, ProfileInput, WIDGET_IDS, nextOccurrence, suggestWaterMl, type DashboardLayout, type Me, type Preferences } from '@lp/shared';
+import { LEGAL_VERSION, PreferencesInput, ProfileInput, WIDGET_IDS, nextOccurrence, suggestWaterMl, type DashboardLayout, type Me, type Preferences } from '@lp/shared';
+import { z } from 'zod';
 import { route } from '../core/http';
 import { buildUpdate, camel, camelAll, withSystem, type Db } from '../core/db';
 import { aiConfigured, speechConfigured, storageConfigured } from '../core/config';
@@ -50,7 +51,7 @@ export async function getPreferences(db: Db, userId: string): Promise<Preference
 route('meGet', ['GET'], 'me', async (ctx) => {
   const data = await ctx.db(async (db): Promise<Me> => {
     const u = await db.one<Record<string, unknown>>(
-      'SELECT id, email, display_name, timezone, created_at FROM users WHERE id = $1',
+      'SELECT id, email, display_name, timezone, created_at, legal_terms_version, legal_accepted_at FROM users WHERE id = $1',
       [ctx.user.id],
     );
     return {
@@ -58,6 +59,23 @@ route('meGet', ['GET'], 'me', async (ctx) => {
       preferences: await getPreferences(db, ctx.user.id),
       capabilities: { ai: aiConfigured(), speech: speechConfigured() ? 'azure' : 'browser', storage: storageConfigured() },
     };
+  });
+  return { data };
+});
+
+const LegalAcceptanceInput = z.object({ version: z.literal(LEGAL_VERSION) });
+
+route('meLegalAcceptance', ['POST'], 'me/legal-acceptance', async (ctx) => {
+  const input = await ctx.body(LegalAcceptanceInput);
+  const data = await ctx.db(async (db) => {
+    const row = await db.one(
+      `UPDATE users
+          SET legal_terms_version = $2, legal_accepted_at = now(), updated_at = now()
+        WHERE id = $1
+        RETURNING id, email, display_name, timezone, created_at, legal_terms_version, legal_accepted_at`,
+      [ctx.user.id, input.version],
+    );
+    return camel(row!);
   });
   return { data };
 });
@@ -78,7 +96,7 @@ route('meProfile', ['PUT'], 'me/profile', async (ctx) => {
       }
     }
     return camel(
-      (await db.one('SELECT id, email, display_name, timezone, created_at FROM users WHERE id = $1', [ctx.user.id]))!,
+      (await db.one('SELECT id, email, display_name, timezone, created_at, legal_terms_version, legal_accepted_at FROM users WHERE id = $1', [ctx.user.id]))!,
     );
   });
   invalidateUserCache(ctx.user.externalId);
@@ -132,7 +150,7 @@ route(
     const data = await ctx.db(async (db) => {
       const out: Record<string, unknown> = {
         exportedAt: new Date().toISOString(),
-        profile: camel((await db.one('SELECT id, email, display_name, timezone, created_at FROM users WHERE id = $1', [ctx.user.id]))!),
+        profile: camel((await db.one('SELECT id, email, display_name, timezone, created_at, legal_terms_version, legal_accepted_at FROM users WHERE id = $1', [ctx.user.id]))!),
       };
       // Table names are a fixed allow-list; RLS scopes every SELECT to this user.
       for (const t of EXPORT_TABLES) out[t] = camelAll(await db.query(`SELECT * FROM ${t}`));

@@ -16,6 +16,8 @@ import { NotificationsBell } from './Notifications';
 import { AssistantPanel } from '@/features/assistant/AssistantPanel';
 import { ErrorBoundary } from './ErrorBoundary';
 import { FocusPill, FocusProvider } from '@/features/focus/FocusProvider';
+import { LEGAL_VERSION } from '@lp/shared';
+import { LegalAcceptanceGate } from '@/features/auth/LegalAgreement';
 
 function Logo() {
   return (
@@ -164,6 +166,10 @@ export function AppShell() {
       api.put('/me/profile', { timezone: device }).then(() => qc.invalidateQueries());
     }
   }, [me.data, qc]);
+
+  if (me.data && me.data.profile.legalTermsVersion !== LEGAL_VERSION) {
+    return <LegalAcceptanceGate />;
+  }
 
   return (
     <FocusProvider>
