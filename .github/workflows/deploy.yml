@@ -97,7 +97,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: package-lock.json }
-      - uses: azure/login@v2
+      - uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID || (inputs.environment == 'prod' && '1f851604-7b83-4e4c-84f4-91105800d5f2' || 'ee32d639-25bb-4063-8b7c-4ddd73ed0104') }}
           tenant-id: ${{ vars.AZURE_TENANT_ID || '1018a576-ae49-4e52-8cb5-4315397c4cda' }}
