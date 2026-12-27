@@ -93,7 +93,9 @@ export async function signedUrl(path: string): Promise<string> {
     permissions: BlobSASPermissions.parse('r'),
     startsOn,
     expiresOn,
-    protocol: SASProtocol.Https,
+    // Azure endpoints are HTTPS; only local Azurite (http://127.0.0.1) needs HTTP allowed,
+    // otherwise its SAS validation rejects the signed URL with 403 in integration tests.
+    protocol: c.getBlobClient(path).url.startsWith('https://') ? SASProtocol.Https : SASProtocol.HttpsAndHttp,
   };
   const sas = sharedKey
     ? generateBlobSASQueryParameters(params, sharedKey)
