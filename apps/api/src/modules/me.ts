@@ -77,6 +77,7 @@ route('meLegalAcceptance', ['POST'], 'me/legal-acceptance', async (ctx) => {
     );
     return camel(row!);
   });
+  invalidateUserCache(ctx.user.externalId);
   return { data };
 });
 

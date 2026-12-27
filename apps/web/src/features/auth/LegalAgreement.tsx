@@ -26,12 +26,12 @@ export function LegalAgreementCheckbox({
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        aria-label="I agree to the Dayvune Terms of Service and acknowledge the Privacy Policy"
+        aria-label="I am 18 or older, I agree to the Dayvune Terms of Service and acknowledge the Privacy Policy"
         className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-[var(--color-primary)]"
       />
       <p>
         <label htmlFor={id} className="cursor-pointer">
-          I agree to Dayvune&apos;s
+          I am 18 or older and I agree to Dayvune&apos;s
         </label>{' '}
         <Link className={linkClass} to="/terms" target="_blank" rel="noreferrer">
           Terms of Service

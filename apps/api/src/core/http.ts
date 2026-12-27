@@ -6,7 +6,8 @@ import { app, type HttpRequest, type HttpResponseInit, type InvocationContext } 
 import { ZodError, type ZodType } from 'zod';
 import { assertSafeConfig } from './config';
 import { authenticate, type AuthUser } from './auth';
-import { badRequest, HttpError, tooMany } from './errors';
+import { LEGAL_VERSION } from '@lp/shared';
+import { badRequest, forbidden, HttpError, tooMany } from './errors';
 import { withUser, type Db } from './db';
 
 assertSafeConfig();
@@ -74,7 +75,7 @@ function toErrorResponse(err: unknown, log: InvocationContext): HttpResponseInit
   if (pgCode === '23503') return json(400, { error: { code: 'BAD_REFERENCE', message: 'Referenced item not found' } });
   if (pgCode === '23514' || pgCode === '22P02' || pgCode === '22007')
     return json(400, { error: { code: 'BAD_REQUEST', message: 'Invalid value' } });
-  log.error('Unhandled error', err);
+  log.error('Unhandled error', { name: err instanceof Error ? err.name : 'UnknownError', code: pgCode, ref: log.invocationId });
   return json(500, {
     error: { code: 'INTERNAL', message: 'Something went wrong on our side. Please try again.', details: { ref: log.invocationId } },
   });
@@ -99,6 +100,10 @@ export function route(
     handler: async (req, log) => {
       try {
         const user = opts.auth === false ? (undefined as unknown as AuthUser) : await authenticate(req.headers.get('authorization'));
+        const legalExempt = ['meGet', 'meLegalAcceptance', 'meExport', 'meDelete'].includes(name);
+        if (opts.auth !== false && !legalExempt && user.legalTermsVersion !== LEGAL_VERSION) {
+          throw forbidden('Please agree to the current Terms of Service and Privacy Policy to continue');
+        }
         const rl = opts.rateLimit ?? { limit: 240, windowSec: 60 };
         rateLimit(`${user?.id ?? req.headers.get('x-forwarded-for') ?? 'anon'}:${name}`, rl.limit, rl.windowSec);
         const query = new URL(req.url).searchParams;
@@ -109,6 +114,8 @@ export function route(
           query,
           user,
           async body(schema) {
+            const length = Number(req.headers.get('content-length') ?? 0);
+            if (Number.isFinite(length) && length > 262_144) throw badRequest('Request body is too large');
             let raw: unknown;
             try {
               raw = await req.json();

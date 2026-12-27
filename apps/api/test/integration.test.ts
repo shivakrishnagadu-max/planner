@@ -4,7 +4,7 @@
  * Requires AUTH_MODE=dev on the host. Skipped automatically when the host is not reachable.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { addDays, atLocalTime, localDate } from '@lp/shared';
+import { addDays, atLocalTime, LEGAL_VERSION, localDate } from '@lp/shared';
 
 const API = process.env.API_URL ?? 'http://localhost:7071/api';
 const TZ = 'Asia/Kolkata';
@@ -29,6 +29,7 @@ async function signIn(email: string): Promise<Client> {
     const text = await res.text();
     return { status: res.status, body: text ? JSON.parse(text) : null };
   };
+  await call('POST', '/me/legal-acceptance', { version: LEGAL_VERSION });
   await call('PUT', '/me/profile', { timezone: TZ });
   return call;
 }
@@ -326,6 +327,7 @@ describe.skipIf(!up)('API integration', () => {
 
     // The export is raw CSV, not a JSON envelope, so fetch it directly.
     const token = (await (await fetch(`${API}/dev/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: `alice-${run}@example.test`, name: 'alice' }) })).json()).data.token;
+    await fetch(`${API}/me/legal-acceptance`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ version: LEGAL_VERSION }) });
     const csv = await fetch(`${API}/money/export?q=${run}`, { headers: { authorization: `Bearer ${token}` } });
     const csvText = await csv.text();
     expect(csv.headers.get('content-type')).toContain('text/csv');

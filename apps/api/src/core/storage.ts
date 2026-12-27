@@ -7,6 +7,7 @@ import {
   BlobSASPermissions,
   BlobServiceClient,
   generateBlobSASQueryParameters,
+  SASProtocol,
   StorageSharedKeyCredential,
   type ContainerClient,
   type UserDelegationKey,
@@ -56,7 +57,7 @@ export async function photos(): Promise<ContainerClient> {
 export async function putBlob(path: string, data: Buffer, contentType: string) {
   const c = await photos();
   await c.getBlockBlobClient(path).uploadData(data, {
-    blobHTTPHeaders: { blobContentType: contentType, blobCacheControl: 'private, max-age=86400' },
+    blobHTTPHeaders: { blobContentType: contentType, blobCacheControl: 'private, max-age=900' },
   });
 }
 
@@ -92,7 +93,7 @@ export async function signedUrl(path: string): Promise<string> {
     permissions: BlobSASPermissions.parse('r'),
     startsOn,
     expiresOn,
-    protocol: undefined,
+    protocol: SASProtocol.Https,
   };
   const sas = sharedKey
     ? generateBlobSASQueryParameters(params, sharedKey)
