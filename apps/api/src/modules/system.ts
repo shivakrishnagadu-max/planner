@@ -4,7 +4,8 @@ import { formatMoney, localDate } from '@lp/shared';
 import { route } from '../core/http';
 import { config, speechConfigured } from '../core/config';
 import { mintDevToken } from '../core/auth';
-import { notFound, unavailable } from '../core/errors';
+import { forbidden, notFound, unavailable } from '../core/errors';
+import { hasConsent } from '../core/consents';
 import { getPool } from '../core/db';
 
 route(
@@ -41,7 +42,10 @@ route(
   'speechToken',
   ['GET'],
   'speech/token',
-  async () => {
+  async (ctx) => {
+    if (!(await hasConsent(ctx.user.id, 'voice'))) {
+      throw forbidden('Voice consent is off. Turn on Voice dictation in Settings > Privacy choices to use voice.');
+    }
     if (!speechConfigured()) throw unavailable('Azure AI Speech is not configured');
     if (cached && Date.now() - cached.at < 8 * 60_000) return { data: { token: cached.token, region: config.speech.region } };
     let res: Response;

@@ -5,8 +5,8 @@ import { LogIn, ShieldCheck, UserPlus } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { Button, Field, Input, ErrorNote } from '@/components/ui';
 import { ThemeArt } from '@/themes/ThemeArt';
-import { LEGAL_VERSION, type ThemeId } from '@lp/shared';
-import { LegalAgreementCheckbox } from './LegalAgreement';
+import { LEGAL_VERSION, type ConsentChoices, type ThemeId } from '@lp/shared';
+import { ConsentCheckboxes, LegalAgreementCheckbox, rememberPendingConsents } from './LegalAgreement';
 
 export function SignInPage() {
   const { signIn, signUp, signInWithProvider, mode, resetPassword } = useAuth();
@@ -18,6 +18,7 @@ export function SignInPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [agreed, setAgreed] = useState(false);
+  const [consents, setConsents] = useState<ConsentChoices>({});
   const theme = (document.documentElement.dataset.theme ?? 'balloons') as ThemeId;
 
   const rememberAgreement = () => {
@@ -26,6 +27,7 @@ export function SignInPage() {
     } catch {
       /* the post-sign-in gate will ask again */
     }
+    rememberPendingConsents(consents);
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -72,6 +74,7 @@ export function SignInPage() {
             </p>
           )}
           <LegalAgreementCheckbox checked={agreed} onChange={setAgreed} />
+          <ConsentCheckboxes choices={consents} onChange={setConsents} />
           {!agreed && <p className="text-xs text-muted">Tick the box to create an account or continue with Google. Existing users can sign in and will be asked once inside.</p>}
           <ErrorNote error={error} />
           <Button type="submit" size="lg" variant="gradient" loading={busy === 'signin'} disabled={busy !== null || (mode === 'dev' && !agreed)}>

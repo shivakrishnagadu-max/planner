@@ -1,5 +1,6 @@
 /** Shapes returned by the API (camelCase, ISO-8601 UTC timestamps). */
 import type { DashboardLayout, Priority, ThemeId } from './schemas';
+import type { ConsentRecord } from './consent';
 
 export interface UserProfile {
   id: string;
@@ -57,6 +58,7 @@ export interface Me {
   profile: UserProfile;
   preferences: Preferences;
   capabilities: { ai: boolean; speech: 'azure' | 'browser'; storage: boolean };
+  consents: ConsentRecord[];
 }
 
 export interface PhotoRef {

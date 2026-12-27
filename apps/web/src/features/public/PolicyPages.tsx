@@ -355,7 +355,7 @@ export function PrivacyPage() {
             "Reminder preferences, including a mobile number and opt-in choices if you enable WhatsApp reminders when that feature launches.",
             "Device, diagnostic and usage information needed to operate and secure the service, such as browser or device type, timestamps, error logs and feature-usage records.",
             "Support messages and contact details you send us.",
-            "Legal acceptance records: the Terms/Privacy version you accepted and the date and time of acceptance.",
+            "Legal acceptance and consent records: the Terms/Privacy version you accepted, each optional consent choice, its version, source and grant/withdrawal times.",
             "Links you save to try, including the URL, title, thumbnail and your notes. To create a preview, Dayvune may request public preview information from the linked site or its oEmbed provider.",
             "Payment status information from Razorpay, such as plan, amount, order ID, payment ID, payment status and expiry date. Dayvune does not receive or store your full card number, UPI PIN, net-banking credentials or other payment credentials; those are handled by Razorpay and your payment provider.",
           ]}
@@ -366,7 +366,7 @@ export function PrivacyPage() {
           items={[
             "To provide, secure, maintain and improve Dayvune and your account.",
             "To show your plans, records, summaries and Daily Auto Diary generated from your own records.",
-            "To process AI assistant, Plan My Day and voice requests when you choose to use those features.",
+            "To process AI assistant, Plan My Day, AI diary and voice requests only when you have granted the separate consent for that purpose.",
             "To activate and manage paid plans, prevent duplicate or fraudulent payments, and handle refunds.",
             "To send service messages you request or that are necessary for your account, such as sign-in, payment, renewal, security and reminder messages.",
             "To diagnose errors, prevent abuse, and understand aggregate feature usage so the service can be improved. We do not sell your personal information or planner content, and we do not use your journal or planner content for advertising.",
@@ -383,7 +383,8 @@ export function PrivacyPage() {
             "Microsoft Entra External ID for account sign-in and identity management.",
             "Google for sign-in, only if you choose Continue with Google.",
             "Razorpay for payment processing, receipts and refunds.",
-            "Azure OpenAI and Azure Speech when you use AI assistant, Plan My Day or voice features, to process the request you submit.",
+            "Azure OpenAI when you grant AI assistant or AI diary consent, and Azure Speech when you grant voice consent, to process the request you submit.",
+            "Your browser vendor (for example Google, Microsoft or Apple, depending on your browser) if browser speech recognition is used for voice dictation; audio may be sent to that vendor for processing. Voice dictation only runs if you grant voice consent.",
             "Meta WhatsApp Business Platform when you opt in to WhatsApp reminders, to deliver those reminders to the mobile number you provide.",
             "Resend, when transactional plan emails are enabled, to send payment, renewal and expiry emails to your account email.",
             "Google Fonts, to load the fonts used by the website; this may send your IP address and browser information to Google.",
@@ -417,7 +418,21 @@ export function PrivacyPage() {
           again.
         </p>
       </Section>
-      <Section title="6. Retention, export and deletion">
+      <Section title="6. Optional consent choices">
+        <p>
+          Optional processing is off unless you separately turn it on. At sign-up and in
+          Settings &gt; Privacy choices you can separately grant or withdraw consent for:
+          AI assistant, Plan My Day and food estimates (Azure OpenAI); AI Auto Diary and
+          diary summaries including the nightly job (Azure OpenAI); voice dictation
+          (Azure Speech or your browser vendor); WhatsApp reminders (Meta, when launched
+          and after you provide a mobile number); product analytics; and marketing
+          messages. Withdrawing consent stops that optional processing going forward and
+          does not affect processing already done. We record each choice, its version,
+          source and time as consent evidence. Essential account, payment, security and
+          service processing is separate and continues as described in this policy.
+        </p>
+      </Section>
+      <Section title="7. Retention, export and deletion">
         <p>
           We keep your account and planner content while your account is
           active so the service works for you. Data export and full account
@@ -430,7 +445,7 @@ export function PrivacyPage() {
           purposes.
         </p>
       </Section>
-      <Section title="7. Your choices and rights">
+      <Section title="8. Your choices and rights">
         <p>
           You can access and correct much of your information in Dayvune,
           export your data, delete your account, and withdraw reminder
@@ -446,7 +461,7 @@ export function PrivacyPage() {
           longer provide some or all of Dayvune to you.
         </p>
       </Section>
-      <Section title="8. Security and incidents">
+      <Section title="9. Security and incidents">
         <p>
           Dayvune uses authenticated access through Microsoft Entra External
           ID and, if you choose it, Google sign-in, together with per-user
@@ -468,7 +483,7 @@ export function PrivacyPage() {
           consequences, measures taken and steps users can take.
         </p>
       </Section>
-      <Section title="9. Children">
+      <Section title="10. Children">
         <p>
           Dayvune is intended for users aged 18 and over, or younger users
           with parent or legal-guardian consent and supervision. If you
@@ -478,7 +493,7 @@ export function PrivacyPage() {
           information for targeted advertising.
         </p>
       </Section>
-      <Section title="10. Changes to this policy">
+      <Section title="11. Changes to this policy">
         <p>
           We may update this policy as the service changes. Material changes
           will be notified through the service, by email, or by updating the

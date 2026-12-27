@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { formatMoney, localTime, type DailySummary, type DayStats, type DiaryDay, type DiaryEntry, type TimelineItem } from '@lp/shared';
 import { api } from '@/lib/api';
 import { fmtDate, fmtDateTime, fmtDuration, fmtTime, useTimeZone, useToday } from '@/lib/dates';
-import { useInvalidate, qk } from '@/hooks/useMe';
+import { useInvalidate, useMe, qk } from '@/hooks/useMe';
 import { Badge, Button, Card, CardHeader, ErrorNote, Input, Skeleton, Textarea } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { ENTRY_KINDS, MOOD_EMOJI, MOOD_LABEL, SOURCE_META, entryKindMeta, type EntryKind } from './diaryMeta';
@@ -451,6 +451,8 @@ const Composer = forwardRef<JournalHandle, { date: string; entries: DiaryEntry[]
     },
   }));
   const speech = useSpeech((text) => setContent((c) => (c ? `${c.trimEnd()} ${text}` : text.charAt(0).toUpperCase() + text.slice(1))));
+  const me = useMe();
+  const voiceConsent = me.data?.consents?.find((c) => c.purpose === 'voice')?.granted ?? false;
 
   useEffect(() => {
     if (kind !== 'voice_note' && speech.listening) speech.stop();
@@ -497,7 +499,7 @@ const Composer = forwardRef<JournalHandle, { date: string; entries: DiaryEntry[]
           className="min-h-32 bg-surface pr-14 font-display text-[16px] leading-relaxed"
           aria-label={`Diary entry. ${prompt}`}
         />
-        {kind === 'voice_note' && speech.supported && (
+        {kind === 'voice_note' && speech.supported && voiceConsent && (
           <button
             type="button"
             onClick={() => (speech.listening ? speech.stop() : speech.start())}
@@ -514,9 +516,11 @@ const Composer = forwardRef<JournalHandle, { date: string; entries: DiaryEntry[]
       </div>
       {kind === 'voice_note' && (
         <p className={cn('mt-2 text-xs', speech.error ? 'text-danger' : 'text-muted')} role={speech.error ? 'alert' : undefined}>
-          {!speech.supported
+          {!voiceConsent ? (
+            <>Voice consent is off. Turn on Voice dictation in <Link className="font-semibold underline" to="/settings">Settings &gt; Privacy choices</Link> to dictate. Browser speech may send audio to your browser vendor for processing.</>
+          ) : !speech.supported
             ? "Voice dictation isn't supported in this browser — you can type your note instead (or use your keyboard's dictation)."
-            : speech.error ?? (speech.listening ? '🎙️ Listening… speak naturally, tap the mic to stop.' : 'Tap the mic to dictate. Your audio is processed by your browser.')}
+            : speech.error ?? (speech.listening ? '🎙️ Listening… speak naturally, tap the mic to stop.' : 'Tap the mic to dictate. Your audio may be processed by your browser vendor.')}
         </p>
       )}
       <div className="mt-3 flex justify-end">

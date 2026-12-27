@@ -9,6 +9,8 @@ import { AzureOpenAI } from 'openai';
 import { DefaultAzureCredential, getBearerTokenProvider } from '@azure/identity';
 import { aiConfigured, config } from './config';
 import { completeAiUsage, failAiUsage, reserveAiUsage, type AiFeature } from './aiUsage';
+import { hasConsent } from './consents';
+import type { ConsentPurpose } from '@lp/shared';
 
 let client: AzureOpenAI | undefined;
 
@@ -35,8 +37,17 @@ export interface AiCallOptions {
   maxTokens?: number;
 }
 
+const FEATURE_CONSENT: Record<AiFeature, ConsentPurpose> = {
+  assistant: 'ai_assistant',
+  plan_my_day: 'ai_assistant',
+  food_estimate: 'ai_assistant',
+  diary_summary: 'ai_diary',
+};
+
 async function trackedChat(system: string, user: string, opts: AiCallOptions, json: boolean): Promise<string | null> {
   if (!aiConfigured()) return null;
+  // DPDP consent gate: no consent = no Azure OpenAI call and no usage reservation.
+  if (!(await hasConsent(opts.userId, FEATURE_CONSENT[opts.feature]))) return null;
   let reservation;
   try {
     reservation = await reserveAiUsage(opts.userId, opts.feature);

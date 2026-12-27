@@ -10,6 +10,7 @@ import { useAuth } from '@/lib/auth';
 import { Button, Card, CardHeader, Field, Input, Modal, PageHeader, Select, Switch } from '@/components/ui';
 import { BillingCard } from './BillingCard';
 import { AiUsageCard } from './AiUsageCard';
+import { PrivacyChoicesCard } from './PrivacyChoicesCard';
 
 const ZONES: string[] = (() => {
   try {
@@ -100,6 +101,7 @@ export default function SettingsPage() {
 
         <BillingCard />
         <AiUsageCard />
+        <PrivacyChoicesCard />
 
         <Card>
           <CardHeader title="Your day" icon={<Target className="h-4 w-4" />} />
