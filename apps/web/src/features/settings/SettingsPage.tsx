@@ -30,6 +30,7 @@ export default function SettingsPage() {
   const [tz, setTz] = useState('');
   const [perm, setPerm] = useState<NotificationPermission | 'unsupported'>('Notification' in window ? Notification.permission : 'unsupported');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [themesOpen, setThemesOpen] = useState(false);
   const [typed, setTyped] = useState('');
 
   useEffect(() => {
@@ -173,8 +174,13 @@ export default function SettingsPage() {
         </Card>
 
         <Card id="themes">
-          <CardHeader title="Theme" icon={<Palette className="h-4 w-4" />} subtitle="Switches instantly and is saved to your account" />
-          <ThemePicker />
+          <div className="flex items-start justify-between gap-3">
+            <CardHeader title="Theme" icon={<Palette className="h-4 w-4" />} subtitle="Switches instantly and is saved to your account" />
+            <button onClick={() => setThemesOpen((o) => !o)} aria-expanded={themesOpen} className="cursor-pointer rounded-full border border-border px-3 py-1.5 text-sm font-semibold hover:border-primary">
+              {themesOpen ? 'Hide themes' : 'Show themes'}
+            </button>
+          </div>
+          {themesOpen && <ThemePicker />}
         </Card>
 
         <Card>

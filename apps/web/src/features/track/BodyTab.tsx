@@ -612,7 +612,7 @@ function FoodLogCard({ day }: { day: BodyDay }) {
   const write = useBodyWrite(day.date);
   const [meal, setMeal] = useState<MealOfDay>(mealNow);
   const [adding, setAdding] = useState(false);
-  const [browsing, setBrowsing] = useState(day.foods.length === 0);
+  const [browsing, setBrowsing] = useState(false); // Common foods hidden by default; tap the chip to open
   const [managing, setManaging] = useState(false);
   const byMeal = useMemo(() => MEALS_OF_DAY.map((m) => ({ meal: m, logs: day.logs.filter((l) => l.meal === m) })), [day.logs]);
 

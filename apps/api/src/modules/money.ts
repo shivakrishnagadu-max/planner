@@ -96,6 +96,30 @@ export async function findDuplicateExpense(db: Db, description: string, amount: 
   );
 }
 
+/** Default Money tags, seeded the first time a user opens Money (editable/deletable after). */
+export const DEFAULT_EXPENSE_TAGS: { name: string; emoji: string; color: string }[] = [
+  { name: 'Food', emoji: '🍽️', color: '#F59E0B' },
+  { name: 'Groceries', emoji: '🛒', color: '#3B82F6' },
+  { name: 'Travel', emoji: '🚕', color: '#7C3AED' },
+  { name: 'Home', emoji: '🏠', color: '#22C55E' },
+  { name: 'Health', emoji: '💊', color: '#F43F5E' },
+  { name: 'Fun', emoji: '🎬', color: '#A855F7' },
+  { name: 'Bills', emoji: '💡', color: '#6366F1' },
+  { name: 'Shopping', emoji: '🛍️', color: '#F97316' },
+  { name: 'Learning', emoji: '📚', color: '#84CC16' },
+  { name: 'Gifts', emoji: '🎁', color: '#EC4899' },
+  { name: 'Work', emoji: '💼', color: '#64748B' },
+  { name: 'Other', emoji: '✨', color: '#94A3B8' },
+];
+
+export async function ensureDefaultTags(db: Db, userId: string): Promise<void> {
+  const existing = await db.one<{ n: number }>('SELECT count(*)::int AS n FROM expense_tags');
+  if (existing && existing.n > 0) return;
+  for (const t of DEFAULT_EXPENSE_TAGS) {
+    await db.query('INSERT INTO expense_tags (user_id, name, color, emoji) VALUES ($1,$2,$3,$4)', [userId, t.name, t.color, t.emoji]);
+  }
+}
+
 export async function listTags(db: Db): Promise<ExpenseTag[]> {
   return camelAll<ExpenseTag>(
     await db.query(
@@ -111,7 +135,12 @@ export async function getCurrency(db: Db): Promise<string | null> {
 }
 
 // ---------- tags ----------
-route('moneyTagsList', ['GET'], 'money/tags', async (ctx) => ({ data: await ctx.db(listTags) }));
+route('moneyTagsList', ['GET'], 'money/tags', async (ctx) => ({
+  data: await ctx.db(async (db) => {
+    await ensureDefaultTags(db, ctx.user.id);
+    return listTags(db);
+  }),
+}));
 
 route('moneyTagsCreate', ['POST'], 'money/tags', async (ctx) => {
   const input = await ctx.body(ExpenseTagInput);
