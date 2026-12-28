@@ -18,7 +18,10 @@ vi.mock('@/lib/api', () => ({
 describe('Upgrade tab', () => {
   it('is a signed-in navigation item alongside the main sections', () => {
     expect(UPGRADE_NAV).toMatchObject({ to: '/upgrade', label: 'Upgrade' });
-    expect(NAV.map((n) => n.to)).toEqual(['/today', '/plan', '/focus', '/track', '/money', '/journal']);
+    // Upgrade is in the main list itself, so the mobile drawer (which renders
+    // the same SidebarNav/NAV) cannot miss it; no `short`, so no bottom-bar tab.
+    expect(NAV.map((n) => n.to)).toEqual(['/today', '/plan', '/focus', '/track', '/money', '/journal', '/upgrade']);
+    expect(NAV.find((n) => n.to === '/upgrade')?.short).toBeUndefined();
   });
 
   it('shows the plan options with checkout buttons', async () => {

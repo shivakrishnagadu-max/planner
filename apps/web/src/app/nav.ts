@@ -8,7 +8,15 @@ export interface NavItem {
   short?: string;
 }
 
-/** Five sections. Old pages (calendar, tasks, habits, diary, …) live inside these. */
+/** Plan options + checkout for signed-in users; also in Settings (Your plan). Like Focus, sidebar/mobile menu only, not the bottom bar. */
+export const UPGRADE_NAV: NavItem = { to: '/upgrade', label: 'Upgrade', icon: Crown };
+
+/**
+ * Main sections, in sidebar/mobile-drawer order. Old pages (calendar, tasks,
+ * habits, diary, …) live inside these. Upgrade is part of this list itself —
+ * not appended by a caller — so every rendering of the main navigation
+ * (desktop sidebar and mobile drawer alike) always shows it.
+ */
 export const NAV: NavItem[] = [
   { to: '/today', label: 'Today', icon: Sun, short: 'Today' },
   { to: '/plan', label: 'Plan', icon: CalendarDays, short: 'Plan' },
@@ -17,10 +25,8 @@ export const NAV: NavItem[] = [
   { to: '/track', label: 'Track', icon: HeartPulse, short: 'Track' },
   { to: '/money', label: 'Money', icon: Wallet, short: 'Money' },
   { to: '/journal', label: 'Journal', icon: BookHeart, short: 'Journal' },
+  UPGRADE_NAV,
 ];
-
-/** Plan options + checkout for signed-in users; also in Settings (Your plan). Like Focus, sidebar/mobile menu only, not the bottom bar. */
-export const UPGRADE_NAV: NavItem = { to: '/upgrade', label: 'Upgrade', icon: Crown };
 
 export const SETTINGS_NAV: NavItem = { to: '/settings', label: 'Settings', icon: Settings };
 
