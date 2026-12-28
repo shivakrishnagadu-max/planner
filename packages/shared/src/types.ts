@@ -678,6 +678,13 @@ export interface CheckoutSession {
 }
 
 
+export interface AiUsageEventItem {
+  id: string;
+  feature: 'assistant' | 'plan_my_day' | 'food_estimate' | 'diary_summary';
+  status: 'pending' | 'success' | 'failure' | 'blocked';
+  createdAt: string;
+}
+
 export interface AiUsageSummary {
   plan: import('./billing').BillingPlanId;
   monthStart: string;
@@ -692,4 +699,5 @@ export interface AiUsageSummary {
   remainingRequests: number;
   remainingCostPaise: number;
   limitReached: boolean;
+  events: AiUsageEventItem[];
 }
