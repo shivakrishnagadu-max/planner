@@ -300,6 +300,15 @@ describe.skipIf(!up)('API integration', () => {
     expect(water.body.data.kind).toBe('done');
     const ambiguous = await alice('POST', '/assistant/command', { text: 'Remind me to call mom at 9' });
     expect(ambiguous.body.data.kind).toBe('clarify');
+    // Several kinds of request at once: the clear ones are offered, the unclear one is named, nothing is lost.
+    const mixed = (await alice('POST', '/assistant/command', { text: 'Remind me to water the plants at 6 PM and I spent 45 on chalk and add a task to sort the shelf and remind me to ring Ravi' })).body.data;
+    expect(mixed.kind).toBe('confirm');
+    expect(mixed.items.map((i: any) => i.fields[0].value).join('|')).toMatch(/water the plants.*chalk.*sort the shelf/i);
+    expect(mixed.items).toHaveLength(3);
+    expect(mixed.warnings.join(' ')).toMatch(/ring Ravi.*What time/);
+    const savedAll = (await alice('POST', '/assistant/confirm', { actionToken: mixed.actionToken })).body.data;
+    expect(savedAll.kind).toBe('done');
+    expect(savedAll.message).toContain('Saved 3 items');
     const cmd = await alice('POST', '/assistant/command', { text: 'Remind me to take my vitamin at 9 PM' });
     expect(cmd.body.data.kind).toBe('confirm');
     const ok = await alice('POST', '/assistant/confirm', { actionToken: cmd.body.data.actionToken });

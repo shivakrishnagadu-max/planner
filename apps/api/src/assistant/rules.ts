@@ -21,10 +21,12 @@ function cleanTitle(original: string, remove: string[]): string {
     .replace(/\bo'?clock\b/gi, ' ')
     // Collapse a word repeated by the clause removal: "train train ticket" -> "train ticket"
     .replace(/\b(\w+)(\s+\1\b)+/gi, '$1')
-    .replace(/\b(at|on|for|by|every|this|next|the)\s*$/i, '')
+    .replace(/(?:\s*\b(?:at|on|for|by|every|this|next|the|so)\b)+\s*$/i, '')
     .replace(/\s+(at|on|for|by)\s+(?=\s|$)/gi, ' ')
     .replace(/\s{2,}/g, ' ')
     .replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, '')
+    // "every day at 8 AM to take vitamins" leaves "at to take vitamins"
+    .replace(/^(?:(?:at|on|by|for)\s+)*to\s+/i, '')
     .trim();
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
 }
@@ -81,6 +83,8 @@ const EXPENSE_PATTERNS: { re: RegExp; amount: number; what: number }[] = [
 /** One spending statement → log_expense (or a clarifying question), else null. */
 export function parseExpense(text: string, ctx: ParseContext): Intent | null {
   const s = text.toLowerCase();
+  // "Add to my diary that I spent 200 on lunch with Sam" is a diary entry.
+  if (/^\s*(?:please\s+)?(?:(?:add|write|note|put|save)\s+(?:this\s+)?(?:to|in|into)\s+(?:my\s+)?(?:\w+'?s\s+)?(?:diary|journal)|dear diary)\b/.test(s)) return null;
   if (/\bremind|\b(need|have|got|want) to\b|\btomorrow\b|\bnext (week|month)\b/.test(s)) return null;
   // Past tense only: "pay rent" is a to-do or reminder, "paid rent" is spending.
   if (!/\b(spent|paid|gave|bought|expense|cost|costs|came to)\b/.test(s)) return null;
@@ -169,6 +173,7 @@ function splitOnAnd(part: string): string[] {
 /** "learn AI, play with my kid and then sleep for some time and work on the planner" → 4 segments. */
 export function splitTaskList(list: string): string[] {
   return list
+    .replace(/\s+(?:and\s+)?i\s+(?:also\s+)?(?:have|need|want)\s+to\s+/gi, ', ')
     .split(/\s*(?:[,;]|\.\s+|\band\s+then\b|\bthen\b|\bafter\s+that\b|\bafterwards\b|\balso\b|\bplus\b)\s*/i)
     .flatMap(splitOnAnd)
     .flatMap(splitByVerbs)
@@ -218,11 +223,106 @@ export interface ParsedCommands {
   planDate?: string;
 }
 
+// ---------- different requests in one message ----------
+type ClauseKind = 'reminder' | 'event' | 'todo' | 'task' | 'expense' | 'diary' | 'other';
+const DAY_LEAD = String.raw`(?:(?:today|tonight|tomorrow|yesterday|day after tomorrow|last night|(?:on|next|this)\s+\w+)\s*,?\s+)?`;
+const DAY_ONLY = /^\s*(?:(?:and|then|please)\s+)*(?:today|tonight|tomorrow|yesterday|day after tomorrow|last night|(?:on|next|this)\s+\w+)?\s*,?\s*$/i;
+const POLITE = String.raw`(?:please\s+|(?:can|could)\s+you\s+(?:please\s+)?)?`;
+/** Phrases that open a new request. The same words in the middle of a request ("call mom and Ravi") don't match. */
+const OPENERS: { kind: ClauseKind; re: string; /** Clear enough to split on without "and" or a comma. */ strong?: boolean }[] = [
+  { kind: 'reminder', re: String.raw`remind me (?:to|about|that|at|in|on|every|tomorrow|today|tonight)\b|set (?:a|an)\s+reminder\b|create (?:a|an)\s+reminder\b`, strong: true },
+  { kind: 'task', re: String.raw`(?:add|create) (?:a |an |another )?(?:new )?task\b`, strong: true },
+  { kind: 'event', re: String.raw`(?:schedule|add|create|book) (?:a |an |another )?(?:new )?(?:meeting|appointment|event)\b`, strong: true },
+  { kind: 'diary', re: String.raw`(?:add|write|note|put|save)\s+(?:this\s+)?(?:to|in|into)\s+(?:my\s+)?(?:(?:today|yesterday)'?s\s+)?(?:diary|journal)\b|(?:dear diary|i(?:'m| am) grateful)\b`, strong: true },
+  { kind: 'expense', re: String.raw`i (?:also )?(?:spent|paid|bought)\b`, strong: true },
+  { kind: 'expense', re: String.raw`(?:spent|paid|bought)\b` },
+  { kind: 'other', re: String.raw`i (?:also )?(?:drank|ate|slept)\b`, strong: true },
+  { kind: 'other', re: String.raw`(?:i (?:also )?had|drank|ate|slept)\b|log (?:my )?(?:food|meal|breakfast|lunch|dinner|snack|\d)` },
+  { kind: 'todo', re: String.raw`i (?:also )?(?:need|have|want) to\b` },
+  { kind: 'other', re: String.raw`(?:shrink|how much|what (?:did|do|are|is)|show me)\b` },
+];
+const FUTURE = new Set<ClauseKind>(['reminder', 'event', 'todo', 'task']);
+/** After these the opener belongs to the same sentence: "the money I spent", "so remind me", "if I need to". */
+const JOINING = /\b(?:so|that|which|when|while|if|because|what|where|how|much|many|who|the|before|after|until|as|money|amount|all|everything|to)\s*$/i;
+
+/** Cut a spoken paragraph where a new kind of request starts. Returns the original text, in order. */
+export function splitRequests(text: string): { kind: ClauseKind; text: string }[] {
+  const cuts: { at: number; from: number; kind: ClauseKind }[] = [];
+  for (const o of OPENERS) {
+    const start = new RegExp(`^\\s*${DAY_LEAD}${POLITE}(?:${o.re})`, 'i').exec(text);
+    if (start) cuts.push({ at: 0, from: 0, kind: o.kind });
+    const linked = new RegExp(`(?:\\s*[,;.!?\\n]+\\s*(?:(?:and|then|also|plus)\\s+)*|\\s+(?:(?:and|then|also|plus|after that)\\s+)+)(${DAY_LEAD}${POLITE}(?:${o.re}))`, 'gi');
+    for (const m of text.matchAll(linked)) cuts.push({ at: m.index, from: m.index + m[0].length - m[1]!.length, kind: o.kind });
+    if (!o.strong) continue;
+    for (const m of text.matchAll(new RegExp(`\\s+(${POLITE}(?:${o.re}))`, 'gi')))
+      if (!JOINING.test(text.slice(0, m.index))) cuts.push({ at: m.index, from: m.index + m[0].length - m[1]!.length, kind: o.kind });
+  }
+  cuts.sort((a, b) => a.at - b.at || a.from - b.from);
+  const out: { kind: ClauseKind; text: string }[] = [];
+  let kind: ClauseKind = 'other';
+  let from = 0;
+  const close = (to: number) => {
+    const t = text.slice(from, to).trim();
+    if (t) out.push({ kind, text: t });
+  };
+  for (const c of cuts) {
+    if (c.from === 0) {
+      kind = c.kind;
+      continue;
+    }
+    if (c.at < from) continue; // the same opener found twice
+    // "Tomorrow remind me …": the day belongs to what follows it.
+    if (DAY_ONLY.test(text.slice(from, c.at))) {
+      kind = c.kind;
+      continue;
+    }
+    // A diary entry runs on; only an explicit command ends it.
+    if (kind === 'diary' && !['reminder', 'task', 'event'].includes(c.kind)) continue;
+    // "I need to … and I need to …" is one to-do list and shares its day.
+    if (kind === c.kind && kind === 'todo') continue;
+    close(c.at);
+    kind = c.kind;
+    from = c.from;
+  }
+  close(text.length);
+  return out;
+}
+
 /**
- * Entry point. Recognises messages that list several to-dos (optionally ending in "plan it") and
- * returns one create_task per item; everything else goes through the single-intent parser.
+ * Entry point. A message can hold several different requests ("remind me to … and I spent … and add
+ * a task …"): each is read on its own, so none of them swallows the rest.
  */
 export function parseCommands(input: string, ctx: ParseContext): ParsedCommands {
+  const text = input.trim();
+  if (extractUrl(text) || parseHabit(text, ctx)) return parseRequest(text, ctx);
+  const parts = splitRequests(text);
+  if (parts.length < 2) return parseRequest(text, ctx);
+
+  // "Tomorrow remind me to X and remind me to Y": the opening day covers both.
+  const lead = parts[0]!.text.toLowerCase().match(/^(today|tonight|tomorrow|day after tomorrow|yesterday|last night)\b/)?.[1];
+  const leadIsPast = lead === 'yesterday' || lead === 'last night';
+  const intents: Intent[] = [];
+  let planDate: string | undefined;
+  for (const [i, part] of parts.entries()) {
+    const shares = lead && i > 0 && (leadIsPast ? part.kind === 'expense' : FUTURE.has(part.kind)) && !findDate(part.text.toLowerCase(), ctx, leadIsPast ? 'past' : 'future');
+    const r = parseRequest(shares ? `${lead} ${part.text}` : part.text, ctx);
+    planDate ??= r.planDate;
+    const said = part.text.length > 80 ? `${part.text.slice(0, 79)}…` : part.text;
+    for (const x of r.intents) {
+      // Say which part needs an answer; the others are still understood.
+      if (x.intent === 'clarify') intents.push({ intent: 'clarify', question: `“${said}”: ${x.question}`.slice(0, 300) });
+      else if (x.intent === 'unknown') intents.push({ intent: 'clarify', question: `I didn’t understand “${said}”.` });
+      else intents.push(x);
+    }
+  }
+  return { intents, ...(planDate ? { planDate } : {}) };
+}
+
+/**
+ * One kind of request. Recognises messages that list several to-dos (optionally ending in "plan it") and
+ * returns one create_task per item; everything else goes through the single-intent parser.
+ */
+function parseRequest(input: string, ctx: ParseContext): ParsedCommands {
   const text = input.trim();
   const s = text.toLowerCase().replace(/[’']/g, "'");
   const single = (): ParsedCommands => ({ intents: [parseCommand(text, ctx)] });

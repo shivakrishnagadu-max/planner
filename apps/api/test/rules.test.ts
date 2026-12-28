@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { localDate, localTime } from '@lp/shared';
 import { parseCommand, parseCommands } from '../src/assistant/rules';
+import { readAiIntents } from '../src/assistant/intents';
 
 const tz = 'Asia/Kolkata';
 // Thursday 17 Dec 2026, 10:00 IST
@@ -157,6 +158,48 @@ describe('multi-task messages', () => {
     const r = pm('tomorrow I have to finish the report, plan it');
     expect(titles('tomorrow I have to finish the report, plan it')).toEqual(['Finish the report']);
     expect(r.planDate).toBe('2026-12-18');
+  });
+});
+
+describe('different requests in one message', () => {
+  const all = (t: string) => parseCommands(t, { now, timeZone: tz }).intents;
+  const brief = (t: string) => all(t).map((i) => `${i.intent}:${'title' in i ? i.title : 'description' in i ? i.description : 'amountMl' in i ? i.amountMl : 'question' in i ? i.question : ''}`);
+
+  it('understands every part, with or without punctuation', () => {
+    const want = ['create_reminder:Call mom', 'log_expense:Groceries', 'create_task:Finish the report'];
+    expect(brief('Remind me to call mom at 6 PM and I spent 250 on groceries and add a task to finish the report tomorrow')).toEqual(want);
+    expect(brief('remind me to call mom at 6 pm I spent 250 on groceries add a task to finish the report tomorrow')).toEqual(want);
+    expect(brief('Remind me to call mom. At 6 PM. I spent 250 on groceries. Add a task to finish the report tomorrow.')).toEqual(want);
+    expect(all('I ate 2 chapatis for lunch then I drank 250 ml water and I slept at 11 PM and woke up at 7 AM').map((i) => i.intent)).toEqual(['log_food', 'log_water', 'log_sleep']);
+  });
+
+  it('keeps each time and day with its own part', () => {
+    const at = (i: ReturnType<typeof all>[number]) => (i.intent === 'create_reminder' ? `${localDate(new Date(i.at), tz)} ${localTime(new Date(i.at), tz)}` : i.intent);
+    expect(all('Remind me to take my tablet at 11 PM and remind me to pay the rent tomorrow at 10 AM').map(at)).toEqual(['2026-12-17 23:00', '2026-12-18 10:00']);
+    expect(all('Tomorrow remind me to call mom at 5 PM and remind me to pay the rent at 6 PM').map(at)).toEqual(['2026-12-18 17:00', '2026-12-18 18:00']);
+  });
+
+  it('names the unclear part and keeps the clear ones', () => {
+    expect(brief('Remind me to call Ravi and I spent 90 on tea')).toEqual(['clarify:“Remind me to call Ravi”: What time should I remind you?', 'log_expense:Tea']);
+  });
+
+  it('does not cut a single request in half', () => {
+    expect(brief('Remind me to call Sam and Priya at 11 PM')).toEqual(['create_reminder:Call Sam and Priya']);
+    expect(brief('Remind me to tell Sam that I paid the rent at 11 PM')).toEqual(['create_reminder:Tell Sam that I paid the rent']);
+    expect(brief('Remind me to check how much I spent at 11 PM')).toEqual(['create_reminder:Check how much I spent']);
+    expect(brief('I need to call the bank tomorrow so remind me at 9 AM')).toEqual(['create_reminder:Call the bank']);
+    expect(all('Add to my diary that I met Sam and spent 200 on lunch and felt great')).toMatchObject([{ intent: 'add_diary_entry', content: 'I met Sam and spent 200 on lunch and felt great' }]);
+    expect(brief('I need to buy milk and I need to call mom')).toEqual(['create_task:Buy milk', 'create_task:Call mom']);
+  });
+});
+
+describe('reading the AI answer', () => {
+  const water = { intent: 'log_water', amountMl: 250 };
+  it('keeps the valid items when one is malformed, and says one is missing', () => {
+    expect(readAiIntents({ intents: [water, { intent: 'create_reminder', title: 'Call mom', at: 'six' }] })).toMatchObject([water, { intent: 'clarify' }]);
+    expect(readAiIntents(water)).toEqual([water]);
+    expect(readAiIntents({ intents: [{ intent: 'unknown' }] })).toEqual([]);
+    expect(readAiIntents(null)).toEqual([]);
   });
 });
 

@@ -53,7 +53,7 @@ import { config } from '../core/config';
 import { badRequest, conflict } from '../core/errors';
 import { aiConfigured, chatJson } from '../core/ai';
 import { validateAiTextOutput } from '../core/aiGuardrails';
-import { Intent, AUTO_EXECUTE, WRITE_INTENTS } from './intents';
+import { Intent, AUTO_EXECUTE, WRITE_INTENTS, readAiIntents } from './intents';
 import { parseCommands } from './rules';
 import { computeNextFire, createReminder, findDuplicateReminder } from '../modules/reminders';
 import { createTask, findDuplicateTask, pendingTasks, shrinkTask, trackRollover } from '../modules/tasks';
@@ -129,9 +129,10 @@ Allowed intents (exact field names):
 - {"intent":"unknown"}
 RRULE is an RFC 5545 rule body without DTSTART, e.g. "FREQ=DAILY", "FREQ=WEEKLY;BYDAY=SU", "FREQ=HOURLY;INTERVAL=2", "FREQ=YEARLY".
 Birthdays/anniversaries without a time: use 09:00 and FREQ=YEARLY. "Glasses" or "cups" of water are ambiguous → clarify.
-Titles are short and do not include the date/time words. Respond with JSON only.`;
-
-const AiIntents = z.object({ intents: z.array(Intent).min(1).max(MAX_BATCH) });
+Titles are short and do not include the date/time words.
+The request is often dictated: expect missing punctuation, filler words and run-on sentences that mix different kinds of requests.
+Cover every request in it and never drop one. If one part is unclear, still return the clear ones, plus a clarify that names the unclear part.
+Respond with JSON only.`;
 
 interface Extracted {
   intents: Intent[];
@@ -143,7 +144,7 @@ interface Extracted {
 function splitPlan(intents: Intent[]): { intents: Intent[]; planDate?: string } {
   const plan = intents.find((i) => i.intent === 'plan_day');
   const rest = intents.filter((i) => i.intent !== 'plan_day');
-  if (plan && plan.intent === 'plan_day' && rest.length && rest.every((i) => WRITE_INTENTS.has(i.intent))) return { intents: rest, planDate: plan.date };
+  if (plan && plan.intent === 'plan_day' && rest.some((i) => WRITE_INTENTS.has(i.intent))) return { intents: rest, planDate: plan.date };
   return { intents };
 }
 
@@ -151,10 +152,8 @@ async function extractIntents(userId: string, text: string, now: Date, tz: strin
   if (aiConfigured()) {
     const nowLocal = `${localDate(now, tz)}T${localTime(now, tz)} (${new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'long' }).format(now)})`;
     const raw = await chatJson(AI_SYSTEM(nowLocal, tz), text, { userId, feature: 'assistant', maxTokens: 1200 });
-    const many = AiIntents.safeParse(raw);
-    if (many.success) return { ...splitPlan(many.data.intents), parser: 'ai' };
-    const one = Intent.safeParse(raw); // tolerate a bare single intent
-    if (one.success) return { intents: [one.data], parser: 'ai' };
+    const intents = readAiIntents(raw);
+    if (intents.length) return { ...splitPlan(intents), parser: 'ai' };
   }
   return { ...parseCommands(text, { now, timeZone: tz }), parser: 'rules' };
 }
@@ -570,12 +569,12 @@ async function answer(db: Db, userId: string, tz: string, intent: Intent): Promi
   }
 }
 
-const CommandBody = AssistantCommandInput.extend({ context: z.string().trim().max(1000).optional() });
+const CommandBody = AssistantCommandInput.extend({ context: z.string().trim().max(2000).optional() });
 
 const intentTitle = (i: Intent) => (i.intent === 'create_habit' ? i.name.toLowerCase() : i.intent === 'shrink_task' ? (i.taskId ?? i.task) : 'title' in i && i.title ? i.title.trim().toLowerCase() : i.intent === 'save_idea' && i.url ? i.url : null);
 
 /** Several writes from one message: preview each (with duplicate checks), one signed token for all. */
-async function confirmBatch(db: Db, userId: string, tz: string, writes: Intent[], planDate: string | undefined, parser: 'ai' | 'rules'): Promise<AssistantResponse> {
+async function confirmBatch(db: Db, userId: string, tz: string, writes: Intent[], planDate: string | undefined, parser: 'ai' | 'rules', leftOver: string[]): Promise<AssistantResponse> {
   // The same item said twice in one message is saved once.
   const seen = new Set<string>();
   const unique = writes.filter((i) => {
@@ -585,6 +584,10 @@ async function confirmBatch(db: Db, userId: string, tz: string, writes: Intent[]
     seen.add(key);
     return true;
   });
+  if (unique.length > MAX_BATCH) {
+    leftOver.push(`I can save ${MAX_BATCH} things at a time. Please say the last ${unique.length - MAX_BATCH} again after this.`);
+    unique.length = MAX_BATCH;
+  }
   const items: NonNullable<AssistantResponse['items']> = [];
   for (const i of unique) {
     const p = await preview(db, i, tz);
@@ -598,7 +601,7 @@ async function confirmBatch(db: Db, userId: string, tz: string, writes: Intent[]
     kind: 'confirm',
     message: `I found ${what}. Untick anything you don't want, then confirm.${plan}`,
     items,
-    warnings: [],
+    warnings: leftOver,
     actionToken: token,
     parser,
   };
@@ -619,12 +622,15 @@ route(
     const res = await ctx.db(async (db): Promise<AssistantResponse> => {
       const intents: Intent[] = [];
       for (const i of extracted.intents) intents.push(await resolveShrink(db, i));
-      // A follow-up question anywhere in the list wins: never save half of an ambiguous request.
       const clarify = intents.find((i) => i.intent === 'clarify');
       const writes = intents.filter((i) => WRITE_INTENTS.has(i.intent));
-      const isBatch = !clarify && (writes.length > 1 || (writes.length === 1 && !!planDate));
+      // Offer everything that was clear, and say plainly what is not included. Nothing is saved until they confirm.
+      const leftOver = writes.length
+        ? intents.flatMap((i) => (i.intent === 'clarify' ? [`Not included yet. ${i.question}`] : WRITE_INTENTS.has(i.intent) ? [] : ['You also asked me something. Please ask that on its own.']))
+        : [];
+      const isBatch = writes.length > 1 || (writes.length === 1 && (!!planDate || leftOver.length > 0));
       const intent: Intent = clarify ?? (writes.length === 1 ? writes[0]! : intents[0]!);
-      if (isBatch) return confirmBatch(db, ctx.user.id, tz, writes, planDate, parser);
+      if (isBatch) return confirmBatch(db, ctx.user.id, tz, writes, planDate, parser, [...new Set(leftOver)]);
       if (intent.intent === 'clarify') return { kind: 'clarify', message: intent.question, parser, ...(extracted.intents.includes(intent) ? { data: { context: text } } : {}) };
       if (intent.intent === 'unknown')
         return {

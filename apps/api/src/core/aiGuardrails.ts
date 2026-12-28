@@ -16,7 +16,7 @@
 import type { AiFeature } from '@lp/shared';
 
 export const AI_INPUT_LIMITS: Record<AiFeature, number> = {
-  assistant: 2_500,
+  assistant: 4_100, // a long dictated command (2,000) plus the one it follows up on
   plan_my_day: 30_000,
   food_estimate: 2_000,
   diary_summary: 40_000,

@@ -63,6 +63,21 @@ export const Intent = z.discriminatedUnion('intent', [
 ]);
 export type Intent = z.infer<typeof Intent>;
 
+/** Keep every intent that is valid: one malformed item must not throw away the rest of what was said. */
+export function readAiIntents(raw: unknown): Intent[] {
+  const list = (raw as { intents?: unknown } | null)?.intents;
+  const items = Array.isArray(list) ? list : raw ? [raw] : []; // tolerate a bare single intent
+  const intents: Intent[] = [];
+  let lost = false;
+  for (const item of items) {
+    const r = Intent.safeParse(item);
+    if (r.success && r.data.intent !== 'unknown') intents.push(r.data);
+    else lost = true;
+  }
+  if (intents.length && lost) intents.push({ intent: 'clarify', question: 'I couldn’t work out one part of that. Please say that part again.' });
+  return intents;
+}
+
 export const WRITE_INTENTS = new Set(['create_reminder', 'create_event', 'create_task', 'log_water', 'log_food', 'log_sleep', 'add_diary_entry', 'log_expense', 'save_idea', 'create_habit', 'shrink_task']);
 /** Low-risk writes executed immediately (they are shown in the reply and easy to undo). */
 export const AUTO_EXECUTE = new Set(['log_water', 'add_diary_entry']);
