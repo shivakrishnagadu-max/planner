@@ -4,7 +4,14 @@
     "applicationInsights": {
       "samplingSettings": { "isEnabled": true, "excludedTypes": "Request;Exception" }
     },
-    "logLevel": { "default": "Information", "Host.Results": "Information", "Function": "Information" }
+    "logLevel": {
+      "default": "Warning",
+      "Host.Results": "Information",
+      "Host.Aggregator": "Information",
+      "Function": "Information",
+      "Azure.Core": "Warning",
+      "Azure.Storage": "Warning"
+    }
   },
   "extensionBundle": {
     "id": "Microsoft.Azure.Functions.ExtensionBundle",
