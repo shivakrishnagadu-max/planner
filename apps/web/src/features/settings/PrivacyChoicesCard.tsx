@@ -79,10 +79,7 @@ export function PrivacyChoicesCard({ embedded = false }: { embedded?: boolean } 
       </div>
       <p className="mt-4 text-xs leading-5 text-muted">
         Accepting the Terms at sign-up turns all of these choices on; turning one off here
-        withdraws that consent. Product analytics and marketing messages are always on
-        under the Terms of Service and cannot be turned off here. Essential account,
-        payment, security and service processing
-        continues as described in the Privacy Policy.
+        withdraws that consent.
       </p>
     </>
   );
