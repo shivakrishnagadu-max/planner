@@ -3,7 +3,7 @@
 > Prepared 2026-12-27 for review by a qualified Indian lawyer (and accountant where
 > noted). Facts below are Shiva/Muse working context — lawyer to verify. This pack
 > does not publish operator address/phone; disclosure is itself Decision 1.
-> Public contact today: contact@dayvune.com. Legal/consent version: 2026-12-28.
+> Public contact today: contact@dayvune.com. Legal/consent version: 2026-12-28.1.
 
 ## Product snapshot
 
@@ -20,7 +20,7 @@ and `marketing` are always on under the Terms, toggles removed, withdrawal attem
 not applied — lawyer to review DPDP consent/withdrawal and marketing opt-out risk
 before prod. No analytics/marketing provider is wired up yet (see processor
 register). Age limit removed by owner decision 2026-12-28 (test branch; legal version
-2026-12-28) — no 18+ declaration, no guardian-consent flow yet. Udyam registration
+2026-12-28.1) — no 18+ declaration, no guardian-consent flow yet. Udyam registration
 exists for Dayvune as a proprietorship (certificate available to lawyer privately);
 no GSTIN published; no registered address/phone published on website.
 

@@ -1,6 +1,6 @@
 # Dayvune — Data Map
 
-> Draft, 2026-12-27. Legal/consent version 2026-12-28. Verify against live schema,
+> Draft, 2026-12-27. Legal/consent version 2026-12-28.1. Verify against live schema,
 > code, and Azure resource config before relying on this. **TBD/verify** = not confirmed.
 
 ## Roles
@@ -14,7 +14,7 @@
 
 ## Consent model
 
-Terms/Privacy acceptance (legal version 2026-12-28, recorded with timestamp) turns
+Terms/Privacy acceptance (legal version 2026-12-28.1, recorded with timestamp) turns
 every consent purpose **on by default**, as the sign-up checkbox, Terms section 9 and
 Privacy section 6 state (Shiva decisions 2026-12-28 — **lawyer to review**
 bundled-consent/withdrawal risk). `analytics` and `marketing` are **always on** under

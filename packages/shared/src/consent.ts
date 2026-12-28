@@ -6,7 +6,7 @@
  * withdrawable in Settings. No record, or an older consent version, = not granted
  * (other than the always-on purposes) until acceptance.
  */
-export const CONSENT_VERSION = '2026-12-28';
+export const CONSENT_VERSION = '2026-12-28.1'; // matches LEGAL_VERSION; see legal.ts
 
 export const CONSENT_PURPOSES = [
   'ai_assistant',

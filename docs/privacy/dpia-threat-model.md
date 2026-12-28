@@ -11,7 +11,7 @@
 Core planner (tasks, calendar, habits, money, journal, health-adjacent logs, photos),
 consent-gated AI (Azure OpenAI South India), voice (Azure Speech Central India /
 browser vendor), Razorpay billing, inactive Resend email, future Meta WhatsApp.
-PostgreSQL East Asia. Consent purposes turn on by default at Terms acceptance (2026-12-28); analytics/marketing always on, others withdrawable in Settings. Legal version 2026-12-28.
+PostgreSQL East Asia. Consent purposes turn on by default at Terms acceptance (2026-12-28); analytics/marketing always on, others withdrawable in Settings. Legal version 2026-12-28.1.
 Full inventory: [data-map.md](data-map.md), [processor-region-register.md](processor-region-register.md).
 
 ## Why risk is non-trivial
