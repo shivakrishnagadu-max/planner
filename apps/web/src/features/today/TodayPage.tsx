@@ -8,7 +8,7 @@ import { dayRangeUtc, formatMoney, toWallClock, type DashboardData, type EventOc
 import { api, qs } from '@/lib/api';
 import { qk, useInvalidate, useMe } from '@/hooks/useMe';
 import { atLocalTime, fmtDate, fmtTime, greeting, useTimeZone, useToday } from '@/lib/dates';
-import { Button, Card, CardHeader, Input, ProgressBar, Skeleton } from '@/components/ui';
+import { Button, Card, CardHeader, Input, ProgressBar, Skeleton, SkeletonRows } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { TodayCheckins } from '@/features/track';
 import { DiyaRow, EveningCard, LiveSky, TrainLine, modeFor, type DayMode } from './TodayVisuals';
@@ -17,6 +17,7 @@ import { FrogHero, FrogHint } from '@/features/tasks/TaskVisuals';
 import { IdeaThumb, useAddIdeaToTasks } from '@/features/saved/IdeaParts';
 import { TaskDialog } from '@/features/tasks/TaskDialog';
 import { PlanDialog } from './PlanDialog';
+import { SlowLoadNote } from './SlowLoadNote';
 
 interface ScheduleItem {
   key: string;
@@ -61,7 +62,7 @@ function TodayTasks({ date }: { date: string }) {
     <Card>
       <CardHeader title="To do today" icon={<ListChecks className="h-4 w-4" />} action={<Link to="/plan/tasks" className="text-xs font-semibold text-primary">All tasks</Link>} />
       {tasks.isLoading || must.isLoading ? (
-        <Skeleton className="h-32" />
+        <SkeletonRows />
       ) : (
         <div className="space-y-4">
           {/* Eat the frog first: the top must-do gets the big card, the other must-dos follow. */}
@@ -184,7 +185,7 @@ function Schedule({ date, onPlan }: { date: string; onPlan: () => void }) {
         }
       />
       {events.isLoading ? (
-        <Skeleton className="h-24" />
+        <SkeletonRows rows={2} />
       ) : (
         <>
           {allDay.length > 0 && (
@@ -220,7 +221,13 @@ function Schedule({ date, onPlan }: { date: string; onPlan: () => void }) {
 
 function MoneyToday({ m }: { m: DashboardData['money'] | undefined }) {
   const navigate = useNavigate();
-  if (!m) return <Skeleton className="h-28" />;
+  if (!m)
+    return (
+      <Card>
+        <CardHeader title="Money" icon={<Wallet className="h-4 w-4" />} />
+        <Skeleton className="h-4 w-3/5" />
+      </Card>
+    );
   const fmt = (n: number) => (m.currency ? formatMoney(n, m.currency) : n.toLocaleString(undefined, { maximumFractionDigits: 2 }));
   const pct = m.monthBudget ? m.month / m.monthBudget : null;
   return (
@@ -291,6 +298,8 @@ export default function TodayPage() {
   const must = useQuery({ queryKey: qk.tasks({ status: 'pending', scope: 'must-do' }), queryFn: async () => (await api.get<Task[]>('/tasks?status=pending&pageSize=200')).filter((t) => t.isTopPriority) });
   const hour = toWallClock(new Date(), tz).hour;
   const d = dash.data;
+  const loading = me.isLoading || dash.isLoading || todays.isLoading || must.isLoading;
+  const firstName = me.data?.profile.displayName?.split(' ')[0];
   const left = todays.data && must.data ? new Set([...todays.data, ...must.data].map((t) => t.id)).size : null;
   const facts =
     d && left !== null
@@ -321,9 +330,11 @@ export default function TodayPage() {
       <LiveSky tz={tz} mode={mode}>
         <p className="text-sm font-semibold opacity-95">{fmtDate(today)}</p>
         <h1 className="mt-0.5 text-2xl font-extrabold sm:text-3xl">
-          {greeting(hour)}, {me.data?.profile.displayName?.split(' ')[0] ?? 'friend'}
+          {greeting(hour)}
+          {firstName && `, ${firstName}`}
         </h1>
         {facts && <p className="mt-1 text-sm opacity-95">{facts}</p>}
+        <SlowLoadNote loading={loading} />
       </LiveSky>
 
       {mode === 'evening' && <EveningCard date={today} />}

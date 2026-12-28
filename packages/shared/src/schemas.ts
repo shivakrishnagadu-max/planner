@@ -443,7 +443,8 @@ export const YearMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use YYYY-M
 
 // ---------- assistant ----------
 export const AssistantCommandInput = z.object({
-  text: z.string().trim().min(1).max(1000),
+  /** About two minutes of speech. */
+  text: z.string().trim().min(1).max(2000),
   /** Client-side "now", used only as a hint; the server clock is authoritative. */
   clientNow: IsoDateTime.optional(),
 });
