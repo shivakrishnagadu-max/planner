@@ -188,7 +188,16 @@ async function resolveExpenseTags(db: Db, description: string, named: string[] |
   );
   if (prev.length) return { ids: prev.map((t) => t.id), names: prev.map((t) => t.name), unknown: [], how: 'previous' as const };
   const d = description.toLowerCase();
+  const ALIASES: Record<string, string[]> = {
+    travel: ['cab', 'taxi', 'auto', 'bus', 'train', 'flight', 'petrol', 'fuel', 'metro', 'uber', 'ola'],
+    food: ['lunch', 'dinner', 'breakfast', 'restaurant', 'cafe', 'coffee', 'snack', 'pizza', 'biryani'],
+    groceries: ['vegetables', 'fruits', 'milk', 'supermarket', 'kirana'],
+    bills: ['electricity', 'rent', 'internet', 'wifi', 'recharge', 'water bill', 'phone'],
+    health: ['medicine', 'doctor', 'pharmacy', 'hospital', 'dentist'],
+    fun: ['movie', 'cinema', 'game', 'concert', 'netflix', 'spotify'],
+  };
   const hits = all.filter((t) => {
+    if ((ALIASES[t.name.toLowerCase()] ?? []).some((a) => new RegExp(`\\b${escapeRe(a)}\\b`).test(d))) return true;
     const n = t.name.toLowerCase();
     const stem = n.replace(/(ies|es|s)$/, '');
     return new RegExp(`\\b${escapeRe(n)}\\b`).test(d) || (stem.length >= 3 && new RegExp(`\\b${escapeRe(stem)}`).test(d));
