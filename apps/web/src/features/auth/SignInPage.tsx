@@ -19,6 +19,11 @@ export function SignInPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [agreed, setAgreed] = useState(false);
+  // The agreement checkbox is for sign-up only: hidden on the sign-in view and
+  // revealed when the user chooses Sign up (local dev sign-in creates the user,
+  // so it keeps the box). Existing users sign in without it; anyone who has not
+  // accepted the current legal version is asked once inside by the legal gate.
+  const [showAgreement, setShowAgreement] = useState(mode === 'dev');
   const theme = (document.documentElement.dataset.theme ?? 'balloons') as ThemeId;
 
   const rememberAgreement = () => {
@@ -96,20 +101,20 @@ export function SignInPage() {
               <ShieldCheck className="h-4 w-4 text-success" /> Sign in or sign up with email and password.
             </p>
           )}
-          <LegalAgreementCheckbox checked={agreed} onChange={setAgreed} />
-          {!agreed && <p className="text-xs text-muted">Tick the box to sign up or continue with Google. Existing users can sign in and will be asked once inside.</p>}
+          {showAgreement && <LegalAgreementCheckbox checked={agreed} onChange={setAgreed} />}
+          {showAgreement && !agreed && <p className="text-xs text-muted">Tick the box to sign up. Existing users can sign in without it.</p>}
           <ErrorNote error={error} />
           <Button type="submit" size="lg" variant="gradient" className="rounded-full shadow-lg" loading={busy === 'signin'} disabled={busy !== null || (mode === 'dev' && !agreed)}>
             <LogIn className="h-4 w-4" /> {mode === 'dev' ? 'Start planning' : 'Sign in'}
           </Button>
           {signUp && (
-            <Button type="button" size="lg" variant="soft" className="rounded-full" loading={busy === 'signup'} disabled={busy !== null || !agreed} onClick={() => { rememberAgreement(); setBusy('signup'); setError(null); signUp(returnTo).catch((err) => { setError(err); setBusy(null); }); }}>
+            <Button type="button" size="lg" variant="soft" className="rounded-full" loading={busy === 'signup'} disabled={busy !== null || (showAgreement && !agreed)} onClick={() => { if (!showAgreement) { setShowAgreement(true); return; } rememberAgreement(); setBusy('signup'); setError(null); signUp(returnTo).catch((err) => { setError(err); setBusy(null); }); }}>
               <UserPlus className="h-4 w-4" /> Sign up
             </Button>
           )}
           {signInWithProvider && (
             <div className="grid gap-2">
-              <Button type="button" size="lg" variant="outline" className="rounded-full bg-surface/90 shadow-sm backdrop-blur" loading={busy === 'google'} disabled={busy !== null || !agreed} onClick={() => { rememberAgreement(); setBusy('google'); setError(null); signInWithProvider('google', returnTo).catch((err) => { setError(err); setBusy(null); }); }}>
+              <Button type="button" size="lg" variant="outline" className="rounded-full bg-surface/90 shadow-sm backdrop-blur" loading={busy === 'google'} disabled={busy !== null} onClick={() => { if (agreed) rememberAgreement(); setBusy('google'); setError(null); signInWithProvider('google', returnTo).catch((err) => { setError(err); setBusy(null); }); }}>
                 Continue with Google
               </Button>
             </div>

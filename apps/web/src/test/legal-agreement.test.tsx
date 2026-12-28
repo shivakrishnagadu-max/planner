@@ -25,7 +25,7 @@ describe("legal agreement before sign-up", () => {
     vi.clearAllMocks();
   });
 
-  it("requires agreeing to Terms before Sign up or Google", async () => {
+  it("shows the agreement checkbox only for Sign up, not Sign in", async () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter>
@@ -33,16 +33,23 @@ describe("legal agreement before sign-up", () => {
       </MemoryRouter>,
     );
 
-    const checkbox = screen.getByRole("checkbox", {
-      name: /agree to the Dayvune Terms of Service/i,
-    });
     const create = screen.getByRole("button", { name: /Sign up/i });
     const google = screen.getByRole("button", { name: /Continue with Google/i });
 
+    // Sign-in view: no checkbox, Sign in and Google work without it.
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(create).toBeEnabled();
+    expect(google).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^Sign in$/i })).toBeEnabled();
+
+    // Choosing Sign up reveals the box; sign-up then waits for the tick.
+    await user.click(create);
+    expect(signUp).not.toHaveBeenCalled();
+    const checkbox = screen.getByRole("checkbox", {
+      name: /agree to the Dayvune Terms of Service/i,
+    });
     expect(checkbox).not.toBeChecked();
     expect(create).toBeDisabled();
-    expect(google).toBeDisabled();
-    expect(screen.getByRole("button", { name: /^Sign in$/i })).toBeEnabled();
     expect(screen.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms");
     expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
 
@@ -58,5 +65,17 @@ describe("legal agreement before sign-up", () => {
     expect(signUp).toHaveBeenCalledWith("/today");
     expect(sessionStorage.getItem("lp-legal-accepted-version")).toBe(LEGAL_VERSION);
     expect(sessionStorage.getItem("lp-pending-consents")).toBeNull();
+  });
+
+  it("lets existing users continue with Google without the checkbox", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <SignInPage />
+      </MemoryRouter>,
+    );
+    await user.click(screen.getByRole("button", { name: /Continue with Google/i }));
+    expect(signInWithProvider).toHaveBeenCalledWith("google", "/today");
+    expect(sessionStorage.getItem("lp-legal-accepted-version")).toBeNull();
   });
 });

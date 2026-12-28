@@ -483,7 +483,7 @@ export default function LandingSections() {
               },
               {
                 q: "Do I have to agree to the Terms before signing up?",
-                a: "Yes. Before creating an account or continuing with Google, you must tick the agreement box agreeing to the Terms of Service and acknowledging the Privacy Policy. Sign up and Continue with Google stay disabled until you tick it. Existing users who have not accepted the current legal version must accept it before entering Dayvune. We record the legal version accepted and the date and time of acceptance. This FAQ is a plain-language summary; the Terms, Privacy and Refunds pages apply if there is any difference.",
+                a: "Yes. The agreement box appears when you choose Sign up, and you must tick it, agreeing to the Terms of Service and acknowledging the Privacy Policy, before creating an account. Signing in does not show the box. New users who continue with Google, and existing users who have not accepted the current legal version, must accept it before entering Dayvune. We record the legal version accepted and the date and time of acceptance. This FAQ is a plain-language summary; the Terms, Privacy and Refunds pages apply if there is any difference.",
               },
               {
                 q: "Who can use Dayvune, and who is responsible for my account?",
