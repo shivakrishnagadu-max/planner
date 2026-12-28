@@ -49,11 +49,11 @@ export function AiUsageCard() {
               <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
             </div>
           </div>
-          {u.events.length > 0 && (
+          {(u.events ?? []).length > 0 && (
             <div>
               <p className="text-xs font-semibold text-muted">This month&apos;s AI requests</p>
               <ul className="mt-1 max-h-56 divide-y divide-border overflow-y-auto">
-                {u.events.map((e) => (
+                {(u.events ?? []).map((e) => (
                   <li key={e.id} className="flex items-center justify-between py-1.5 text-xs">
                     <span>{FEATURE_LABEL[e.feature]}</span>
                     <span className="text-muted">
