@@ -6,7 +6,7 @@ async function signIn(page: Page, who = `e2e-${run}`) {
   await page.goto('/login');
   await page.getByLabel('Your name').fill('Sam');
   await page.getByLabel('Email').fill(`${who}@example.test`);
-  await page.getByLabel(/I am 18 or older, I agree to the Dayvune Terms of Service/).check();
+  await page.getByLabel(/I agree to the Dayvune Terms of Service/).check();
   await page.getByRole('button', { name: 'Start planning' }).click();
   await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening|night), Sam/ })).toBeVisible();
 }

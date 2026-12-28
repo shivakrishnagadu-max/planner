@@ -151,7 +151,7 @@ export function TermsPage() {
       <Section title="2. Eligibility and accounts">
         <Bullets
           items={[
-            "You must be at least 18 years old to use Dayvune, or use it with the consent and supervision of a parent or legal guardian who agrees to these terms on your behalf.",
+            "Dayvune does not set a minimum age to create an account. If applicable law requires a parent or legal guardian's consent for you to use Dayvune or for us to process your personal data, you must have that consent, and the consenting parent or guardian is responsible for your use of Dayvune.",
             "Provide accurate account information and keep it up to date.",
             "You are responsible for keeping your sign-in credentials and devices secure and for activity under your account. Tell us promptly at the contact email above if you suspect unauthorised access.",
             "One account is for one person. Do not share paid access or use another person's account without permission.",
@@ -502,12 +502,13 @@ export function PrivacyPage() {
       </Section>
       <Section title="10. Children">
         <p>
-          Dayvune is intended for users aged 18 and over, or younger users
-          with parent or legal-guardian consent and supervision. If you
-          believe a child has provided personal information without
-          appropriate consent, contact <ContactEmail /> and we will review and
-          delete it where required. Dayvune does not use children's personal
-          information for targeted advertising.
+          Dayvune does not set a minimum age to create an account. Where
+          applicable law requires verifiable parent or legal-guardian consent
+          before we process a child's personal data, that consent must be
+          given. If you believe a child has provided personal information
+          without appropriate consent, contact <ContactEmail /> and we will
+          review and delete it where required. Dayvune does not use
+          children's personal information for targeted advertising.
         </p>
       </Section>
       <Section title="11. Changes to this policy">

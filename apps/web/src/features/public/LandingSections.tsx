@@ -483,11 +483,11 @@ export default function LandingSections() {
               },
               {
                 q: "Do I have to agree to the Terms before signing up?",
-                a: "Yes. Before creating an account or continuing with Google, you must tick the agreement box confirming you are 18 or older, agree to the Terms of Service, and acknowledge the Privacy Policy. Sign up and Continue with Google stay disabled until you tick it. Existing users who have not accepted the current legal version must accept it before entering Dayvune. We record the legal version accepted and the date and time of acceptance. This FAQ is a plain-language summary; the Terms, Privacy and Refunds pages apply if there is any difference.",
+                a: "Yes. Before creating an account or continuing with Google, you must tick the agreement box agreeing to the Terms of Service and acknowledging the Privacy Policy. Sign up and Continue with Google stay disabled until you tick it. Existing users who have not accepted the current legal version must accept it before entering Dayvune. We record the legal version accepted and the date and time of acceptance. This FAQ is a plain-language summary; the Terms, Privacy and Refunds pages apply if there is any difference.",
               },
               {
                 q: "Who can use Dayvune, and who is responsible for my account?",
-                a: "Dayvune is for users aged 18 and over, and sign-up asks you to confirm that. You are responsible for accurate account information, keeping sign-in credentials and devices secure, and activity under your account. One account is for one person; do not share paid access or use another person's account without permission. Email contact@dayvune.com promptly if you suspect unauthorised access.",
+                a: "Dayvune does not set a minimum age to sign up. If the law where you live requires a parent or legal guardian's consent for you to use Dayvune, that consent is needed. You are responsible for accurate account information, keeping sign-in credentials and devices secure, and activity under your account. One account is for one person; do not share paid access or use another person's account without permission. Email contact@dayvune.com promptly if you suspect unauthorised access.",
               },
               {
                 q: "What are the plans, and does my plan auto-renew?",

@@ -7,8 +7,9 @@
 
 - **Data Fiduciary:** Dayvune operator — legal identity **TBD (decision required)**.
   Public contact: contact@dayvune.com.
-- **Data Principals:** Registered users (18+ declaration at sign-up; see lawyer pack
-  on minors/guardian consent).
+- **Data Principals:** Registered users. No minimum age / no 18+ declaration at
+  sign-up (owner decision 2026-12-28, test branch); see lawyer pack — verifiable
+  guardian-consent position for minors is an open legal risk, not yet implemented.
 - **Data Processors:** See [processor-region-register.md](processor-region-register.md).
 
 ## Consent model

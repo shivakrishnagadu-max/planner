@@ -20,7 +20,8 @@ Journal, mood, medicine, sleep, body/weight, money, photos, and daily timeline d
 together can reveal intimate life patterns. Harm from breach/misuse: embarrassment,
 family/workplace exposure, fraud/phishing using planner context, discrimination,
 distress. AI diary/assistant increases exposure surface (context sent to OpenAI).
-Minors' data would raise risk further (18+ declaration; verification strength TBD).
+Minors' data raises risk further: age limit removed by owner decision 2026-12-28
+(test branch), with no guardian-consent flow yet — open legal risk.
 
 ## Threats & mitigations
 
@@ -40,7 +41,7 @@ Minors' data would raise risk further (18+ declaration; verification strength TB
 | Secrets exposure | Keys in git/chat/logs | Key Vault, log redaction, rotate exposed test secret/demo password (verify), secret scanning TBD | Medium |
 | Deletion failure | Orphan photos, silent account recreate, backup resurrection | Deletion hardening + tests, backup age-out ≤7d prod, restore procedure TBD | Medium |
 | WhatsApp misuse (future) | Reminders to wrong number, no STOP, template spam | Not built; require opt-in, number verification, STOP before launch | TBD at design |
-| Minor's data | Under-18 signs up despite declaration | 18+ declaration; guardian-consent alternative TBD — lawyer; age-assurance proportionality TBD | Medium — legal decision |
+| Minor's data | Under-18 signs up (now permitted; no age gate) | No guardian-consent flow yet; DPDP verifiable parental consent, tracking/targeted-ad limits for children TBD — lawyer | High — legal decision before prod |
 | Availability/ransomware | DB loss, backup failure | 7-day prod backups; restore test pending; HA downsized for cost (risk accepted? record) | Medium |
 
 ## Necessity & proportionality

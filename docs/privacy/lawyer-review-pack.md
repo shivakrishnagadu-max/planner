@@ -14,7 +14,9 @@ Razorpay billing (test verified on dev; live pending website approval/prod keys)
 Resend email inactive. Meta WhatsApp reminders future/not built. Pricing: Free ₹0,
 Founding ₹99/yr, Base ₹299/yr, AI Premium ₹499/yr (verify live pages at review time).
 Optional consent purposes default off: `ai_assistant`, `ai_diary`, `voice`,
-`whatsapp`, `analytics`, `marketing`. 18+ declaration at sign-up. Udyam registration
+`whatsapp`, `analytics`, `marketing`. Age limit removed by owner decision
+2026-12-28 (test branch; legal version 2026-12-28) — no 18+ declaration, no
+guardian-consent flow yet. Udyam registration
 exists for Dayvune as a proprietorship (certificate available to lawyer privately);
 no GSTIN published; no registered address/phone published on website.
 
@@ -51,12 +53,15 @@ risk if A continues until launch scale X?
 - Do-not-claim list confirmation: no "DPDP compliant/certified", "100% secure",
   "India-only hosting", "breach-ready" until evidenced.
 
-## Decision 3 — Children: 18+ vs guardian consent
+## Decision 3 — Children: age limit removed, guardian consent open
 
-Current: 18+ declaration. Asks: Is declaration enough, or is age assurance required?
-Risk if minors use Dayvune (journal/health data, AI, payments)? Alternative: verifiable
-guardian consent flow — cost/friction/data collected to verify guardians. Marketing/
-tracking prohibitions for children if ever allowed. Recommended launch position?
+Current: owner removed the age limit on 2026-12-28 (test branch). Terms/Privacy now
+say Dayvune sets no minimum age, but consent required by applicable law (e.g. DPDP
+verifiable parental consent for under-18s in India) must be given. No guardian-consent
+flow, age check, or child-specific tracking/targeted-ad controls are implemented yet.
+Asks: Is this wording enough, or must a verifiable guardian-consent flow ship before
+minors may use Dayvune (journal/health data, AI, payments)? What marketing/tracking
+prohibitions apply to children? Recommended launch position?
 
 ## Decision 4 — Payments, consumer, tax
 
