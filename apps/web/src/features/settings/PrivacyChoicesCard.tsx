@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
@@ -8,6 +9,7 @@ import { Card, CardHeader, ErrorNote, Switch } from '@/components/ui';
 
 export function PrivacyChoicesCard({ embedded = false }: { embedded?: boolean } = {}) {
   const qc = useQueryClient();
+  const [showDetails, setShowDetails] = useState(false);
   const consents = useQuery({
     queryKey: ['me', 'consents'],
     queryFn: () => api.get<ConsentRecord[]>('/me/consents'),
@@ -38,6 +40,14 @@ export function PrivacyChoicesCard({ embedded = false }: { embedded?: boolean } 
         subtitle="Optional processing is off unless you turn it on. Withdraw anytime; turning a choice off stops that optional processing."
       />
       <ErrorNote error={consents.error} />
+      <button
+        type="button"
+        aria-expanded={showDetails}
+        onClick={() => setShowDetails((v) => !v)}
+        className="mb-3 cursor-pointer text-xs font-semibold text-primary hover:underline"
+      >
+        {showDetails ? 'Hide details' : 'Show details'}
+      </button>
       <div className="space-y-4">
         {CONSENT_PURPOSE_INFO.map((info) => {
           const record = byPurpose.get(info.purpose);
@@ -46,7 +56,7 @@ export function PrivacyChoicesCard({ embedded = false }: { embedded?: boolean } 
             <div key={info.purpose} className="flex items-start justify-between gap-4 rounded-xl bg-surface-2 px-3 py-3">
               <div>
                 <p className="text-sm font-semibold">{info.label}</p>
-                <p className="mt-1 text-xs leading-5 text-muted">{info.description}</p>
+                {showDetails && <p className="mt-1 text-xs leading-5 text-muted">{info.description}</p>}
                 {record?.updatedAt && (
                   <p className="mt-1 text-[11px] text-muted">
                     {granted ? 'Granted' : 'Withdrawn'} · version {record.version} · {new Date(record.updatedAt).toLocaleString()}

@@ -137,7 +137,7 @@ export function WhatsAppCard({ embedded = false }: { embedded?: boolean } = {}) 
               </Button>
             )}
           </div>
-          <p className="text-xs text-muted">Event, task and reminder titles are sent through WhatsApp (Meta). Medicine names are left out. Reply STOP any time to turn it off.</p>
+          <p className="text-xs text-muted">Event, task and reminder titles are sent through WhatsApp (Meta). Medicine names are left out. Reply STOP any time to turn it off. To turn it back on, reply START in the same WhatsApp chat, or turn “Send my good morning” back on above.</p>
         </div>
       )}
     </div>

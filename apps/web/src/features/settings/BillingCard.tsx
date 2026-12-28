@@ -5,6 +5,7 @@ import { Crown } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   BILLING_PLANS,
+  SUPPORT_EMAIL,
   type BillingMe,
   type CheckoutSession,
   type PaidPlanId,
@@ -50,6 +51,7 @@ const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`;
 export function BillingCard() {
   const qc = useQueryClient();
   const [busyPlan, setBusyPlan] = useState<PaidPlanId | null>(null);
+  const [paymentFailed, setPaymentFailed] = useState(false);
   const billing = useQuery({
     queryKey: ['billing', 'me'],
     queryFn: () => api.get<BillingMe>('/billing/me'),
@@ -74,6 +76,7 @@ export function BillingCard() {
   });
 
   const startCheckout = async (plan: PaidPlanId) => {
+    setPaymentFailed(false);
     setBusyPlan(plan);
     try {
       const session = await api.post<CheckoutSession>('/billing/checkout', { plan });
@@ -104,6 +107,7 @@ export function BillingCard() {
       });
       rzp.on('payment.failed', () => {
         setBusyPlan(null);
+        setPaymentFailed(true);
         toast.error('Payment failed. Please try again or use another payment method.');
       });
       rzp.open();
@@ -185,6 +189,16 @@ export function BillingCard() {
                 </div>
               ))}
           </div>
+          {paymentFailed && (
+            <p role="alert" className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted">
+              Payment could not be completed. Please try again or use another payment method. If money was
+              debited, contact support at{' '}
+              <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Payment failed — Dayvune')}`} className="font-semibold text-primary hover:underline">
+                {SUPPORT_EMAIL}
+              </a>{' '}
+              with your payment or order ID.
+            </p>
+          )}
           <p className="text-xs text-muted">
             Payments are processed securely by Razorpay (UPI, cards, netbanking and wallets as shown at checkout).
             Cancel renewal anytime; paid access continues until the end of the paid year.{' '}
