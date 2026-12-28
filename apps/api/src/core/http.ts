@@ -7,7 +7,7 @@ import { ZodError, type ZodType } from 'zod';
 import { assertSafeConfig } from './config';
 import { authenticate, type AuthUser } from './auth';
 import { LEGAL_VERSION } from '@lp/shared';
-import { badRequest, forbidden, HttpError, tooMany } from './errors';
+import { badRequest, HttpError, legalNotAccepted, tooMany } from './errors';
 import { withUser, type Db } from './db';
 
 assertSafeConfig();
@@ -102,7 +102,7 @@ export function route(
         const user = opts.auth === false ? (undefined as unknown as AuthUser) : await authenticate(req.headers.get('authorization'));
         const legalExempt = ['meGet', 'meLegalAcceptance', 'meConsentsGet', 'meConsentsPut', 'meExport', 'meDelete'].includes(name);
         if (opts.auth !== false && !legalExempt && user.legalTermsVersion !== LEGAL_VERSION) {
-          throw forbidden('Please agree to the current Terms of Service and Privacy Policy to continue');
+          throw legalNotAccepted();
         }
         const rl = opts.rateLimit ?? { limit: 240, windowSec: 60 };
         rateLimit(`${user?.id ?? req.headers.get('x-forwarded-for') ?? 'anon'}:${name}`, rl.limit, rl.windowSec);

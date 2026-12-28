@@ -8,6 +8,7 @@ import { createRemoteJWKSet, decodeJwt, jwtVerify, SignJWT, type JWTPayload } fr
 import { config } from './config';
 import { withSystem } from './db';
 import { forbidden, unauthorized } from './errors';
+import { LEGAL_VERSION } from '@lp/shared';
 import { isDeletedAccount } from './privacy';
 
 export interface AuthUser {
@@ -66,6 +67,14 @@ function logRefusal(reason: string, token?: string, err?: unknown) {
 // Small per-instance cache so sign-in upserts don't run on every request.
 const cache = new Map<string, { user: AuthUser; at: number }>();
 const CACHE_MS = 60_000;
+/**
+ * A cached user who has not accepted the current Terms must never be trusted: acceptance
+ * invalidates only the Function instance that handled it, so other instances would keep
+ * rejecting an already-accepted user (legal banner in Settings, plan fails to load) until
+ * the cache expired. Re-reading from the DB resolves it immediately.
+ */
+export const cacheUsable = (hit: { user: AuthUser; at: number } | undefined, now = Date.now()) =>
+  !!hit && now - hit.at < CACHE_MS && hit.user.legalTermsVersion === LEGAL_VERSION;
 export const invalidateUserCache = (externalId?: string) => (externalId ? cache.delete(externalId) : cache.clear());
 
 export async function authenticate(authorization: string | null): Promise<AuthUser> {
@@ -89,7 +98,7 @@ export async function authenticate(authorization: string | null): Promise<AuthUs
   }
 
   const hit = cache.get(externalId);
-  if (hit && Date.now() - hit.at < CACHE_MS) return hit.user;
+  if (cacheUsable(hit)) return hit!.user;
 
   const email = (payload.email ?? payload.preferred_username ?? (payload.emails as string[] | undefined)?.[0]) as
     | string
