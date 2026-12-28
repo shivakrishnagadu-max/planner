@@ -40,9 +40,11 @@ See options A/B/C in [lawyer-review-pack.md](lawyer-review-pack.md). Until Shiva
 - No invented facts. Anything unverified is marked **TBD / verify**.
 - No secrets, credentials, tokens, or real user data in this folder.
 - No operator address/phone published here as public contact (see open decision).
-- Consent purposes: `ai_assistant`, `ai_diary`, `voice`, `whatsapp` are
-  grantable/withdrawable in Settings; `analytics` and `marketing` are **always on**
-  under the Terms with no switch (Shiva decision 2026-12-28, lawyer review pending).
+- Consent purposes (all **turned on by default** when the user accepts the Terms at
+  sign-up or a new legal version — Shiva decisions 2026-12-28, lawyer review pending):
+  `ai_assistant`, `ai_diary`, `voice`, `whatsapp` are withdrawable in Settings;
+  `analytics` and `marketing` are **always on** under the Terms with no switch and
+  withdrawal attempts are not applied.
 - Update this folder whenever a processor, region, purpose, retention period, or
   public policy changes; record date + legal/consent version affected.
 

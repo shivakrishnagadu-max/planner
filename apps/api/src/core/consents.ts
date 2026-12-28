@@ -1,9 +1,11 @@
 /**
- * Granular consent. `analytics`/`marketing` are always on under the Terms: reads
- * always report them granted and withdrawal attempts are coerced back to granted.
- * Other purposes: no user_consents row = not granted. Current state is kept in
- * user_consents; every change is appended to user_consent_history as evidence
- * (purpose, granted/withdrawn, version, source, time).
+ * Granular consent. Accepting the current Terms/Privacy version grants every purpose
+ * by default (see Terms section 9 / Privacy section 6). `analytics`/`marketing` are
+ * always on under the Terms: reads always report them granted and withdrawal attempts
+ * are coerced back to granted. The other purposes are withdrawable in Settings; no
+ * user_consents row, or an older consent version, = not granted for those. Current
+ * state is kept in user_consents; every change is appended to user_consent_history as
+ * evidence (purpose, granted/withdrawn, version, source, time).
  */
 import {
   CONSENT_PURPOSES,
@@ -75,8 +77,8 @@ export async function setConsents(
     if (choice === undefined) continue;
     // Always-on purposes cannot be turned off; a withdrawal attempt stays granted.
     const granted = isAlwaysOnConsentPurpose(purpose) ? true : choice;
-    const existing = await db.one<{ granted: boolean }>(
-      'SELECT granted FROM user_consents WHERE user_id = $1 AND purpose = $2',
+    const existing = await db.one<{ granted: boolean; version: string }>(
+      'SELECT granted, version FROM user_consents WHERE user_id = $1 AND purpose = $2',
       [userId, purpose],
     );
     await db.query(
@@ -91,7 +93,7 @@ export async function setConsents(
       [userId, purpose, granted, CONSENT_VERSION, source],
     );
     // Evidence: record first choice and every actual grant/withdraw change.
-    if (!existing || existing.granted !== granted) {
+    if (!existing || existing.granted !== granted || existing.version !== CONSENT_VERSION) {
       await db.query(
         `INSERT INTO user_consent_history (user_id, purpose, granted, version, source)
          VALUES ($1, $2, $3, $4, $5)`,

@@ -1,7 +1,10 @@
 /**
- * Granular consent for processing purposes. `analytics` and `marketing` are always on
- * under the Terms (no Settings switch, withdrawal attempts are not applied); the other
- * purposes are individually grantable/withdrawable. No record = not granted for those.
+ * Granular consent for processing purposes. Accepting the Terms at sign-up (or a new
+ * legal version) grants every purpose by default, as stated in the Terms and Privacy
+ * Policy. `analytics` and `marketing` are always on under the Terms (no Settings
+ * switch, withdrawal attempts are not applied); the other purposes stay individually
+ * withdrawable in Settings. No record, or an older consent version, = not granted
+ * (other than the always-on purposes) until acceptance.
  */
 export const CONSENT_VERSION = '2026-12-28';
 
@@ -70,6 +73,11 @@ export interface ConsentRecord {
 }
 
 export type ConsentChoices = Partial<Record<ConsentPurpose, boolean>>;
+
+/** Every purpose granted — recorded when a user accepts the current Terms/Privacy version. */
+export function allConsentsGranted(): ConsentChoices {
+  return Object.fromEntries(CONSENT_PURPOSES.map((purpose) => [purpose, true]));
+}
 
 export function defaultConsents(): ConsentRecord[] {
   return CONSENT_PURPOSES.map((purpose) => ({

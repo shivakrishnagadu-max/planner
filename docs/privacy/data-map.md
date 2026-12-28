@@ -14,11 +14,13 @@
 
 ## Consent model
 
-Terms/Privacy acceptance (legal version 2026-12-28, recorded with timestamp) covers
-`analytics` and `marketing`, which are **always on** under the Terms (Shiva decision
-2026-12-28; no Settings switch, withdrawal attempts not applied — **lawyer to review**
-bundled-consent/withdrawal risk). The other purposes are grantable/withdrawable in
-Settings and enforced server-side (verify each gate in prod):
+Terms/Privacy acceptance (legal version 2026-12-28, recorded with timestamp) turns
+every consent purpose **on by default**, as the sign-up checkbox, Terms section 9 and
+Privacy section 6 state (Shiva decisions 2026-12-28 — **lawyer to review**
+bundled-consent/withdrawal risk). `analytics` and `marketing` are **always on** under
+the Terms (no Settings switch, withdrawal attempts not applied); the other purposes
+are withdrawable/re-grantable in Settings and enforced server-side (verify each gate
+in prod):
 
 | Purpose | Processing if granted | If off / withdrawn |
 |---|---|---|

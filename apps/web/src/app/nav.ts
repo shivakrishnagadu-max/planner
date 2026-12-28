@@ -1,4 +1,4 @@
-import { BookHeart, CalendarDays, HeartPulse, LifeBuoy, Settings, ShieldCheck, Sun, Target, Wallet, type LucideIcon } from 'lucide-react';
+import { BookHeart, CalendarDays, Crown, HeartPulse, LifeBuoy, Settings, ShieldCheck, Sun, Target, Wallet, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
   to: string;
@@ -18,6 +18,9 @@ export const NAV: NavItem[] = [
   { to: '/money', label: 'Money', icon: Wallet, short: 'Money' },
   { to: '/journal', label: 'Journal', icon: BookHeart, short: 'Journal' },
 ];
+
+/** Plan options + checkout for signed-in users; also in Settings (Your plan). Like Focus, sidebar/mobile menu only, not the bottom bar. */
+export const UPGRADE_NAV: NavItem = { to: '/upgrade', label: 'Upgrade', icon: Crown };
 
 export const SETTINGS_NAV: NavItem = { to: '/settings', label: 'Settings', icon: Settings };
 

@@ -42,7 +42,7 @@ export function PrivacyChoicesCard({ embedded = false }: { embedded?: boolean } 
       <CardHeader
         title="Privacy choices"
         icon={<ShieldCheck className="h-4 w-4" />}
-        subtitle="Optional processing is off unless you turn it on. Withdraw anytime; turning a choice off stops that optional processing."
+        subtitle="These choices are turned on when you accept the Terms at sign-up. Withdraw anytime; turning a choice off stops that optional processing."
       />
       <ErrorNote error={consents.error} />
       <button
@@ -78,8 +78,10 @@ export function PrivacyChoicesCard({ embedded = false }: { embedded?: boolean } 
         })}
       </div>
       <p className="mt-4 text-xs leading-5 text-muted">
-        Product analytics and marketing messages are always on under the Terms of Service and
-        cannot be turned off here. Essential account, payment, security and service processing
+        Accepting the Terms at sign-up turns all of these choices on; turning one off here
+        withdraws that consent. Product analytics and marketing messages are always on
+        under the Terms of Service and cannot be turned off here. Essential account,
+        payment, security and service processing
         continues as described in the Privacy Policy.
       </p>
     </>

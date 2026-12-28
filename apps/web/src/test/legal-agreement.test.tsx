@@ -46,8 +46,9 @@ describe("legal agreement before sign-up", () => {
     expect(screen.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms");
     expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
 
-    // One bundled checkbox only: no separate optional consent checkboxes.
+    // One bundled checkbox only: it also turns on all Privacy choices by default.
     expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    expect(screen.getByText(/turn on all Privacy choices/i)).toBeInTheDocument();
 
     await user.click(checkbox);
     expect(create).toBeEnabled();

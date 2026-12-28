@@ -11,7 +11,7 @@
 Core planner (tasks, calendar, habits, money, journal, health-adjacent logs, photos),
 consent-gated AI (Azure OpenAI South India), voice (Azure Speech Central India /
 browser vendor), Razorpay billing, inactive Resend email, future Meta WhatsApp.
-PostgreSQL East Asia. Consent purposes default off. Legal version 2026-12-27.
+PostgreSQL East Asia. Consent purposes turn on by default at Terms acceptance (2026-12-28); analytics/marketing always on, others withdrawable in Settings. Legal version 2026-12-28.
 Full inventory: [data-map.md](data-map.md), [processor-region-register.md](processor-region-register.md).
 
 ## Why risk is non-trivial
@@ -47,7 +47,7 @@ Minors' data raises risk further: age limit removed by owner decision 2026-12-28
 ## Necessity & proportionality
 
 - Core planner data: necessary for the service user asked for.
-- AI/voice/WhatsApp/analytics/marketing: optional, default off, withdrawable — good.
+- AI/voice/WhatsApp: on by default at Terms acceptance, withdrawable in Settings; analytics/marketing always on with no switch — bundled-consent/withdrawal risk to review with lawyer.
 - Health-adjacent + journal: user-entered; avoid inferring diagnoses, avoid ads use,
   avoid selling/sharing data (state publicly only if true — verify policy wording).
 - Analytics/marketing: none selected; do not add without fresh DPIA update.
