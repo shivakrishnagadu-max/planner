@@ -52,6 +52,7 @@ import { camelAll, type Db } from '../core/db';
 import { config } from '../core/config';
 import { badRequest, conflict } from '../core/errors';
 import { aiConfigured, chatJson } from '../core/ai';
+import { validateAiTextOutput } from '../core/aiGuardrails';
 import { Intent, AUTO_EXECUTE, WRITE_INTENTS } from './intents';
 import { parseCommands } from './rules';
 import { computeNextFire, createReminder, findDuplicateReminder } from '../modules/reminders';
@@ -728,7 +729,7 @@ async function buildPlan(db: Db, userId: string, date: string, tz: string): Prom
   let notes: string | null = null;
   let generator: 'ai' | 'rules' = 'rules';
   if (aiConfigured() && plannable.length > 1) {
-    const ai = await chatJson<{ order?: string[]; notes?: string }>(
+    const aiRaw = await chatJson<unknown>(
       `You help order a person's tasks for one day. Return JSON {"order": [task ids, most sensible first], "notes": "one or two friendly sentences of advice"}.
 Consider priority, due dates, energy (deep work earlier, light errands later) and the fixed events. Only use the provided ids. Do not invent tasks.
 If "savedToTry" has items and the day has room, the notes may gently suggest one of them by its title (it's only a suggestion; never add it to the order).`,
@@ -740,11 +741,19 @@ If "savedToTry" has items and the day has room, the notes may gently suggest one
       }),
       { userId, feature: 'plan_my_day', maxTokens: 500 },
     );
+    const PlanAiReply = z.object({
+      order: z.array(z.string().max(64)).max(40).optional(),
+      notes: z.string().max(400).nullable().optional(),
+    });
+    const parsedAi = PlanAiReply.safeParse(aiRaw);
+    const ai = parsedAi.success ? parsedAi.data : null;
     const ids = new Set(plannable.map((t) => t.id));
     if (ai?.order?.length) {
-      order = ai.order.filter((id) => ids.has(id));
-      notes = typeof ai.notes === 'string' ? ai.notes.slice(0, 400) : null;
-      generator = 'ai';
+      // Only real task ids, each at most once; unsafe notes are dropped, not shown.
+      order = [...new Set(ai.order.filter((id) => ids.has(id)))];
+      notes = validateAiTextOutput(ai.notes, 400);
+      if (order.length) generator = 'ai';
+      else order = undefined;
     }
   }
 

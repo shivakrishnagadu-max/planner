@@ -14,6 +14,7 @@ import {
   type BillingPlanId,
 } from '@lp/shared';
 import { config } from './config';
+import { redactForLog } from './aiGuardrails';
 import { withSystem, withUser, type Db } from './db';
 
 export type { AiFeature };
@@ -143,13 +144,14 @@ export async function completeAiUsage(
 }
 
 export async function failAiUsage(reservation: AiReservation, error: unknown): Promise<void> {
-  const message = error instanceof Error ? error.message : String(error);
+  // Provider errors can echo request content: store only a redacted summary.
+  const message = redactForLog(error, 500);
   await withSystem((db) =>
     db.query(
       `UPDATE ai_usage_events
           SET status = 'failure', metadata = metadata || $2::jsonb
         WHERE id = $1`,
-      [reservation.eventId, JSON.stringify({ error: message.slice(0, 500) })],
+      [reservation.eventId, JSON.stringify({ error: message })],
     ),
   ).catch(() => undefined);
 }
