@@ -26,7 +26,7 @@ test('sign in and land on Today', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'How was today?' })).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: 'How did you sleep?' })).toHaveCount(0);
   // The simplified planner has five sections (plus the focus zone) and no streak counters.
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Today', 'Plan', 'Focus zone', 'Track', 'Money', 'Journal', 'Settings']);
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Today', 'Plan', 'Focus zone', 'Track', 'Money', 'Journal', 'Upgrade', 'Settings']);
   await expect(page.getByText(/🔥|streak/i)).toHaveCount(0);
 });
 
