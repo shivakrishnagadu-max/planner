@@ -31,7 +31,7 @@ export function SignInPage() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (mode === 'dev' && !agreed) {
-      setError(new Error('Please agree to the Terms of Service to create your account.'));
+      setError(new Error('Please agree to the Terms of Service to sign up.'));
       return;
     }
     if (agreed) rememberAgreement();
@@ -68,18 +68,18 @@ export function SignInPage() {
             </>
           ) : (
             <p className="flex items-center gap-2 text-sm text-muted">
-              <ShieldCheck className="h-4 w-4 text-success" /> Sign in or create an account with email and password.
+              <ShieldCheck className="h-4 w-4 text-success" /> Sign in or sign up with email and password.
             </p>
           )}
           <LegalAgreementCheckbox checked={agreed} onChange={setAgreed} />
-          {!agreed && <p className="text-xs text-muted">Tick the box to create an account or continue with Google. Existing users can sign in and will be asked once inside.</p>}
+          {!agreed && <p className="text-xs text-muted">Tick the box to sign up or continue with Google. Existing users can sign in and will be asked once inside.</p>}
           <ErrorNote error={error} />
           <Button type="submit" size="lg" variant="gradient" loading={busy === 'signin'} disabled={busy !== null || (mode === 'dev' && !agreed)}>
             <LogIn className="h-4 w-4" /> {mode === 'dev' ? 'Start planning' : 'Sign in'}
           </Button>
           {signUp && (
             <Button type="button" size="lg" variant="outline" loading={busy === 'signup'} disabled={busy !== null || !agreed} onClick={() => { rememberAgreement(); setBusy('signup'); setError(null); signUp(returnTo).catch((err) => { setError(err); setBusy(null); }); }}>
-              <UserPlus className="h-4 w-4" /> Create account
+              <UserPlus className="h-4 w-4" /> Sign up
             </Button>
           )}
           {signInWithProvider && (

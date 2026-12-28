@@ -3,7 +3,7 @@
 > Prepared 2026-12-27 for review by a qualified Indian lawyer (and accountant where
 > noted). Facts below are Shiva/Muse working context — lawyer to verify. This pack
 > does not publish operator address/phone; disclosure is itself Decision 1.
-> Public contact today: dayvunecontact@gmail.com. Legal/consent version: 2026-12-27.
+> Public contact today: contact@dayvune.com. Legal/consent version: 2026-12-27.
 
 ## Product snapshot
 
@@ -22,7 +22,7 @@ no GSTIN published; no registered address/phone published on website.
 
 | Option | What is published | Pros | Risks / questions |
 |---|---|---|---|
-| **A. Email-only (current)** | Brand "Dayvune" + dayvunecontact@gmail.com only | Privacy/safety for home-based operator; matches Shiva's current instruction | May fail DPDP notice/grievance expectations, Consumer Protection (E-Commerce) Rules seller disclosure, IT Act/SPDI-era grievance-officer norms, Razorpay KYC/website review; enforceability/trust; checkout legal name mismatch |
+| **A. Email-only (current)** | Brand "Dayvune" + contact@dayvune.com only | Privacy/safety for home-based operator; matches Shiva's current instruction | May fail DPDP notice/grievance expectations, Consumer Protection (E-Commerce) Rules seller disclosure, IT Act/SPDI-era grievance-officer norms, Razorpay KYC/website review; enforceability/trust; checkout legal name mismatch |
 | **B. Publish proprietor + address + phone + named grievance officer** | Full operator identity on Terms/Privacy/Contact + grievance officer name/contact | Clearest compliance posture; Razorpay name alignment | Personal safety/privacy exposure if home address; spam/harassment; address-change maintenance |
 | **C. Registered/virtual office + business phone** | Business address (virtual/registered office), dedicated phone, named grievance officer (may be proprietor), email | Separates home from business; professional; supports future GST/banking | Cost; virtual-office legitimacy for Razorpay/GST/bank/DPDP notices; mail-handling reliability; must actually receive legal notices |
 

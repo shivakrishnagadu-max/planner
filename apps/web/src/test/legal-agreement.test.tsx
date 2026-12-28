@@ -25,7 +25,7 @@ describe("legal agreement before sign-up", () => {
     vi.clearAllMocks();
   });
 
-  it("requires agreeing to Terms before Create account or Google", async () => {
+  it("requires agreeing to Terms before Sign up or Google", async () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter>
@@ -36,7 +36,7 @@ describe("legal agreement before sign-up", () => {
     const checkbox = screen.getByRole("checkbox", {
       name: /agree to the Dayvune Terms of Service/i,
     });
-    const create = screen.getByRole("button", { name: /Create account/i });
+    const create = screen.getByRole("button", { name: /Sign up/i });
     const google = screen.getByRole("button", { name: /Continue with Google/i });
 
     expect(checkbox).not.toBeChecked();

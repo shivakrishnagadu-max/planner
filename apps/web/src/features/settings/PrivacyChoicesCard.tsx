@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { qk } from '@/hooks/useMe';
 import { Card, CardHeader, ErrorNote, Switch } from '@/components/ui';
 
-export function PrivacyChoicesCard() {
+export function PrivacyChoicesCard({ embedded = false }: { embedded?: boolean } = {}) {
   const qc = useQueryClient();
   const consents = useQuery({
     queryKey: ['me', 'consents'],
@@ -30,8 +30,8 @@ export function PrivacyChoicesCard() {
 
   const byPurpose = new Map((consents.data ?? []).map((c) => [c.purpose, c]));
 
-  return (
-    <Card>
+  const content = (
+    <>
       <CardHeader
         title="Privacy choices"
         icon={<ShieldCheck className="h-4 w-4" />}
@@ -66,6 +66,7 @@ export function PrivacyChoicesCard() {
         These choices are separate from accepting the Terms of Service. Essential account, payment,
         security and service processing continues as described in the Privacy Policy.
       </p>
-    </Card>
+    </>
   );
+  return embedded ? content : <Card>{content}</Card>;
 }

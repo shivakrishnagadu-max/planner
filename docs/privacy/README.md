@@ -3,7 +3,7 @@
 > **Status:** Draft internal working documents, created 2026-12-27. Not legal advice.
 > Not a public claim of DPDP Act compliance, Data Protection Board approval/certification,
 > or 100% security. Public Terms/Privacy legal version: **2026-12-27**.
-> Public contact currently published: **dayvunecontact@gmail.com** (email only).
+> Public contact currently published: **contact@dayvune.com** (email only).
 
 ## Purpose
 

@@ -14,12 +14,28 @@ import { WhatsAppCard } from './WhatsAppCard';
 import { PrivacyChoicesCard } from './PrivacyChoicesCard';
 
 const ZONES: string[] = (() => {
+  let zones: string[];
   try {
-    return (Intl as unknown as { supportedValuesOf(k: string): string[] }).supportedValuesOf('timeZone');
+    zones = (Intl as unknown as { supportedValuesOf(k: string): string[] }).supportedValuesOf('timeZone');
   } catch {
-    return ['UTC', 'Asia/Kolkata', 'Europe/London', 'America/New_York'];
+    zones = ['UTC', 'Asia/Kolkata', 'Europe/London', 'America/New_York'];
   }
+  // Asia first (India at the top), then the rest alphabetically.
+  const rank = (z: string) => (z === 'Asia/Kolkata' ? 0 : z.startsWith('Asia/') ? 1 : 2);
+  return [...new Set(['Asia/Kolkata', ...zones])].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 })();
+
+function zoneLabel(zone: string): string {
+  const name = zone.replace(/_/g, ' ');
+  try {
+    const offset = new Intl.DateTimeFormat('en-GB', { timeZone: zone, timeZoneName: 'shortOffset' })
+      .formatToParts(new Date())
+      .find((part) => part.type === 'timeZoneName')?.value;
+    return offset ? `${name} (${offset})` : name;
+  } catch {
+    return name;
+  }
+}
 
 export default function SettingsPage() {
   const me = useMe();
@@ -89,7 +105,7 @@ export default function SettingsPage() {
             <Field label="Time zone" hint={tz !== browserTz ? `This device is in ${browserTz}` : 'Dates and reminders use this zone.'}>
               {(id) => (
                 <Select id={id} value={tz} onChange={(e) => setTz(e.target.value)}>
-                  {ZONES.map((z) => <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>)}
+                  {[...new Set([tz, ...ZONES])].filter(Boolean).map((z) => <option key={z} value={z}>{zoneLabel(z)}</option>)}
                 </Select>
               )}
             </Field>
@@ -102,9 +118,17 @@ export default function SettingsPage() {
 
         <BillingCard />
         <AiUsageCard />
-        <PrivacyChoicesCard />
-
-        <WhatsAppCard />
+        <Card>
+          <PrivacyChoicesCard embedded />
+          <div className="my-6 border-t border-border" />
+          <WhatsAppCard embedded />
+          <div className="my-6 border-t border-border" />
+          <CardHeader title="Your data" icon={<ShieldAlert className="h-4 w-4" />} />
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={exportData}><Download className="h-4 w-4" /> Export all my data</Button>
+            <Button variant="danger" onClick={() => setConfirmDelete(true)}>Delete account</Button>
+          </div>
+        </Card>
 
         <Card>
           <CardHeader title="Your day" icon={<Target className="h-4 w-4" />} />
@@ -207,13 +231,6 @@ export default function SettingsPage() {
           </div>
         </Card>
 
-        <Card>
-          <CardHeader title="Your data" icon={<ShieldAlert className="h-4 w-4" />} />
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={exportData}><Download className="h-4 w-4" /> Export all my data</Button>
-            <Button variant="danger" onClick={() => setConfirmDelete(true)}>Delete account</Button>
-          </div>
-        </Card>
       </div>
 
       <Modal

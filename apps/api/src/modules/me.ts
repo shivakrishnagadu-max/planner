@@ -252,7 +252,7 @@ route(
       await deleteBlobsStrict(paths.flatMap((p) => [p.blob_path, p.thumb_path, p.original_path]));
     } catch (err) {
       await withSystem((db) => recordAudit(db, ctx.user.id, 'account_delete_failed', { stage: 'photos' })).catch(() => undefined);
-      throw unavailable('Your photos could not be deleted, so your account was not deleted. Please try again or contact dayvunecontact@gmail.com.');
+      throw unavailable('Your photos could not be deleted, so your account was not deleted. Please try again or contact contact@dayvune.com.');
     }
     await withSystem(async (db) => {
       const u = await db.one<{ email: string | null }>('SELECT email FROM users WHERE id = $1', [ctx.user.id]);

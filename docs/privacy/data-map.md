@@ -6,7 +6,7 @@
 ## Roles
 
 - **Data Fiduciary:** Dayvune operator — legal identity **TBD (decision required)**.
-  Public contact: dayvunecontact@gmail.com.
+  Public contact: contact@dayvune.com.
 - **Data Principals:** Registered users (18+ declaration at sign-up; see lawyer pack
   on minors/guardian consent).
 - **Data Processors:** See [processor-region-register.md](processor-region-register.md).
