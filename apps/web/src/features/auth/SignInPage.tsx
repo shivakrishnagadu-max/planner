@@ -5,6 +5,7 @@ import { LogIn, ShieldCheck, UserPlus } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { Button, Field, Input, ErrorNote } from '@/components/ui';
 import { ThemeArt } from '@/themes/ThemeArt';
+import { VunePose } from '@/features/atomic/Vune';
 import { LEGAL_VERSION, type ThemeId } from '@lp/shared';
 import { LegalAgreementCheckbox } from './LegalAgreement';
 
@@ -50,8 +51,32 @@ export function SignInPage() {
   return (
     <div className="grid min-h-dvh place-items-center p-4">
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="card w-full max-w-md overflow-hidden p-0">
-        <div className="hero-gradient relative h-40">
+        {/* Front image from the logged-in UI: the selected theme's art (dashboard hero),
+            Vune with clipboard (Today page) and the sidebar logo lockup. */}
+        <div className="hero-gradient relative h-44 overflow-hidden">
           <ThemeArt theme={theme} className="absolute inset-0 opacity-90" />
+          <div className="absolute left-5 top-5 flex items-center gap-2.5 text-white [text-shadow:0_1px_3px_rgba(0,0,0,.3)]">
+            <img src="/mascot.svg" alt="Vune" className="h-11 w-11 rounded-full bg-white object-contain shadow-md" />
+            <div className="leading-tight">
+              <p className="font-display text-[15px] font-extrabold">Dayvune</p>
+              <p className="text-[11px] font-semibold text-white/85">planned day by day</p>
+            </div>
+          </div>
+          <motion.div
+            aria-hidden
+            className="absolute -bottom-3 right-3 drop-shadow-xl"
+            animate={{ y: [0, -5, 0] }}
+            transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
+          >
+            <VunePose pose="clipboard" size={118} />
+          </motion.div>
+          <div aria-hidden className="absolute bottom-4 left-5 flex flex-wrap gap-1.5 pr-32">
+            {['Today', 'Plan', 'Track', 'Money', 'Journal'].map((label) => (
+              <span key={label} className="rounded-full bg-black/15 px-2 py-0.5 text-[11px] font-semibold text-white">
+                {label}
+              </span>
+            ))}
+          </div>
         </div>
         <form onSubmit={submit} className="flex flex-col gap-4 p-6">
           <div>
@@ -74,17 +99,17 @@ export function SignInPage() {
           <LegalAgreementCheckbox checked={agreed} onChange={setAgreed} />
           {!agreed && <p className="text-xs text-muted">Tick the box to sign up or continue with Google. Existing users can sign in and will be asked once inside.</p>}
           <ErrorNote error={error} />
-          <Button type="submit" size="lg" variant="gradient" loading={busy === 'signin'} disabled={busy !== null || (mode === 'dev' && !agreed)}>
+          <Button type="submit" size="lg" variant="gradient" className="rounded-full shadow-lg" loading={busy === 'signin'} disabled={busy !== null || (mode === 'dev' && !agreed)}>
             <LogIn className="h-4 w-4" /> {mode === 'dev' ? 'Start planning' : 'Sign in'}
           </Button>
           {signUp && (
-            <Button type="button" size="lg" variant="outline" loading={busy === 'signup'} disabled={busy !== null || !agreed} onClick={() => { rememberAgreement(); setBusy('signup'); setError(null); signUp(returnTo).catch((err) => { setError(err); setBusy(null); }); }}>
+            <Button type="button" size="lg" variant="soft" className="rounded-full" loading={busy === 'signup'} disabled={busy !== null || !agreed} onClick={() => { rememberAgreement(); setBusy('signup'); setError(null); signUp(returnTo).catch((err) => { setError(err); setBusy(null); }); }}>
               <UserPlus className="h-4 w-4" /> Sign up
             </Button>
           )}
           {signInWithProvider && (
             <div className="grid gap-2">
-              <Button type="button" size="lg" variant="outline" loading={busy === 'google'} disabled={busy !== null || !agreed} onClick={() => { rememberAgreement(); setBusy('google'); setError(null); signInWithProvider('google', returnTo).catch((err) => { setError(err); setBusy(null); }); }}>
+              <Button type="button" size="lg" variant="outline" className="rounded-full bg-surface/90 shadow-sm backdrop-blur" loading={busy === 'google'} disabled={busy !== null || !agreed} onClick={() => { rememberAgreement(); setBusy('google'); setError(null); signInWithProvider('google', returnTo).catch((err) => { setError(err); setBusy(null); }); }}>
                 Continue with Google
               </Button>
             </div>
