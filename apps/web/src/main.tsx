@@ -15,7 +15,11 @@ const queryClient = new QueryClient({
     queries: {
       staleTime: 30_000,
       refetchOnWindowFocus: true,
-      retry: (count, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 2,
+      retry: (count, err) =>
+        err instanceof ApiError && err.code === 'LEGAL_NOT_ACCEPTED'
+          ? count < 3
+          : !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 2,
+      retryDelay: (count) => Math.min(1000 * 2 ** count, 4000),
     },
     mutations: { retry: false },
   },

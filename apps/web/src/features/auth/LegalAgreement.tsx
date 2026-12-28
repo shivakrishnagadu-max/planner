@@ -6,7 +6,6 @@ import { CONSENT_PURPOSE_INFO, LEGAL_EFFECTIVE_DATE, LEGAL_VERSION, type Consent
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { Button, ErrorNote } from '@/components/ui';
-import { qk } from '@/hooks/useMe';
 
 const linkClass = 'font-semibold text-primary underline underline-offset-2 hover:text-text';
 
@@ -114,7 +113,7 @@ export function LegalAcceptanceGate() {
       } catch {
         /* ignore */
       }
-      await qc.invalidateQueries({ queryKey: qk.me });
+      await qc.invalidateQueries(); // plan/AI-usage etc. may have failed with the legal 403
     } catch (err) {
       setError(err);
     } finally {
