@@ -57,7 +57,7 @@ const sections = [
     icon: CalendarDays,
     name: "Plan",
     text: "Calendar, tasks with reminders, goals and saved ideas, drawn as a week you can actually see.",
-    colour: "bg-indigo-100 text-indigo-800",
+    colour: "bg-[#F3E8FF] text-[#4C1D95]",
   },
   {
     icon: HeartPulse,

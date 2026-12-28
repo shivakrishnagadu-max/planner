@@ -9,7 +9,7 @@ import { useState } from 'react';
 
 describe('themes', () => {
   it('defines six themes and applies them to <html>', () => {
-    expect(THEMES.map((t) => t.id)).toEqual(['cars', 'goals', 'sports', 'colourful', 'balloons', 'techie']);
+    expect(THEMES.map((t) => t.id)).toEqual(['dusk', 'dusk-dark', 'cars', 'goals', 'sports', 'colourful', 'balloons', 'techie']);
     applyTheme('sports');
     expect(document.documentElement.dataset.theme).toBe('sports');
     expect(localStorage.getItem('lp-theme')).toBe('sports');

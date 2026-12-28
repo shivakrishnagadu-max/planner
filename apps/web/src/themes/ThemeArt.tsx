@@ -134,7 +134,18 @@ function Techie() {
   );
 }
 
-const ART: Record<ThemeId, () => React.JSX.Element> = { cars: Cars, goals: Goals, sports: Sports, colourful: Colourful, balloons: Balloons, techie: Techie };
+function Dusk() {
+  return (
+    <svg viewBox="0 0 120 60" className="h-full w-full" role="img" aria-label="Editorial Dusk sunrise">
+      <rect width="120" height="60" fill={v(4)} />
+      <circle cx="60" cy="42" r="16" fill={v(2)} />
+      <path d="M0 48 Q30 34 60 44 T120 40 V60 H0 Z" fill={v(1)} opacity="0.85" />
+      <path d="M0 54 Q40 44 80 52 T120 50 V60 H0 Z" fill={v(1)} />
+    </svg>
+  );
+}
+
+const ART: Record<ThemeId, () => React.JSX.Element> = { dusk: Dusk, 'dusk-dark': Dusk, cars: Cars, goals: Goals, sports: Sports, colourful: Colourful, balloons: Balloons, techie: Techie };
 
 export function ThemeArt({ theme, className }: { theme: ThemeId; className?: string }) {
   const Art = ART[theme];

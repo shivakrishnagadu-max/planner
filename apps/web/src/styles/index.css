@@ -26,8 +26,9 @@
   --color-c4: var(--c4);
   --color-c5: var(--c5);
   --color-c6: var(--c6);
-  --font-display: 'Plus Jakarta Sans', 'Poppins', system-ui, sans-serif;
-  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Newsreader', Georgia, serif;
+  --font-editorial: 'Newsreader', Georgia, serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --font-stat: 'Space Grotesk', 'Inter', system-ui, sans-serif;
   --radius-card: var(--radius);
   --shadow-card: var(--shadow);
@@ -43,15 +44,15 @@
     background-image: var(--page-bg);
     background-attachment: fixed;
     transition:
-      background-color 0.4s ease,
-      color 0.3s ease;
+      background-color 0.25s ease,
+      color 0.2s ease;
   }
-  h1,
-  h2,
-  h3,
-  h4 {
-    @apply font-display tracking-tight;
-  }
+  h1, h2 { font-family: var(--font-editorial); letter-spacing: -0.02em; font-weight: 500; }
+  h3, h4 { @apply font-sans; font-weight: 600; letter-spacing: -0.01em; }
+  button, [role='button'] { transition: transform 150ms ease-out, background-color 200ms ease, color 200ms ease; }
+  button:active, [role='button']:active { transform: scale(0.98); }
+  .font-bold, .font-extrabold, .font-black { font-weight: 600; }
+  .tabular, time, [data-timer], [data-money], [data-calories] { font-variant-numeric: tabular-nums; }
   :focus-visible {
     outline: 3px solid var(--ring);
     outline-offset: 2px;
