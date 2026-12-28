@@ -3,8 +3,8 @@ import { PageHeader } from '@/components/ui';
 import { BillingCard } from '@/features/settings/BillingCard';
 
 /**
- * Signed-in Upgrade tab: every plan option available to this account, with the
- * same checkout as Settings > Your plan (BillingCard is shared by both).
+ * Signed-in Upgrade tab: every plan option available to this account, with
+ * checkout. Plans live here only — Settings no longer shows the plan card.
  */
 export default function UpgradePage() {
   return (

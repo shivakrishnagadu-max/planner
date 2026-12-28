@@ -8,7 +8,7 @@ export interface NavItem {
   short?: string;
 }
 
-/** Plan options + checkout for signed-in users; also in Settings (Your plan). Like Focus, sidebar/mobile menu only, not the bottom bar. */
+/** Plan options + checkout for signed-in users (Upgrade tab only, not Settings). Like Focus, sidebar/mobile menu only, not the bottom bar. */
 export const UPGRADE_NAV: NavItem = { to: '/upgrade', label: 'Upgrade', icon: Crown };
 
 /**

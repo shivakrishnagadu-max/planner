@@ -8,7 +8,6 @@ import { api } from '@/lib/api';
 import { useMe, useUpdatePreferences } from '@/hooks/useMe';
 import { useAuth } from '@/lib/auth';
 import { Button, Card, CardHeader, Field, Input, Modal, PageHeader, Select, Switch } from '@/components/ui';
-import { BillingCard } from './BillingCard';
 import { AiUsageCard } from './AiUsageCard';
 import { WhatsAppCard } from './WhatsAppCard';
 import { PrivacyChoicesCard } from './PrivacyChoicesCard';
@@ -116,7 +115,6 @@ export default function SettingsPage() {
           </div>
         </Card>
 
-        <BillingCard />
         <AiUsageCard />
         <Card>
           <PrivacyChoicesCard embedded />
