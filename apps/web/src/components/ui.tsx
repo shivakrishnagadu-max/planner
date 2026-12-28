@@ -220,8 +220,23 @@ export function Spinner({ className }: { className?: string }) {
   return <Loader2 className={cn('h-5 w-5 animate-spin text-primary', className)} aria-label="Loading" />;
 }
 
+/** Tinted from the text colour, so it stays visible on the card in every theme. */
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-xl bg-surface-2', className)} />;
+  return <div aria-hidden className={cn('animate-pulse rounded-xl bg-muted/20', className)} />;
+}
+
+/** Placeholder shaped like the list that is on its way: an icon and a line of text per row. */
+export function SkeletonRows({ rows = 3 }: { rows?: number }) {
+  return (
+    <div aria-hidden className="space-y-2">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex h-12 items-center gap-3 rounded-xl border border-border px-3">
+          <Skeleton className="h-5 w-5 shrink-0 rounded-full" />
+          <Skeleton className={cn('h-3 rounded-full', ['w-3/5', 'w-2/5', 'w-1/2'][i % 3])} />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function EmptyState({ icon, title, text, action }: { icon: ReactNode; title: string; text?: string; action?: ReactNode }) {
