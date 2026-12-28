@@ -1,12 +1,15 @@
 /**
- * DPDP granular consent. Default OFF: no user_consents row = not granted.
- * Current state is kept in user_consents; every change is appended to
- * user_consent_history as evidence (purpose, granted/withdrawn, version, source, time).
+ * Granular consent. `analytics`/`marketing` are always on under the Terms: reads
+ * always report them granted and withdrawal attempts are coerced back to granted.
+ * Other purposes: no user_consents row = not granted. Current state is kept in
+ * user_consents; every change is appended to user_consent_history as evidence
+ * (purpose, granted/withdrawn, version, source, time).
  */
 import {
   CONSENT_PURPOSES,
   CONSENT_VERSION,
   defaultConsents,
+  isAlwaysOnConsentPurpose,
   type ConsentChoices,
   type ConsentPurpose,
   type ConsentRecord,
@@ -37,6 +40,18 @@ export async function getConsents(db: Db, userId: string): Promise<ConsentRecord
   return defaultConsents().map((d) => {
     const r = byPurpose.get(d.purpose);
     if (!r) return d;
+    if (isAlwaysOnConsentPurpose(d.purpose)) {
+      // Always on under the Terms, even if an older record says withdrawn.
+      return {
+        purpose: r.purpose,
+        granted: true,
+        version: CONSENT_VERSION,
+        source: r.source,
+        grantedAt: iso(r.granted_at),
+        withdrawnAt: null,
+        updatedAt: iso(r.updated_at),
+      };
+    }
     return {
       purpose: r.purpose,
       granted: r.granted,
@@ -56,8 +71,10 @@ export async function setConsents(
   source: ConsentSource,
 ): Promise<ConsentRecord[]> {
   for (const purpose of CONSENT_PURPOSES) {
-    const granted = choices[purpose];
-    if (granted === undefined) continue;
+    const choice = choices[purpose];
+    if (choice === undefined) continue;
+    // Always-on purposes cannot be turned off; a withdrawal attempt stays granted.
+    const granted = isAlwaysOnConsentPurpose(purpose) ? true : choice;
     const existing = await db.one<{ granted: boolean }>(
       'SELECT granted FROM user_consents WHERE user_id = $1 AND purpose = $2',
       [userId, purpose],
@@ -87,10 +104,13 @@ export async function setConsents(
 
 /** SQL condition: the user in `userColumn` currently consents to `purpose`. For queries across users. */
 export const consentSql = (userColumn: string, purpose: ConsentPurpose) =>
-  `EXISTS (SELECT 1 FROM user_consents uc WHERE uc.user_id = ${userColumn} AND uc.purpose = '${purpose}' AND uc.granted AND uc.version = '${CONSENT_VERSION}')`;
+  isAlwaysOnConsentPurpose(purpose)
+    ? 'TRUE'
+    : `EXISTS (SELECT 1 FROM user_consents uc WHERE uc.user_id = ${userColumn} AND uc.purpose = '${purpose}' AND uc.granted AND uc.version = '${CONSENT_VERSION}')`;
 
 /** Fail closed: any error or missing row means consent is not granted. */
 export async function hasConsent(userId: string, purpose: ConsentPurpose): Promise<boolean> {
+  if (isAlwaysOnConsentPurpose(purpose)) return true;
   try {
     return await withUser(userId, async (db) => {
       const row = await db.one<{ granted: boolean; version: string }>(

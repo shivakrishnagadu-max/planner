@@ -73,21 +73,24 @@ describe.skipIf(!up)('API integration', () => {
     expect(r.status).toBe(401);
   });
 
-  it('DPDP consents default off, grant and withdraw with evidence', async () => {
+  it('consents: analytics/marketing always on, others grant and withdraw with evidence', async () => {
     const fresh = await signIn(`consent-${run}@example.test`);
-    // signIn grants ai/voice for other tests; whatsapp/analytics/marketing remain default off.
+    // signIn grants ai/voice for other tests; whatsapp remains default off.
+    // Analytics and marketing are always on under the Terms.
     const initial = await fresh('GET', '/me/consents');
     expect(initial.status).toBe(200);
     const byPurpose = Object.fromEntries(initial.body.data.map((c: any) => [c.purpose, c.granted]));
-    expect(byPurpose).toMatchObject({ ai_assistant: true, ai_diary: true, voice: true, whatsapp: false, analytics: false, marketing: false });
+    expect(byPurpose).toMatchObject({ ai_assistant: true, ai_diary: true, voice: true, whatsapp: false, analytics: true, marketing: true });
     const me = await fresh('GET', '/me');
     expect(me.body.data.consents).toHaveLength(6);
 
-    const granted = await fresh('PUT', '/me/consents', { consents: { analytics: true }, source: 'settings' });
-    expect(granted.body.data.find((c: any) => c.purpose === 'analytics')).toMatchObject({ granted: true, source: 'settings' });
-    const withdrawn = await fresh('PUT', '/me/consents', { consents: { analytics: false, voice: false }, source: 'settings' });
-    expect(withdrawn.body.data.find((c: any) => c.purpose === 'analytics').granted).toBe(false);
-    expect(withdrawn.body.data.find((c: any) => c.purpose === 'analytics').withdrawnAt).toBeTruthy();
+    // Withdrawal attempts for always-on purposes are not applied; voice still withdraws.
+    const withdrawn = await fresh('PUT', '/me/consents', { consents: { analytics: false, marketing: false, voice: false }, source: 'settings' });
+    expect(withdrawn.body.data.find((c: any) => c.purpose === 'analytics').granted).toBe(true);
+    expect(withdrawn.body.data.find((c: any) => c.purpose === 'analytics').withdrawnAt).toBeNull();
+    expect(withdrawn.body.data.find((c: any) => c.purpose === 'marketing').granted).toBe(true);
+    expect(withdrawn.body.data.find((c: any) => c.purpose === 'voice').granted).toBe(false);
+    expect(withdrawn.body.data.find((c: any) => c.purpose === 'voice').withdrawnAt).toBeTruthy();
 
     // Voice consent off blocks Azure Speech token issuance.
     expect((await fresh('GET', '/speech/token')).status).toBe(403);

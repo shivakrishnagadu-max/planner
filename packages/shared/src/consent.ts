@@ -1,5 +1,9 @@
-/** DPDP granular consent for optional processing purposes. Default is OFF: no record = not granted. */
-export const CONSENT_VERSION = '2026-12-27';
+/**
+ * Granular consent for processing purposes. `analytics` and `marketing` are always on
+ * under the Terms (no Settings switch, withdrawal attempts are not applied); the other
+ * purposes are individually grantable/withdrawable. No record = not granted for those.
+ */
+export const CONSENT_VERSION = '2026-12-28';
 
 export const CONSENT_PURPOSES = [
   'ai_assistant',
@@ -12,12 +16,20 @@ export const CONSENT_PURPOSES = [
 
 export type ConsentPurpose = (typeof CONSENT_PURPOSES)[number];
 
+/** Purposes that are always on under the Terms: no toggle, cannot be turned off in Settings. */
+export const ALWAYS_ON_CONSENT_PURPOSES = ['analytics', 'marketing'] as const;
+
+export function isAlwaysOnConsentPurpose(purpose: ConsentPurpose): boolean {
+  return (ALWAYS_ON_CONSENT_PURPOSES as readonly string[]).includes(purpose);
+}
+
 export interface ConsentPurposeInfo {
   purpose: ConsentPurpose;
   label: string;
   description: string;
 }
 
+/** Toggleable purposes only — always-on purposes (analytics, marketing) have no switch. */
 export const CONSENT_PURPOSE_INFO: ConsentPurposeInfo[] = [
   {
     purpose: 'ai_assistant',
@@ -43,18 +55,6 @@ export const CONSENT_PURPOSE_INFO: ConsentPurposeInfo[] = [
     description:
       'Allow Meta WhatsApp Business Platform to deliver reminders to a mobile number you provide when WhatsApp reminders launch. A mobile number and reminder setup are still required.',
   },
-  {
-    purpose: 'analytics',
-    label: 'Product analytics',
-    description:
-      'Allow optional product analytics to understand aggregate feature usage and improve Dayvune. Essential security and diagnostic logs are separate.',
-  },
-  {
-    purpose: 'marketing',
-    label: 'Marketing messages',
-    description:
-      'Allow optional marketing messages about Dayvune. Essential account, payment, security and service messages are separate.',
-  },
 ];
 
 export type ConsentSource = 'signup' | 'settings' | 'api';
@@ -74,7 +74,7 @@ export type ConsentChoices = Partial<Record<ConsentPurpose, boolean>>;
 export function defaultConsents(): ConsentRecord[] {
   return CONSENT_PURPOSES.map((purpose) => ({
     purpose,
-    granted: false,
+    granted: isAlwaysOnConsentPurpose(purpose),
     version: CONSENT_VERSION,
     source: null,
     grantedAt: null,

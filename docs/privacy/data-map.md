@@ -1,6 +1,6 @@
 # Dayvune — Data Map
 
-> Draft, 2026-12-27. Legal/consent version 2026-12-27. Verify against live schema,
+> Draft, 2026-12-27. Legal/consent version 2026-12-28. Verify against live schema,
 > code, and Azure resource config before relying on this. **TBD/verify** = not confirmed.
 
 ## Roles
@@ -14,9 +14,11 @@
 
 ## Consent model
 
-Terms/Privacy acceptance (legal version 2026-12-27, recorded with timestamp) is
-**separate** from optional-purpose consent. Optional purposes are unticked/default off,
-grantable/withdrawable in Settings, and enforced server-side (verify each gate in prod):
+Terms/Privacy acceptance (legal version 2026-12-28, recorded with timestamp) covers
+`analytics` and `marketing`, which are **always on** under the Terms (Shiva decision
+2026-12-28; no Settings switch, withdrawal attempts not applied — **lawyer to review**
+bundled-consent/withdrawal risk). The other purposes are grantable/withdrawable in
+Settings and enforced server-side (verify each gate in prod):
 
 | Purpose | Processing if granted | If off / withdrawn |
 |---|---|---|
@@ -24,8 +26,8 @@ grantable/withdrawable in Settings, and enforced server-side (verify each gate i
 | `ai_diary` | Azure OpenAI: journal + timeline → diary summaries, incl. nightly Auto Diary | No AI diary generation |
 | `voice` | Azure Speech, or browser vendor if browser speech recognition is used | Voice dictation / Azure Speech tokens blocked |
 | `whatsapp` | Meta WhatsApp Business Platform reminders to a user-provided mobile number (**future, not yet built**) | No WhatsApp reminders |
-| `analytics` | Optional product analytics (aggregate feature usage) | No optional analytics; essential security/diagnostic logs are separate |
-| `marketing` | Optional marketing messages | No marketing; essential account/payment/security/service messages separate |
+| `analytics` | Product analytics (aggregate feature usage) — **always on**, no toggle | Cannot be turned off in Settings; essential security/diagnostic logs are separate |
+| `marketing` | Marketing messages — **always on**, no toggle | Cannot be turned off in Settings; essential account/payment/security/service messages separate |
 
 Core planner processing (account, tasks, journal storage, billing) does not depend on
 optional consent. Lawful basis wording for core processing: **TBD — lawyer to confirm**

@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
-import { CONSENT_PURPOSE_INFO, type ConsentPurpose, type ConsentRecord } from '@lp/shared';
+import {
+  CONSENT_PURPOSE_INFO,
+  isAlwaysOnConsentPurpose,
+  type ConsentPurpose,
+  type ConsentRecord,
+} from '@lp/shared';
 import { api } from '@/lib/api';
 import { qk } from '@/hooks/useMe';
 import { Card, CardHeader, ErrorNote, Switch } from '@/components/ui';
@@ -49,7 +54,7 @@ export function PrivacyChoicesCard({ embedded = false }: { embedded?: boolean } 
         {showDetails ? 'Hide details' : 'Show details'}
       </button>
       <div className="space-y-4">
-        {CONSENT_PURPOSE_INFO.map((info) => {
+        {CONSENT_PURPOSE_INFO.filter((info) => !isAlwaysOnConsentPurpose(info.purpose)).map((info) => {
           const record = byPurpose.get(info.purpose);
           const granted = record?.granted ?? false;
           return (
@@ -73,8 +78,9 @@ export function PrivacyChoicesCard({ embedded = false }: { embedded?: boolean } 
         })}
       </div>
       <p className="mt-4 text-xs leading-5 text-muted">
-        These choices are separate from accepting the Terms of Service. Essential account, payment,
-        security and service processing continues as described in the Privacy Policy.
+        Product analytics and marketing messages are always on under the Terms of Service and
+        cannot be turned off here. Essential account, payment, security and service processing
+        continues as described in the Privacy Policy.
       </p>
     </>
   );

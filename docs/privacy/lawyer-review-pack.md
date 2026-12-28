@@ -3,7 +3,7 @@
 > Prepared 2026-12-27 for review by a qualified Indian lawyer (and accountant where
 > noted). Facts below are Shiva/Muse working context — lawyer to verify. This pack
 > does not publish operator address/phone; disclosure is itself Decision 1.
-> Public contact today: contact@dayvune.com. Legal/consent version: 2026-12-27.
+> Public contact today: contact@dayvune.com. Legal/consent version: 2026-12-28.
 
 ## Product snapshot
 
@@ -13,10 +13,13 @@ Central India, Blob, Functions, Static Web Apps, Entra External ID + Google sign
 Razorpay billing (test verified on dev; live pending website approval/prod keys).
 Resend email inactive. Meta WhatsApp reminders future/not built. Pricing: Free ₹0,
 Founding ₹99/yr, Base ₹299/yr, AI Premium ₹499/yr (verify live pages at review time).
-Optional consent purposes default off: `ai_assistant`, `ai_diary`, `voice`,
-`whatsapp`, `analytics`, `marketing`. Age limit removed by owner decision
-2026-12-28 (test branch; legal version 2026-12-28) — no 18+ declaration, no
-guardian-consent flow yet. Udyam registration
+Consent purposes: `ai_assistant`, `ai_diary`, `voice`, `whatsapp` are
+grantable/withdrawable in Settings. **Shiva decision 2026-12-28:** `analytics` and
+`marketing` are always on under the Terms, toggles removed, withdrawal attempts not
+applied — lawyer to review DPDP consent/withdrawal and marketing opt-out risk before
+prod. No analytics/marketing provider is wired up yet (see processor register).
+Age limit removed by owner decision 2026-12-28 (test branch; legal version
+2026-12-28) — no 18+ declaration, no guardian-consent flow yet. Udyam registration
 exists for Dayvune as a proprietorship (certificate available to lawyer privately);
 no GSTIN published; no registered address/phone published on website.
 

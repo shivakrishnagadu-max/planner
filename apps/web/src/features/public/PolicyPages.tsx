@@ -262,16 +262,19 @@ export function TermsPage() {
           time-critical medication, health or payment decisions.
         </p>
       </Section>
-      <Section title="9. Optional features and consent">
+      <Section title="9. Features and consent">
         <p>
-          The sign-up checkbox covers these Terms and acknowledgement of the Privacy Policy only.
-          Optional features are off unless you turn them on in Settings &gt; Privacy choices:
-          AI assistant, Plan My Day and food estimates; AI Auto Diary and diary summaries,
-          including the nightly job; voice dictation; WhatsApp reminders when launched and after
-          you provide a mobile number; product analytics; and marketing messages. Turning a
-          choice on is your consent for that purpose, as described in the Privacy Policy.
-          You can withdraw any choice anytime in Settings &gt; Privacy choices; withdrawal stops
-          that optional processing going forward and does not affect your account or plan.
+          Product analytics (aggregate feature-usage information used to understand and improve
+          Dayvune) and marketing messages about Dayvune are always on for every account. By
+          accepting these Terms you consent to that processing, as described in the Privacy
+          Policy; there is no Settings switch to turn analytics or marketing off while you use
+          Dayvune. If you do not agree, do not use Dayvune, or delete your account. Essential
+          account, payment, security and service messages are separate. The other features in
+          Settings &gt; Privacy choices — AI assistant, Plan My Day and food estimates; AI Auto
+          Diary and diary summaries, including the nightly job; voice dictation; and WhatsApp
+          reminders when launched and after you provide a mobile number — can be turned on or
+          off there; turning one off stops that processing going forward and does not affect
+          your account or plan.
         </p>
       </Section>
 
@@ -431,18 +434,19 @@ export function PrivacyPage() {
           again.
         </p>
       </Section>
-      <Section title="6. Optional consent choices">
+      <Section title="6. Consent choices">
         <p>
-          Optional processing is off unless you separately turn it on. At sign-up and in
-          Settings &gt; Privacy choices you can separately grant or withdraw consent for:
-          AI assistant, Plan My Day and food estimates (Azure OpenAI); AI Auto Diary and
-          diary summaries including the nightly job (Azure OpenAI); voice dictation
-          (Azure Speech or your browser vendor); WhatsApp reminders (Meta, when launched
-          and after you provide a mobile number); product analytics; and marketing
-          messages. Withdrawing consent stops that optional processing going forward and
-          does not affect processing already done. We record each choice, its version,
-          source and time as consent evidence. Essential account, payment, security and
-          service processing is separate and continues as described in this policy.
+          Product analytics (aggregate feature-usage information) and marketing messages about
+          Dayvune are always on for every account under the Terms of Service, and there is no
+          Settings switch to turn them off while you use Dayvune. In Settings &gt; Privacy
+          choices you can separately grant or withdraw consent for: AI assistant, Plan My Day
+          and food estimates (Azure OpenAI); AI Auto Diary and diary summaries including the
+          nightly job (Azure OpenAI); voice dictation (Azure Speech or your browser vendor);
+          and WhatsApp reminders (Meta, when launched and after you provide a mobile number).
+          Withdrawing one of those choices stops that processing going forward and does not
+          affect processing already done. We record each choice, its version, source and time
+          as consent evidence. Essential account, payment, security and service processing is
+          separate and continues as described in this policy.
         </p>
       </Section>
       <Section title="7. Retention, export and deletion">
@@ -473,9 +477,12 @@ export function PrivacyPage() {
           applicable law allows, and raise a privacy grievance, by emailing <ContactEmail /> from your account email.
           We will acknowledge privacy and consumer grievances within
           48 hours and aim to resolve them within one month, or within any
-          shorter period required by applicable law. Withdrawing consent for
-          processing that is essential to the service may mean we can no
-          longer provide some or all of Dayvune to you.
+          shorter period required by applicable law. Product analytics and
+          marketing messages cannot be switched off in Settings while you use
+          Dayvune (see section 6); this does not limit any right you have
+          under applicable law. Withdrawing consent for processing that is
+          essential to the service may mean we can no longer provide some or
+          all of Dayvune to you.
         </p>
       </Section>
       <Section title="9. Security and incidents">
