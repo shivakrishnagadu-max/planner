@@ -59,11 +59,11 @@ export function SignInPage() {
   };
 
   return (
-    <div className="grid min-h-dvh place-items-center p-4">
-      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="card w-full max-w-md overflow-hidden p-0">
+    <div className="min-h-dvh w-full">
+      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="card flex min-h-dvh w-full flex-col overflow-hidden rounded-none border-0 p-0">
         {/* Front image from the logged-in UI: the selected theme's art (dashboard hero),
             Vune with clipboard (Today page) and the sidebar logo lockup. */}
-        <div className="hero-gradient relative h-44 overflow-hidden">
+        <div className="hero-gradient relative h-[36dvh] max-h-80 min-h-44 shrink-0 overflow-hidden">
           <ThemeArt theme={theme} className="absolute inset-0 opacity-90" />
           <div className="absolute left-5 top-5 flex items-center gap-2.5 text-white [text-shadow:0_1px_3px_rgba(0,0,0,.3)]">
             <img src="/mascot.svg" alt="Vune" className="h-11 w-11 rounded-full bg-white object-contain shadow-md" />
@@ -88,7 +88,7 @@ export function SignInPage() {
             ))}
           </div>
         </div>
-        <form onSubmit={submit} className="flex flex-col gap-4 p-6">
+        <form onSubmit={submit} className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-4 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <div>
             <h1 className="text-2xl font-extrabold">{signUpMode ? 'Create your Dayvune account' : 'Welcome to Dayvune'}</h1>
             <p className="mt-1 text-sm text-muted">The planner that plans with you, like a friend.</p>
