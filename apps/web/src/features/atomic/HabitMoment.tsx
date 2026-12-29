@@ -77,7 +77,7 @@ export function HabitMoment({ name, onName, cue, onCue }: { name: string; onName
       </div>
       {info && (
         <p role="note" className="rounded-xl bg-primary-soft p-3 text-xs">
-          Habit Stacking · Atomic Habits — Linking a new habit to something you already do makes it effortless to remember.
+          Habit stacking, from <em>Atomic Habits</em> by James Clear — linking a new habit to something you already do makes it effortless to remember.
         </p>
       )}
       <div>
@@ -150,6 +150,9 @@ export function HabitMoment({ name, onName, cue, onCue }: { name: string; onName
           })}
         </div>
       )}
+      <p className="text-xs text-muted">
+        Habit stacking, from <em>Atomic Habits</em> by James Clear — link a new habit to something you already do, so you remember it effortlessly.
+      </p>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold text-muted">Show it in</span>
         <Segments label="Part of the day" value={cue.dayPeriod} onChange={(dayPeriod) => onCue({ ...cue, dayPeriod })} options={PERIODS} />
