@@ -1,0 +1,9 @@
+# False positives from the 2026-12-28 scheduled full-history gitleaks scan.
+# Each fingerprint is commit:file:rule:line for one historical finding only;
+# future commits are still scanned normally.
+# 1) Azurite well-known public development account connection string
+#    (documented by Microsoft; not a real Azure credential).
+fcc84f7e5512b7de7d68271707570b157c2b6685:apps/api/src/core/storage.ts:generic-api-key:31
+# 2) Azure built-in role definition ID for Key Vault Secrets User
+#    (public GUID, not a secret).
+fcc84f7e5512b7de7d68271707570b157c2b6685:infra/main.bicep:generic-api-key:273

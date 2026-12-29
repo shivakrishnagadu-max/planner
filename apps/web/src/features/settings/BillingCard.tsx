@@ -5,6 +5,7 @@ import { Crown } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   BILLING_PLANS,
+  SUPPORT_EMAIL,
   type BillingMe,
   type CheckoutSession,
   type PaidPlanId,
@@ -47,9 +48,47 @@ function loadCheckoutScript(): Promise<boolean> {
 
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`;
 
+/**
+ * Razorpay Standard Checkout UPI intent config.
+ *
+ * Hiding the UPI Collect flow (typing a UPI ID) is Razorpay's documented
+ * migration to UPI Intent: on mobile web checkout then offers UPI app intent
+ * (e.g. PhonePe / Google Pay, which opens the app) plus QR, and on desktop
+ * it shows QR, since intent needs a phone. Other methods (cards, netbanking,
+ * wallets) keep Razorpay's default blocks — this only hides Collect.
+ * Ref: razorpay.com/docs/announcements/upi-collect-migration/standard-integration
+ *
+ * Exception — iOS: UPI app intent on mobile web works in Chrome (Android);
+ * iPhone Safari may still show QR only, so hiding Collect there would leave
+ * no way to type a UPI ID. On iOS we therefore pass no config at all, which
+ * keeps Razorpay's default UPI options (QR + UPI-ID entry) as the fallback.
+ */
+export const RAZORPAY_CHECKOUT_CONFIG = {
+  display: {
+    hide: [{ method: 'upi', flows: ['collect'] }],
+  },
+} as const;
+
+/** True for iPhone/iPad/iPod, including iPadOS Safari's desktop-style UA. */
+export function isIOSUserAgent(userAgent: string, maxTouchPoints = 0): boolean {
+  return /iPhone|iPad|iPod/i.test(userAgent) || (/Macintosh/i.test(userAgent) && maxTouchPoints > 1);
+}
+
+/**
+ * Checkout config for this device: hide UPI Collect (→ app intent) everywhere
+ * except iOS, where `undefined` keeps the UPI-ID entry fallback.
+ */
+export function razorpayCheckoutConfig(
+  userAgent: string = typeof navigator !== 'undefined' ? navigator.userAgent : '',
+  maxTouchPoints: number = typeof navigator !== 'undefined' ? navigator.maxTouchPoints : 0,
+): typeof RAZORPAY_CHECKOUT_CONFIG | undefined {
+  return isIOSUserAgent(userAgent, maxTouchPoints) ? undefined : RAZORPAY_CHECKOUT_CONFIG;
+}
+
 export function BillingCard() {
   const qc = useQueryClient();
   const [busyPlan, setBusyPlan] = useState<PaidPlanId | null>(null);
+  const [paymentFailed, setPaymentFailed] = useState(false);
   const billing = useQuery({
     queryKey: ['billing', 'me'],
     queryFn: () => api.get<BillingMe>('/billing/me'),
@@ -74,6 +113,7 @@ export function BillingCard() {
   });
 
   const startCheckout = async (plan: PaidPlanId) => {
+    setPaymentFailed(false);
     setBusyPlan(plan);
     try {
       const session = await api.post<CheckoutSession>('/billing/checkout', { plan });
@@ -85,6 +125,7 @@ export function BillingCard() {
         setBusyPlan(null);
         return;
       }
+      const checkoutConfig = razorpayCheckoutConfig();
       const rzp = new window.Razorpay({
         key: session.keyId,
         amount: session.amountPaise,
@@ -93,6 +134,8 @@ export function BillingCard() {
         description: session.description,
         order_id: session.razorpayOrderId,
         prefill: { name: session.prefill.name, email: session.prefill.email ?? undefined },
+        // iOS: no config, so UPI-ID entry stays; elsewhere hide Collect for app intent.
+        ...(checkoutConfig ? { config: checkoutConfig } : {}),
         theme: { color: '#1d2944' },
         handler: (response: RazorpaySuccess) => verify.mutate(response),
         modal: {
@@ -104,6 +147,7 @@ export function BillingCard() {
       });
       rzp.on('payment.failed', () => {
         setBusyPlan(null);
+        setPaymentFailed(true);
         toast.error('Payment failed. Please try again or use another payment method.');
       });
       rzp.open();
@@ -185,6 +229,16 @@ export function BillingCard() {
                 </div>
               ))}
           </div>
+          {paymentFailed && (
+            <p role="alert" className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted">
+              Payment could not be completed. Please try again or use another payment method. If money was
+              debited, contact support at{' '}
+              <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Payment failed — Dayvune')}`} className="font-semibold text-primary hover:underline">
+                {SUPPORT_EMAIL}
+              </a>{' '}
+              with your payment or order ID.
+            </p>
+          )}
           <p className="text-xs text-muted">
             Payments are processed securely by Razorpay (UPI, cards, netbanking and wallets as shown at checkout).
             Cancel renewal anytime; paid access continues until the end of the paid year.{' '}

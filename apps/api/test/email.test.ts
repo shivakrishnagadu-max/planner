@@ -11,7 +11,7 @@ describe('buildPlanEmail', () => {
     expect(mail.text).toContain('₹299');
     expect(mail.text).toContain('pay_123');
     expect(mail.text).toContain('https://www.dayvune.com/settings');
-    expect(mail.text).toContain('dayvunecontact@gmail.com');
+    expect(mail.text).toContain('contact@dayvune.com');
     expect(mail.text).toContain('7 days');
     expect(mail.html).toContain('Manage your plan');
   });

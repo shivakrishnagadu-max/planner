@@ -1,4 +1,4 @@
-import { CONSENT_PURPOSES, LEGAL_VERSION, PreferencesInput, ProfileInput, WIDGET_IDS, nextOccurrence, suggestWaterMl, type ConsentChoices, type DashboardLayout, type Me, type Preferences } from '@lp/shared';
+import { CONSENT_PURPOSES, LEGAL_VERSION, allConsentsGranted, PreferencesInput, ProfileInput, WIDGET_IDS, nextOccurrence, suggestWaterMl, type ConsentChoices, type DashboardLayout, type Me, type Preferences } from '@lp/shared';
 import { z } from 'zod';
 import { route } from '../core/http';
 import { buildUpdate, camel, camelAll, withSystem, type Db } from '../core/db';
@@ -81,6 +81,10 @@ const LegalAcceptanceInput = z.object({ version: z.literal(LEGAL_VERSION) });
 route('meLegalAcceptance', ['POST'], 'me/legal-acceptance', async (ctx) => {
   const input = await ctx.body(LegalAcceptanceInput);
   const data = await ctx.db(async (db) => {
+    const before = await db.one<{ legal_terms_version: string | null }>(
+      'SELECT legal_terms_version FROM users WHERE id = $1',
+      [ctx.user.id],
+    );
     const row = await db.one(
       `UPDATE users
           SET legal_terms_version = $2, legal_accepted_at = now(), updated_at = now()
@@ -88,6 +92,12 @@ route('meLegalAcceptance', ['POST'], 'me/legal-acceptance', async (ctx) => {
         RETURNING id, email, display_name, timezone, created_at, legal_terms_version, legal_accepted_at`,
       [ctx.user.id, input.version],
     );
+    // Accepting the Terms at sign-up (or a new legal version) turns every Privacy
+    // choice on by default, as the checkbox, Terms and Privacy Policy state.
+    // Re-accepting the same version must not override later withdrawals.
+    if (before?.legal_terms_version !== input.version) {
+      await setConsents(db, ctx.user.id, allConsentsGranted(), 'signup');
+    }
     return camel(row!);
   });
   invalidateUserCache(ctx.user.externalId);
@@ -254,7 +264,7 @@ route(
       await deleteBlobsStrict(paths.flatMap((p) => [p.blob_path, p.thumb_path, p.original_path]));
     } catch (err) {
       await withSystem((db) => recordAudit(db, ctx.user.id, 'account_delete_failed', { stage: 'photos' })).catch(() => undefined);
-      throw unavailable('Your photos could not be deleted, so your account was not deleted. Please try again or contact dayvunecontact@gmail.com.');
+      throw unavailable('Your photos could not be deleted, so your account was not deleted. Please try again or contact contact@dayvune.com.');
     }
     await withSystem(async (db) => {
       const u = await db.one<{ email: string | null }>('SELECT email FROM users WHERE id = $1', [ctx.user.id]);

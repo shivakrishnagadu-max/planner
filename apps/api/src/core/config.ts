@@ -90,7 +90,7 @@ export const config = {
     resendApiKey: env('RESEND_API_KEY'),
     from: env('EMAIL_FROM'),
     appBaseUrl: env('APP_BASE_URL', 'https://www.dayvune.com')!.replace(/\/$/, ''),
-    supportEmail: env('SUPPORT_EMAIL', 'dayvunecontact@gmail.com')!,
+    supportEmail: env('SUPPORT_EMAIL', 'contact@dayvune.com')!,
   },
   support: {
     /** Who answers support requests. */
