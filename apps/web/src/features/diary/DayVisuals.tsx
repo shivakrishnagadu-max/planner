@@ -100,7 +100,7 @@ export function usePrompt(kind: EntryKind, date: string) {
 
 export function PromptCard({ prompt, onShuffle }: { prompt: string; onShuffle: () => void }) {
   return (
-    <div className="mb-3 flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: 'color-mix(in srgb, var(--accent) 14%, var(--surface))' }}>
+    <div className="mb-3 flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: 'var(--bg-tint, var(--primary-soft))' }}>
       <AnimatePresence mode="wait">
         <motion.p
           key={prompt}
@@ -108,14 +108,14 @@ export function PromptCard({ prompt, onShuffle }: { prompt: string; onShuffle: (
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -6 }}
           transition={{ duration: 0.2 }}
-          className="min-w-0 flex-1 font-display text-[17px] font-semibold italic leading-snug"
+          className="min-w-0 flex-1 font-display text-[18px] font-normal italic leading-snug"
           aria-live="polite"
         >
           {prompt}
         </motion.p>
       </AnimatePresence>
       <button onClick={onShuffle} aria-label="Another question" title="Another question" className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:bg-surface hover:text-text">
-        <Shuffle className="h-4 w-4" />
+        <Shuffle className="h-4 w-4" strokeWidth={1.75} />
       </button>
     </div>
   );

@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router';
-import { CalendarDays, ChevronLeft, ChevronRight, History, Search } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { addDays, fmtDate, useToday } from '@/lib/dates';
-import { Button, Input, Tabs } from '@/components/ui';
+import { Button, Input } from '@/components/ui';
 import { DayView } from './DayView';
 import { OnThisDayView, SearchView } from './SearchViews';
 
@@ -30,24 +30,13 @@ export default function DiaryPage() {
 
   return (
     <div>
-      <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="scroll-thin -mx-1 overflow-x-auto px-1">
-          <Tabs<Tab>
-            value={tab}
-            onChange={(t) => update({ tab: t === 'day' ? null : t, new: null })}
-            options={[
-              { value: 'day', label: 'Day' },
-              { value: 'search', label: <span className="inline-flex items-center gap-1"><Search className="h-3.5 w-3.5" /> Search</span> },
-              { value: 'otd', label: <span className="inline-flex items-center gap-1"><History className="h-3.5 w-3.5" /> On This Day</span> },
-            ]}
-          />
-        </div>
-        {tab !== 'search' && (
+      {tab !== 'search' && (
+        <div className="mb-5 flex justify-start lg:justify-end">
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="icon" onClick={() => update({ date: addDays(date, -1) })} aria-label="Previous day">
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <p className="min-w-0 px-1 text-center font-display text-sm font-bold sm:min-w-56" aria-live="polite">
+            <p className="min-w-0 px-1 text-center text-sm font-medium sm:min-w-56" aria-live="polite">
               {fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
             </p>
             <Button variant="outline" size="icon" onClick={() => update({ date: addDays(date, 1) })} aria-label="Next day">
@@ -64,8 +53,8 @@ export default function DiaryPage() {
               </Button>
             )}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {tab === 'day' && <DayView date={date} focusComposer={focusComposer} />}
       {tab === 'search' && <SearchView onOpenDay={openDay} />}
