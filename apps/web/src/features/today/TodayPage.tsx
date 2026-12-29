@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { AnimatePresence } from 'framer-motion';
-import { Bell, Bookmark, CalendarDays, Clock, Cloud, CloudRain, Flower2, HeartPulse, Laugh, Lightbulb, ListChecks, Meh, Pill, Plus, Repeat, SkipForward, Smile, Sparkles, Wallet } from 'lucide-react';
+import { Bell, Bookmark, CalendarDays, Clock, Flower2, HeartPulse, Lightbulb, ListChecks, Pill, Plus, Repeat, SkipForward, Sparkles, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { dayRangeUtc, formatMoney, toWallClock, type DashboardData, type EventOccurrence, type IdeaSuggestion, type MedicineDose, type Reminder, type SavedItem, type Task, extractUrl } from '@lp/shared';
 import { api, qs } from '@/lib/api';
@@ -11,6 +11,7 @@ import { atLocalTime, fmtDate, fmtTime, greeting, localDate, useTimeZone, useTod
 import { Button, Card, CardHeader, Input, ProgressBar, Skeleton, SkeletonRows } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { TodayCheckins } from '@/features/track';
+import { MoodCard } from '@/features/track/MoodCard';
 import { DiyaRow, EveningCard, LiveSky, TrainLine, modeFor, type DayMode } from './TodayVisuals';
 import { TaskRow } from '@/features/tasks/TasksPage';
 import { FrogHero, FrogHint } from '@/features/tasks/TaskVisuals';
@@ -278,47 +279,6 @@ function CheckInCard({ date, view }: { date: string; view: DayMode }) {
 }
 
 
-const MOOD_CHIPS = [
-  { value: 1, label: 'Rough', Icon: CloudRain },
-  { value: 2, label: 'Low', Icon: Cloud },
-  { value: 3, label: 'Okay', Icon: Meh },
-  { value: 4, label: 'Good', Icon: Smile },
-  { value: 5, label: 'Great', Icon: Laugh },
-];
-
-/** Compact single-row mood bar tucked into the greeting banner; same mood state as Track. */
-function MoodChipBar({ date }: { date: string }) {
-  const invalidate = useInvalidate();
-  const mood = useQuery({ queryKey: qk.mood(date, date), queryFn: () => api.get<{ id: string; mood: number }[]>(`/health/mood${qs({ from: date, to: date })}`) });
-  const setMood = useMutation({
-    mutationFn: (m: number | null) => api.put('/health/mood/day', { date, mood: m }),
-    onSuccess: () => invalidate(['mood']),
-    onError: (e) => toast.error((e as Error).message),
-  });
-  const now = mood.data?.length ? mood.data[mood.data.length - 1]!.mood : null;
-  return (
-    <div className="mt-3 flex items-center gap-1.5 overflow-x-auto pb-0.5" role="radiogroup" aria-label="How are you feeling?">
-      <span className="shrink-0 text-xs font-medium opacity-90">How are you feeling?</span>
-      {MOOD_CHIPS.map(({ value, label, Icon }) => (
-        <button
-          key={value}
-          type="button"
-          role="radio"
-          aria-checked={now === value}
-          disabled={setMood.isPending}
-          onClick={() => setMood.mutate(now === value ? null : value)}
-          className={cn(
-            'inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition duration-150 active:scale-[0.98] disabled:opacity-60',
-            now === value ? 'bg-white text-[#4C1D95]' : 'bg-black/15 text-white hover:bg-black/25',
-          )}
-        >
-          <Icon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** One untried saved item at a time: add it to today, or skip to the next. Empty: quick-save input. */
 function TrySomethingSaved({ date }: { date: string }) {
   const invalidate = useInvalidate();
@@ -456,7 +416,7 @@ export default function TodayPage() {
   const schedule = <Schedule key="schedule" date={today} onPlan={() => setPlanDate(today)} />;
   const money = <MoneyToday key="money" m={d?.money} />;
   const leftCol = [tasksCard, schedule, <TrySomethingSaved key="try-saved" date={today} />];
-  const rightCol = [habits, money, <DoneTodayStrip key="done" date={today} />, checkIn];
+  const rightCol = [...(mode !== 'evening' ? [<MoodCard key="mood" date={today} />] : []), habits, money, <DoneTodayStrip key="done" date={today} />, checkIn];
 
   return (
     <div className="space-y-5">
@@ -467,7 +427,6 @@ export default function TodayPage() {
           {firstName && `, ${firstName}`}
         </h1>
         {facts && <p className="mt-1 text-sm opacity-95">{facts}</p>}
-        {mode !== 'evening' && <MoodChipBar date={today} />}
         <SlowLoadNote loading={loading} />
       </LiveSky>
 
