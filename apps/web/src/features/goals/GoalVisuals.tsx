@@ -131,9 +131,9 @@ export function FutureNote({ note, open: forceOpen }: { note: string; open?: boo
   const [peek, setPeek] = useState(false);
   const shown = forceOpen || peek;
   return (
-    <div className="rounded-xl border border-dashed px-3 py-2" style={{ borderColor: soft('#ff8fab', 70), background: soft('#ff8fab', 10) }}>
-      <button onClick={() => !forceOpen && setPeek((p) => !p)} aria-expanded={shown} className="flex w-full cursor-pointer items-center gap-2 text-left text-xs font-semibold" style={{ color: '#d6336c' }}>
-        {shown ? <MailOpen className="h-4 w-4" /> : <Mail className="h-4 w-4" />}
+    <div className="rounded-xl border px-3 py-2" style={{ borderColor: 'var(--border-hairline, var(--border))', background: 'var(--bg-tint, var(--primary-soft))' }}>
+      <button onClick={() => !forceOpen && setPeek((p) => !p)} aria-expanded={shown} className="flex w-full cursor-pointer items-center gap-2 text-left text-xs font-semibold text-primary transition-all duration-150 ease-out active:scale-[0.98]">
+        {shown ? <MailOpen className="h-4 w-4" strokeWidth={1.75} style={{ color: 'var(--accent-warm, var(--accent))' }} /> : <Mail className="h-4 w-4" strokeWidth={1.75} style={{ color: 'var(--accent-warm, var(--accent))' }} />}
         {forceOpen ? 'Your note from future you' : shown ? 'Note from future you' : 'A note from future you is waiting — opens at the summit (tap to peek)'}
       </button>
       <AnimatePresence initial={false}>
@@ -161,18 +161,18 @@ export function LetterModal({ goal, onClose }: { goal: Goal | null; onClose: () 
             className="relative z-10 mx-3 rounded-xl border border-border p-4 pb-10 shadow-lg"
             style={{ background: 'linear-gradient(var(--surface), var(--surface)), var(--bg)' }}
           >
-            <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: '#d6336c' }}>
+            <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: 'var(--accent-warm, var(--accent))' }}>
               From future you
             </p>
             <p className="mt-1 whitespace-pre-line font-display text-base italic leading-relaxed">“{goal.futureNote}”</p>
             <p className="mt-2 text-right text-xs text-muted">— you, who made it to the top</p>
           </motion.div>
           {/* envelope, its flap folding open behind the letter */}
-          <div className="relative z-20 -mt-8 h-16 rounded-b-xl" style={{ background: soft('#ff8fab', 40), clipPath: 'polygon(0 0, 50% 45%, 100% 0, 100% 100%, 0 100%)' }} />
+          <div className="relative z-20 -mt-8 h-16 rounded-b-xl" style={{ background: soft('var(--primary)', 25), clipPath: 'polygon(0 0, 50% 45%, 100% 0, 100% 100%, 0 100%)' }} />
           <motion.div
             aria-hidden
             className="absolute inset-x-0 bottom-16 z-0 h-10 origin-bottom"
-            style={{ background: soft('#ff8fab', 55), clipPath: 'polygon(0 100%, 50% 0, 100% 100%)' }}
+            style={{ background: soft('var(--primary)', 35), clipPath: 'polygon(0 100%, 50% 0, 100% 100%)' }}
             initial={reduce ? false : { rotateX: -180 }}
             animate={{ rotateX: 0 }}
             transition={{ duration: 0.5, ease: 'easeInOut' }}
