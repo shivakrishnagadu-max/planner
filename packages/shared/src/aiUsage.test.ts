@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AI_PLAN_LIMITS, aiMonthBounds, estimateAiCostPaise, isAiLimitReached } from './aiUsage';
+import { AI_PLAN_LIMITS, aiMonthBounds, aiRatesFor, estimateAiCostPaise, isAiLimitReached } from './aiUsage';
 
 describe('AI plan limits', () => {
   it('defaults Free 20/₹5, Founding+Base 100/₹25, AI Premium 1000/₹150', () => {
@@ -8,12 +8,15 @@ describe('AI plan limits', () => {
     expect(AI_PLAN_LIMITS.base).toEqual({ monthlyRequests: 100, monthlyCostPaise: 2500 });
     expect(AI_PLAN_LIMITS.ai_premium).toEqual({ monthlyRequests: 1000, monthlyCostPaise: 15000 });
   });
-  it('estimates gpt-4.1-mini cost in paise', () => {
-    // 1M input = 3600 paise, 1M output = 14400 paise.
-    expect(estimateAiCostPaise(1_000_000, 0)).toBe(3600);
-    expect(estimateAiCostPaise(0, 1_000_000)).toBe(14400);
-    expect(estimateAiCostPaise(1000, 500)).toBeCloseTo(10.8);
-    expect(estimateAiCostPaise(-5, Number.NaN)).toBe(0);
+  it('estimates cost with the price of the model that answered', () => {
+    const mini = aiRatesFor('gpt-4o-mini-2024-07-18');
+    expect(estimateAiCostPaise(1_000_000, 0, mini)).toBe(1425);
+    expect(estimateAiCostPaise(0, 1_000_000, mini)).toBe(5700);
+    expect(estimateAiCostPaise(-5, Number.NaN, mini)).toBe(0);
+    expect(aiRatesFor('gpt-6-luna')).toEqual({ input: 950, output: 4750 });
+  });
+  it('uses the dearest known price for a model it does not know', () => {
+    for (const m of ['gpt-9', 'gpt-4o-mini-audio', undefined, null]) expect(aiRatesFor(m)).toEqual({ input: 3800, output: 15200 });
   });
   it('reaches limit on requests or cost', () => {
     expect(isAiLimitReached({ requests: 20, estimatedCostPaise: 0 }, AI_PLAN_LIMITS.free)).toBe(true);

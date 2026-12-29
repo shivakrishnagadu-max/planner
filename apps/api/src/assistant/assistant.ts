@@ -165,7 +165,7 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * Tags for a spoken expense: tags the user named (only existing ones — never created implicitly),
  * else the tags used last time for the same description, else tags whose name appears in it.
  */
-async function resolveExpenseTags(db: Db, description: string, named: string[] | undefined) {
+export async function resolveExpenseTags(db: Db, description: string, named: string[] | undefined) {
   const all = await db.query<{ id: string; name: string }>('SELECT id, name FROM expense_tags WHERE NOT archived');
   if (named?.length) {
     const ids: string[] = [];

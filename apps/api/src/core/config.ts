@@ -51,9 +51,9 @@ export const config = {
     apiKey: env('AZURE_OPENAI_API_KEY'),
     deployment: env('AZURE_OPENAI_DEPLOYMENT'),
     apiVersion: env('AZURE_OPENAI_API_VERSION', '2024-10-21'),
-    // Estimated-cost rates in paise per 1M tokens (gpt-4.1-mini defaults).
-    inputPaisePerMillion: envNumber('AI_INPUT_PAISE_PER_MILLION', 3600),
-    outputPaisePerMillion: envNumber('AI_OUTPUT_PAISE_PER_MILLION', 14400),
+    // Paise per 1M tokens. Only needed to override the built-in price list (aiRatesFor in @lp/shared).
+    inputPaisePerMillion: env('AI_INPUT_PAISE_PER_MILLION') ? envNumber('AI_INPUT_PAISE_PER_MILLION', 0) : undefined,
+    outputPaisePerMillion: env('AI_OUTPUT_PAISE_PER_MILLION') ? envNumber('AI_OUTPUT_PAISE_PER_MILLION', 0) : undefined,
     limits: {
       free: {
         monthlyRequests: envNumber('AI_FREE_MONTHLY_REQUESTS', 20),

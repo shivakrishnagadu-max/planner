@@ -48,8 +48,8 @@ export function LegalAgreementCheckbox({
 
 export const PENDING_CONSENTS_KEY = 'lp-pending-consents';
 
-/** Shiva chose one bundled sign-up checkbox: ticking it grants every purpose; withdrawal stays in Settings. */
-export const ALL_CONSENTS: ConsentChoices = Object.fromEntries(CONSENT_PURPOSE_INFO.map((i) => [i.purpose, true]));
+/** Shiva chose one bundled sign-up checkbox: ticking it grants every purpose except those asked on first use; withdrawal stays in Settings. */
+export const ALL_CONSENTS: ConsentChoices = Object.fromEntries(CONSENT_PURPOSE_INFO.filter((i) => !i.askedOnFirstUse).map((i) => [i.purpose, true]));
 
 export function rememberPendingConsents(choices: ConsentChoices) {
   try {

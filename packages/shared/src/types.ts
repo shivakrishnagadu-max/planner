@@ -692,4 +692,6 @@ export interface AiUsageSummary {
   remainingRequests: number;
   remainingCostPaise: number;
   limitReached: boolean;
+  /** Receipt scans this month. Each one also counts as an AI request. `left` allows for both limits. */
+  scans: { used: number; limit: number; left: number };
 }

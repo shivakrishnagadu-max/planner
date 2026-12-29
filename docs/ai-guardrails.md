@@ -19,8 +19,12 @@ guardrail failure uses that fallback instead of showing raw model output.
 | Food estimate               | `ai_assistant`  | Unmatched food names only                                                                                              | Nutrition JSON, bounds-validated, cached |
 | Diary summary / Auto Diary  | `ai_diary`      | That day's timeline labels/details, journal entries, day stats                                                         | Free text, validated, else template      |
 | Tiny steps                  | `ai_assistant`  | Task/habit title only                                                                                                  | Two short steps, schema-validated        |
+| Receipt scanning            | `receipt_scan`  | One receipt picture, metadata removed, at most 768 px on the short side                                                | Form values, checked by `readReceiptFields`, saved only by the user |
 
-No photos, audio, passwords, payment data or other users' data are sent.
+Except for that receipt picture, no photos, audio, passwords, payment data or other users' data are sent. A receipt can
+show names, phone numbers or card digits; the text filters below cannot see inside a picture, so the consent screen
+tells people to cover them. Dayvune does not store the picture. The model never sees the user's other expenses.
+
 Voice is separate (`voice` consent, Azure Speech / browser vendor).
 
 ## Consent and caps (existing, relied on here)
@@ -80,7 +84,8 @@ has consented, because the feature needs them.
   encouragement. Reflecting the user's own records ("you took your
   tablet", "you spent ₹500") remains allowed. Unsafe text → template
   summary / notes dropped.
-- Temperature is low (0.2 JSON, 0.4 text); output tokens are clamped per
+- Receipt totals that are unclear or in another currency come back empty, never guessed.
+- Temperature is low (0.2 JSON, 0.4 text; not used by gpt-5.1 and later); output tokens are clamped per
   feature regardless of caller requests.
 
 ## Medical, financial and crisis limits

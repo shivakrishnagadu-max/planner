@@ -21,6 +21,7 @@ export const AI_INPUT_LIMITS: Record<AiFeature, number> = {
   food_estimate: 2_000,
   diary_summary: 40_000,
   tiny_step: 500,
+  receipt_scan: 200, // a fixed sentence; the picture is limited in modules/receipts.ts
 };
 
 export const AI_OUTPUT_TOKEN_LIMITS: Record<AiFeature, number> = {
@@ -29,6 +30,7 @@ export const AI_OUTPUT_TOKEN_LIMITS: Record<AiFeature, number> = {
   food_estimate: 800,
   diary_summary: 900,
   tiny_step: 200,
+  receipt_scan: 300,
 };
 
 export function clampMaxTokens(feature: AiFeature, requested?: number): number {

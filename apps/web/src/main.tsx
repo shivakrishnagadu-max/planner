@@ -39,6 +39,9 @@ function Gate() {
   );
 }
 
+// Receives pictures from Android's Share menu (public/sw.js).
+if ('serviceWorker' in navigator) window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js').catch(() => undefined));
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>

@@ -10,7 +10,7 @@ vi.mock('@/lib/api', () => ({
       requests: 42, promptTokens: 1000, completionTokens: 500, totalTokens: 1500,
       estimatedCostPaise: 1080, estimatedCostRupees: 10.8,
       limits: { monthlyRequests: 100, monthlyCostPaise: 2500 },
-      remainingRequests: 58, remainingCostPaise: 1420, limitReached: false,
+      remainingRequests: 58, remainingCostPaise: 1420, limitReached: false, scans: { used: 3, limit: 30, left: 27 },
     }),
   },
 }));
@@ -23,6 +23,7 @@ describe('AiUsageCard', () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByText(/42 of 100 AI requests/)).toBeInTheDocument();
+    expect(screen.getByText(/3 of 30 receipt scans/)).toBeInTheDocument();
     expect(screen.getByText(/58 remaining/)).toBeInTheDocument();
     expect(screen.getByText(/estimated AI cost ₹10\.80/)).toBeInTheDocument();
   });

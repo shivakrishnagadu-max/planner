@@ -15,6 +15,7 @@ export * from './starterFoods';
 export * from './saved';
 export * from './billing';
 export * from './aiUsage';
+export * from './receipt';
 export * from './support';
 export * from './admin';
 export * from './whatsapp';

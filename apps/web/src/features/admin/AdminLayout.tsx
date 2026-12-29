@@ -8,6 +8,7 @@ const TABS = [
   { to: '/admin', label: 'Overview', end: true },
   { to: '/admin/users', label: 'Users', end: false },
   { to: '/admin/attention', label: 'Needs attention', end: false },
+  { to: '/admin/limits', label: 'Limits', end: false },
 ];
 
 /** Only decides what to show; the API checks admin access on every request. */

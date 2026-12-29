@@ -75,13 +75,14 @@ describe.skipIf(!up)('API integration', () => {
 
   it('DPDP consents default off, grant and withdraw with evidence', async () => {
     const fresh = await signIn(`consent-${run}@example.test`);
+    expect((await fresh('GET', '/me/consents')).body.data.find((c: any) => c.purpose === 'receipt_scan').granted).toBe(false);
     // signIn grants ai/voice for other tests; whatsapp/analytics/marketing remain default off.
     const initial = await fresh('GET', '/me/consents');
     expect(initial.status).toBe(200);
     const byPurpose = Object.fromEntries(initial.body.data.map((c: any) => [c.purpose, c.granted]));
     expect(byPurpose).toMatchObject({ ai_assistant: true, ai_diary: true, voice: true, whatsapp: false, analytics: false, marketing: false });
     const me = await fresh('GET', '/me');
-    expect(me.body.data.consents).toHaveLength(6);
+    expect(me.body.data.consents).toHaveLength(7);
 
     const granted = await fresh('PUT', '/me/consents', { consents: { analytics: true }, source: 'settings' });
     expect(granted.body.data.find((c: any) => c.purpose === 'analytics')).toMatchObject({ granted: true, source: 'settings' });
@@ -968,5 +969,24 @@ describe.skipIf(!up)('API integration', () => {
     expect(again.views).toHaveLength(1);
     expect(again.views[0].by).toBe('admin@example.test');
     expect((await admin('GET', '/manage/users/00000000-0000-4000-8000-000000000000')).status).toBe(404);
+  });
+
+  it('receipt scan limits: only admins set them, and they apply straight away', async () => {
+    const user = await signIn(`scan-${run}@example.test`);
+    const admin = await signIn('admin@example.test');
+    const defaults = { free: 5, founding: 30, base: 30, ai_premium: 30 };
+    expect((await user('GET', '/manage/scan-limits')).status).toBe(403);
+    expect((await user('PUT', '/manage/scan-limits', { ...defaults, free: 999 })).status).toBe(403);
+    try {
+      const set = await admin('PUT', '/manage/scan-limits', { ...defaults, free: 7 });
+      expect(set.body.data).toMatchObject({ limits: { ...defaults, free: 7 }, defaults, updatedBy: 'admin@example.test' });
+      expect((await user('GET', '/billing/ai-usage')).body.data.scans).toEqual({ used: 0, limit: 7, left: 7 });
+      expect((await admin('PUT', '/manage/scan-limits', { ...defaults, free: 50 })).status).toBe(200);
+      // A scan is also an AI request, and Free has 20 of those.
+      expect((await user('GET', '/billing/ai-usage')).body.data.scans).toEqual({ used: 0, limit: 50, left: 20 });
+      for (const bad of [{ free: 5 }, { ...defaults, base: -1 }, { ...defaults, base: 2.5 }]) expect((await admin('PUT', '/manage/scan-limits', bad)).status).toBe(400);
+    } finally {
+      await admin('PUT', '/manage/scan-limits', defaults);
+    }
   });
 });

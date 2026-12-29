@@ -17,7 +17,7 @@ export function AiUsageCard() {
 
   return (
     <Card>
-      <CardHeader title="AI usage" icon={<Sparkles className="h-4 w-4" />} subtitle="Assistant, Plan My Day, food estimates and diary summaries" />
+      <CardHeader title="AI usage" icon={<Sparkles className="h-4 w-4" />} subtitle="Assistant, Plan My Day, food estimates, diary summaries and receipt scans" />
       {usage.isLoading ? (
         <p className="text-sm text-muted">Loading AI usage…</p>
       ) : usage.isError || !u ? (
@@ -45,6 +45,9 @@ export function AiUsageCard() {
           <p className="text-xs text-muted">
             {u.totalTokens.toLocaleString('en-IN')} tokens · estimated AI cost ₹{u.estimatedCostRupees.toFixed(2)} of ₹
             {(u.limits.monthlyCostPaise / 100).toLocaleString('en-IN')} monthly cap.
+          </p>
+          <p className="text-xs text-muted">
+            {u.scans.used} of {u.scans.limit} receipt scans used this month. Each scan is also 1 AI request.
           </p>
           {u.limitReached ? (
             <p className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted">

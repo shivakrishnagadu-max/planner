@@ -24,6 +24,7 @@ grantable/withdrawable in Settings, and enforced server-side (verify each gate i
 | `voice` | Azure Speech, or browser vendor if browser speech recognition is used | Voice dictation / Azure Speech tokens blocked |
 | `whatsapp` | Meta WhatsApp Business Platform reminders to a user-provided mobile number (**future, not yet built**) | No WhatsApp reminders |
 | `analytics` | Optional product analytics (aggregate feature usage) | No optional analytics; essential security/diagnostic logs are separate |
+| `receipt_scan` | Azure OpenAI: one receipt picture per scan, asked on first use. Re-encoded first (location and other metadata removed), held in memory for the request only, never written to storage, database or logs. May show names, phone numbers, card digits | Expenses are added by hand |
 | `marketing` | Optional marketing messages | No marketing; essential account/payment/security/service messages separate |
 
 Core planner processing (account, tasks, journal storage, billing) does not depend on
@@ -47,6 +48,7 @@ inventory: **TBD — generate from schema and review.**
 | Assistant | `assistant_actions`; AI request/response handling (verify what is logged/stored) | AI assistant actions | Only with `ai_assistant`; prompt logging **TBD/verify** |
 | Notifications | `notification_jobs`, `notifications` | In-app reminders/notifications | Future WhatsApp needs mobile number + `whatsapp` consent |
 | Billing | `billing_orders`, `user_entitlements` | Razorpay checkout, plan entitlement | Card/UPI details handled by Razorpay, not stored by Dayvune (verify); order/payment IDs stored |
+| App settings | `app_settings` (receipt scan limits) | Set by admins | No personal data except which admin changed it |
 | Usage/email events | `ai_usage_events`, `email_events` | AI caps/cost, email delivery records | Minimise content; no journal text in usage events (verify) |
 | Security/diagnostic logs | Function/platform logs (exact fields **TBD/verify**) | Security, debugging, abuse prevention | Redact secrets/personal data; retention **TBD** |
 | Device/browser | Browser speech vendor processing if used (`voice`); cookies/local storage inventory **TBD/verify** | Dictation, session, preferences | Disclose browser-vendor route in Privacy Policy (verify live wording) |

@@ -116,6 +116,7 @@ const AdminLayout = lazy(() => import('@/features/admin/AdminLayout'));
 const AdminOverview = lazy(() => import('@/features/admin/OverviewPage'));
 const AdminUsers = lazy(() => import('@/features/admin/UsersPage'));
 const AdminUser = lazy(() => import('@/features/admin/UserPage'));
+const AdminLimits = lazy(() => import('@/features/admin/LimitsPage'));
 const AdminAttention = lazy(() => import('@/features/admin/AttentionPage'));
 const Saved = lazy(() => import('@/features/saved/SavedPage'));
 
@@ -168,13 +169,14 @@ export const router = createBrowserRouter([
           { path: 'users', element: <AdminUsers /> },
           { path: 'users/:id', element: <AdminUser /> },
           { path: 'attention', element: <AdminAttention /> },
+          { path: 'limits', element: <AdminLimits /> },
         ],
       },
       { path: 'support', element: <Support /> },
       { path: 'support/team', element: <SupportTeam /> },
       { path: 'support/team/:id', element: <SupportTeamThread /> },
       { path: 'support/:id', element: <SupportThread /> },
-      // The phone's Share menu opens /share?title=…&text=…&url=… (see manifest.webmanifest).
+      // Shared text and links arrive as /share?title=…&text=…&url=…, pictures as /money?scan=shared (see public/sw.js).
       { path: 'share', element: <Moved to="/plan/saved?add=1" /> },
       { path: 'saved', element: <Moved to="/plan/saved" /> },
 

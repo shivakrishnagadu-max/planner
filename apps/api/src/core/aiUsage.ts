@@ -6,6 +6,7 @@
  */
 import {
   aiMonthBounds,
+  aiRatesFor,
   estimateAiCostPaise,
   isAiLimitReached,
   isEntitlementActive,
@@ -14,6 +15,7 @@ import {
   type BillingPlanId,
 } from '@lp/shared';
 import { config } from './config';
+import { countScans, getScanLimits } from './scanLimits';
 import { redactForLog } from './aiGuardrails';
 import { withSystem, withUser, type Db } from './db';
 
@@ -60,6 +62,10 @@ export async function getAiUsageSummary(userId: string, now = new Date()): Promi
     const usage = await usageRow(db, userId, start, end);
     const limits = config.ai.limits[plan];
     const estimatedCostPaise = Number(usage.estimated_cost_paise) || 0;
+    const limitReached = isAiLimitReached({ requests: usage.requests, estimatedCostPaise }, limits);
+    const remainingRequests = Math.max(0, limits.monthlyRequests - usage.requests);
+    const scansUsed = await countScans(db, userId, start, end);
+    const scanLimit = (await getScanLimits(db))[plan];
     return {
       plan,
       monthStart: start.toISOString(),
@@ -71,9 +77,10 @@ export async function getAiUsageSummary(userId: string, now = new Date()): Promi
       estimatedCostPaise,
       estimatedCostRupees: estimatedCostPaise / 100,
       limits,
-      remainingRequests: Math.max(0, limits.monthlyRequests - usage.requests),
+      remainingRequests,
       remainingCostPaise: Math.max(0, limits.monthlyCostPaise - estimatedCostPaise),
-      limitReached: isAiLimitReached({ requests: usage.requests, estimatedCostPaise }, limits),
+      limitReached,
+      scans: { used: scansUsed, limit: scanLimit, left: limitReached ? 0 : Math.min(remainingRequests, Math.max(0, scanLimit - scansUsed)) },
     };
   });
 }
@@ -100,7 +107,9 @@ export async function reserveAiUsage(
     const plan = await effectivePlan(db, userId);
     const usage = await usageRow(db, userId, start, end);
     const limits = config.ai.limits[plan];
-    const reached = isAiLimitReached(
+    const scansFull =
+      feature === 'receipt_scan' && (await countScans(db, userId, start, end)) >= (await getScanLimits(db))[plan];
+    const reached = scansFull || isAiLimitReached(
       { requests: usage.requests, estimatedCostPaise: Number(usage.estimated_cost_paise) || 0 },
       limits,
     );
@@ -126,12 +135,11 @@ export async function completeAiUsage(
   const promptTokens = Math.max(0, Math.round(usage?.promptTokens ?? 0));
   const completionTokens = Math.max(0, Math.round(usage?.completionTokens ?? 0));
   const totalTokens = Math.max(promptTokens + completionTokens, Math.round(usage?.totalTokens ?? 0));
-  const cost = estimateAiCostPaise(
-    promptTokens,
-    completionTokens,
-    config.ai.inputPaisePerMillion,
-    config.ai.outputPaisePerMillion,
-  );
+  const rates = aiRatesFor(usage?.model ?? config.ai.deployment);
+  const cost = estimateAiCostPaise(promptTokens, completionTokens, {
+    input: config.ai.inputPaisePerMillion ?? rates.input,
+    output: config.ai.outputPaisePerMillion ?? rates.output,
+  });
   await withSystem((db) =>
     db.query(
       `UPDATE ai_usage_events

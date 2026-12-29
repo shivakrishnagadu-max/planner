@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import {
@@ -14,6 +14,7 @@ import {
   PiggyBank,
   Plus,
   Receipt,
+  ScanLine,
   Search,
   Tags as TagsIcon,
   Trash2,
@@ -23,12 +24,14 @@ import { toast } from 'sonner';
 import { CURRENCIES, ExpenseTagPatch, guessCurrency, monthBounds, shiftMonth, type Bill, type Expense, type ExpenseTag, type MoneySummary } from '@lp/shared';
 import { api, qs } from '@/lib/api';
 import { fmtDate, fmtTime, useTimeZone, useToday } from '@/lib/dates';
-import { useInvalidate, useUpdatePreferences } from '@/hooks/useMe';
+import { useInvalidate, useMe, useUpdatePreferences } from '@/hooks/useMe';
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorNote, Field, Input, Modal, PageHeader, ProgressBar, Select, Skeleton, Switch, Tabs } from '@/components/ui';
 import { BarChart } from '@/features/health/charts';
 import { useDebounced } from '@/features/memories/useDebounced';
 import { cn } from '@/lib/cn';
 import { ExpenseDialog, NewTagForm, TagChip } from './ExpenseDialog';
+import { ScanReceiptDialog } from './ScanReceiptDialog';
+import { takeSharedPicture } from './receiptImage';
 import { BillDialog, BudgetDialog, PayBillDialog } from './BillDialogs';
 import { MoneyJar, SmallWins, TagBubbles } from './MoneyVisuals';
 import { EmojiPicker } from './EmojiPicker';
@@ -797,6 +800,9 @@ export default function MoneyPage() {
   const [month, setMonth] = useState(today.slice(0, 7));
   const [expenseOpen, setExpenseOpen] = useState(false);
   const [editing, setEditing] = useState<Expense | null>(null);
+  const canScan = useMe().data?.capabilities.ai ?? false;
+  const [scanOpen, setScanOpen] = useState(false);
+  const [sharedPicture, setSharedPicture] = useState<Blob | null>(null);
   const [billOpen, setBillOpen] = useState(false);
   const [editingBill, setEditingBill] = useState<Bill | null>(null);
   const [paying, setPaying] = useState<Bill | null>(null);
@@ -814,6 +820,25 @@ export default function MoneyPage() {
     }
   }, [params, setParams]);
 
+  // A picture shared from another app (Android). Wait for the profile: it says whether scanning works.
+  const scanParam = params.get('scan');
+  const ready = useMe().isSuccess;
+  const taking = useRef(false);
+  useEffect(() => {
+    if (!scanParam || !ready || taking.current) return;
+    taking.current = true; // the picture can be taken only once
+    params.delete('scan');
+    setParams(params, { replace: true });
+    void (scanParam === 'shared' ? takeSharedPicture() : Promise.resolve(null)).then((picture) => {
+      taking.current = false;
+      if (!canScan) return toast.info('Receipt scanning is not available right now', { description: 'You can add the expense by hand.' });
+      if (!picture) toast.error('The shared picture did not arrive', { description: 'Choose it here instead.' });
+      setSharedPicture(picture);
+      setScanOpen(true);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scanParam, ready]);
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -821,14 +846,21 @@ export default function MoneyPage() {
         icon={<Wallet className="h-6 w-6" />}
         subtitle="Track what you spend, tag it your way, and stay ahead of bills"
         actions={
-          <Button
-            onClick={() => {
-              setEditing(null);
-              setExpenseOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" /> Add expense
-          </Button>
+          <>
+            <Button
+              onClick={() => {
+                setEditing(null);
+                setExpenseOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" /> Add expense
+            </Button>
+            {canScan && (
+              <Button variant="outline" onClick={() => setScanOpen(true)}>
+                <ScanLine className="h-4 w-4" /> Scan receipt
+              </Button>
+            )}
+          </>
         }
       />
 
@@ -896,6 +928,20 @@ export default function MoneyPage() {
         </p>
       )}
 
+      <ScanReceiptDialog
+        open={scanOpen}
+        shared={sharedPicture}
+        onClose={() => {
+          setScanOpen(false);
+          setSharedPicture(null);
+        }}
+        onAddByHand={() => {
+          setScanOpen(false);
+          setSharedPicture(null);
+          setEditing(null);
+          setExpenseOpen(true);
+        }}
+      />
       <ExpenseDialog open={expenseOpen} onClose={() => setExpenseOpen(false)} expense={editing} />
       <BillDialog open={billOpen} onClose={() => setBillOpen(false)} bill={editingBill} />
       <PayBillDialog bill={paying} onClose={() => setPaying(null)} />

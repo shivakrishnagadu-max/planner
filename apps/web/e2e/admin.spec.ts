@@ -32,4 +32,15 @@ test('admins can find a user; everyone else is sent away', async ({ browser }) =
   await expect(admin.getByText(email)).toBeVisible();
   await expect(admin.getByText('Who viewed this page')).toBeVisible();
   await expect(admin.getByText('admin@example.test').first()).toBeVisible();
+
+  await admin.goto('/admin/limits');
+  await admin.getByRole('button', { name: 'Use suggested numbers' }).click();
+  await admin.getByLabel('Free', { exact: true }).fill('6');
+  await admin.getByRole('button', { name: 'Save limits' }).click();
+  await expect(admin.getByText('Scan limits saved')).toBeVisible();
+  await admin.reload();
+  await expect(admin.getByLabel('Free', { exact: true })).toHaveValue('6');
+  await admin.getByRole('button', { name: 'Use suggested numbers' }).click();
+  await admin.getByRole('button', { name: 'Save limits' }).click();
+  await expect(admin.getByText('Scan limits saved')).toBeVisible();
 });

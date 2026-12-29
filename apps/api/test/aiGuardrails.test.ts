@@ -8,6 +8,14 @@ import {
   validateAiTextOutput,
   wrapUntrustedUserContent,
 } from '../src/core/aiGuardrails';
+import { modelParams } from '../src/core/ai';
+
+describe('model settings', () => {
+  it('sends each model family the settings it accepts', () => {
+    expect(modelParams('gpt-4o-mini', true, 300)).toEqual({ temperature: 0.2, max_tokens: 300 });
+    expect(modelParams('gpt-6-luna', true, 300)).toEqual({ reasoning_effort: 'none', max_completion_tokens: 300 });
+  });
+});
 
 describe('AI input guardrails', () => {
   it('allows ordinary planner requests and journal text', () => {

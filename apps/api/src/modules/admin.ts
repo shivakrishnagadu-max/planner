@@ -1,6 +1,6 @@
 /**
- * Admin view (read-only). Open only to the sign-in ids in ADMIN_USER_IDS, a separate list from the
- * support team's. It reads accounts, plans, payments, AI totals and messages Dayvune sent. It must
+ * Admin view: reads accounts and sets the monthly scan limits. Open only to the sign-in ids in
+ * ADMIN_USER_IDS, a separate list from the support team's. It reads accounts, plans, payments, AI totals and messages Dayvune sent. It must
  * never read planner content: tasks, events, journal, health, mood, money or photos.
  *
  * Routes start with "manage" because the Functions host reserves "admin".
@@ -9,9 +9,12 @@ import {
   ADMIN_PAGE_SIZE,
   AI_NEAR_LIMIT,
   AdminUserSearch,
+  DEFAULT_SCAN_LIMITS,
+  ScanLimits,
   aiMonthBounds,
   type AdminIssue,
   type AdminOverview,
+  type AdminScanLimits,
   type AdminUser,
   type AdminUserDetail,
   type AdminUserPage,
@@ -23,6 +26,7 @@ import { camel, camelAll, withSystem, type Db } from '../core/db';
 import { config, isAdmin } from '../core/config';
 import { consentSql } from '../core/consents';
 import { forbidden, notFound } from '../core/errors';
+import { getScanLimits } from '../core/scanLimits';
 
 function requireAdmin(ctx: Ctx) {
   if (!isAdmin(ctx.user.externalId)) throw forbidden('Only Dayvune admins can open this');
@@ -133,6 +137,33 @@ route('manageOverview', ['GET'], 'manage/overview', async (ctx) => {
       support: { waiting: support.waiting, oldestWaitingAt: support.oldest?.toISOString() ?? null },
       attention: (await findIssues(db)).length,
     };
+  });
+  return { data };
+});
+
+async function scanLimits(db: Db): Promise<AdminScanLimits> {
+  const row = await db.one<{ updated_at: Date; by: string | null }>(
+    `SELECT s.updated_at, coalesce(u.email, u.display_name) AS by
+     FROM app_settings s LEFT JOIN users u ON u.id = s.updated_by WHERE s.key = 'scan_limits'`,
+  );
+  return { limits: await getScanLimits(db), defaults: DEFAULT_SCAN_LIMITS, updatedAt: row?.updated_at.toISOString() ?? null, updatedBy: row?.by ?? null };
+}
+
+route('manageScanLimits', ['GET'], 'manage/scan-limits', async (ctx) => {
+  requireAdmin(ctx);
+  return { data: await withSystem(scanLimits) };
+});
+
+route('manageScanLimitsSet', ['PUT'], 'manage/scan-limits', async (ctx) => {
+  requireAdmin(ctx);
+  const input = await ctx.body(ScanLimits);
+  const data = await withSystem(async (db) => {
+    await db.query(
+      `INSERT INTO app_settings (key, value, updated_by) VALUES ('scan_limits', $1, $2)
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+      [JSON.stringify(input), ctx.user.id],
+    );
+    return scanLimits(db);
   });
   return { data };
 });

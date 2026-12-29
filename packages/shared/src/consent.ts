@@ -8,6 +8,7 @@ export const CONSENT_PURPOSES = [
   'whatsapp',
   'analytics',
   'marketing',
+  'receipt_scan',
 ] as const;
 
 export type ConsentPurpose = (typeof CONSENT_PURPOSES)[number];
@@ -16,6 +17,8 @@ export interface ConsentPurposeInfo {
   purpose: ConsentPurpose;
   label: string;
   description: string;
+  /** Asked the first time the feature is used, so it is not part of the sign-up checkbox. */
+  askedOnFirstUse?: boolean;
 }
 
 export const CONSENT_PURPOSE_INFO: ConsentPurposeInfo[] = [
@@ -54,6 +57,13 @@ export const CONSENT_PURPOSE_INFO: ConsentPurposeInfo[] = [
     label: 'Marketing messages',
     description:
       'Allow optional marketing messages about Dayvune. Essential account, payment, security and service messages are separate.',
+  },
+  {
+    purpose: 'receipt_scan',
+    label: 'Receipt scanning',
+    description:
+      'Allow Azure OpenAI to read the receipt pictures you scan or share, which can show names, phone numbers or card digits. Dayvune does not keep the picture. Off means you add expenses by hand.',
+    askedOnFirstUse: true,
   },
 ];
 

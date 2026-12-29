@@ -153,10 +153,18 @@ Override with `AI_FREE_MONTHLY_REQUESTS`, `AI_FREE_MONTHLY_COST_PAISE`,
 `AI_FOUNDING_MONTHLY_REQUESTS`, `AI_FOUNDING_MONTHLY_COST_PAISE`,
 `AI_BASE_MONTHLY_REQUESTS`, `AI_BASE_MONTHLY_COST_PAISE`,
 `AI_PREMIUM_MONTHLY_REQUESTS`, `AI_PREMIUM_MONTHLY_COST_PAISE` (cost caps in paise).
-Estimated-cost rates default to gpt-4.1-mini at ₹90/US$ (input US$0.40/1M tokens =
-3,600 paise/1M, output US$1.60/1M = 14,400 paise/1M); override with
-`AI_INPUT_PAISE_PER_MILLION` / `AI_OUTPUT_PAISE_PER_MILLION` when the model or price
-changes. Usage is visible at `GET /api/billing/ai-usage` and in Settings → AI usage.
+Estimated-cost rates follow the model that answered (`AI_MODEL_RATES` in
+`packages/shared/src/aiUsage.ts`, at ₹95/US$). Override with
+`AI_INPUT_PAISE_PER_MILLION` / `AI_OUTPUT_PAISE_PER_MILLION` only if Azure's price
+differs. Receipt scans per plan are set in the app: Admin → Limits.
+
+**Model change needed before 2027-04-14**, when Azure retires `gpt-4o-mini` and
+`gpt-4.1-mini`. Microsoft's replacement is `gpt-6-luna` (version `2026-09-22`). The API
+already supports it: deploy it under the name `gpt-6-luna` in the same Azure OpenAI
+resource, set `AZURE_OPENAI_DEPLOYMENT=gpt-6-luna`, test, then change `openAiModel` and
+`openAiModelVersion` in `infra/main.*.bicepparam`. Keep the deployment name equal to the
+model name, because request settings depend on it.
+Usage is visible at `GET /api/billing/ai-usage` and in Settings → AI usage.
 
 Plan emails (payment/renewal completed, renewal reminders 7 days and 1 day before
 expiry, expired) are sent via Resend and deduped in `email_events`. They stay

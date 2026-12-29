@@ -25,4 +25,5 @@ import './modules/support';
 import './modules/admin';
 import './modules/whatsapp';
 import './assistant/assistant';
+import './modules/receipts';
 import './jobs/jobs';

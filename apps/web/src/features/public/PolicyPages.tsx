@@ -268,7 +268,8 @@ export function TermsPage() {
           Optional features are off unless you turn them on in Settings &gt; Privacy choices:
           AI assistant, Plan My Day and food estimates; AI Auto Diary and diary summaries,
           including the nightly job; voice dictation; WhatsApp reminders when launched and after
-          you provide a mobile number; product analytics; and marketing messages. Turning a
+          you provide a mobile number; product analytics; marketing messages; and receipt
+          scanning, which asks you the first time you use it. Turning a
           choice on is your consent for that purpose, as described in the Privacy Policy.
           You can withdraw any choice anytime in Settings &gt; Privacy choices; withdrawal stops
           that optional processing going forward and does not affect your account or plan.
@@ -379,7 +380,7 @@ export function PrivacyPage() {
           items={[
             "To provide, secure, maintain and improve Dayvune and your account.",
             "To show your plans, records, summaries and Daily Auto Diary generated from your own records.",
-            "To process AI assistant, Plan My Day, AI diary and voice requests only when you have granted the separate consent for that purpose.",
+            "To process AI assistant, Plan My Day, AI diary, voice and receipt scanning requests only when you have granted the separate consent for that purpose.",
             "To activate and manage paid plans, prevent duplicate or fraudulent payments, and handle refunds.",
             "To send service messages you request or that are necessary for your account, such as sign-in, payment, renewal, security and reminder messages.",
             "To diagnose errors, prevent abuse, and understand aggregate feature usage so the service can be improved. We do not sell your personal information or planner content, and we do not use your journal or planner content for advertising.",
@@ -396,7 +397,7 @@ export function PrivacyPage() {
             "Microsoft Entra External ID for account sign-in and identity management.",
             "Google for sign-in, only if you choose Continue with Google.",
             "Razorpay for payment processing, receipts and refunds.",
-            "Azure OpenAI when you grant AI assistant or AI diary consent, and Azure Speech when you grant voice consent, to process the request you submit.",
+            "Azure OpenAI when you grant AI assistant, AI diary or receipt scanning consent, and Azure Speech when you grant voice consent, to process the request you submit.",
             "Your browser vendor (for example Google, Microsoft or Apple, depending on your browser) if browser speech recognition is used for voice dictation; audio may be sent to that vendor for processing. Voice dictation only runs if you grant voice consent.",
             "Meta WhatsApp Business Platform when you opt in to WhatsApp reminders, to deliver those reminders to the mobile number you provide.",
             "Resend, when transactional plan emails are enabled, to send payment, renewal and expiry emails to your account email.",
@@ -438,8 +439,10 @@ export function PrivacyPage() {
           AI assistant, Plan My Day and food estimates (Azure OpenAI); AI Auto Diary and
           diary summaries including the nightly job (Azure OpenAI); voice dictation
           (Azure Speech or your browser vendor); WhatsApp reminders (Meta, when launched
-          and after you provide a mobile number); product analytics; and marketing
-          messages. Withdrawing consent stops that optional processing going forward and
+          and after you provide a mobile number); product analytics; marketing
+          messages; and receipt scanning (Azure OpenAI), which asks the first time you use
+          it. Receipt pictures are used only to read the expense and are not kept by
+          Dayvune. Withdrawing consent stops that optional processing going forward and
           does not affect processing already done. We record each choice, its version,
           source and time as consent evidence. Essential account, payment, security and
           service processing is separate and continues as described in this policy.
