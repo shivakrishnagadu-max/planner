@@ -4,15 +4,15 @@
  *                    moves along an arc with the time.
  *   TrainLine      — the day's timed plans are stations; a little train sits at "now", with a
  *                    countdown to the next stop.
- *   DiyaRow        — today's habits as diyas that light when done, grouped by the moment they belong
+ *   DiyaRow        — today's habits as their own emoji, ticked when done, grouped by the moment they belong
  *                    to. A gentle nudge appears after one missed day, and a smaller step after two.
  *   EveningCard    — "How was today?": mood, what got done, one line, and Close the day.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { BookHeart, Moon, Sun, Sunrise } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { BookHeart, Check, Moon, Sun, Sunrise } from 'lucide-react';
 import { toast } from 'sonner';
 import { DAY_PERIOD_LABEL, RHYTHM_DAYS, cueLabel, isScheduledOn, toWallClock, type DayPeriod, type DiaryDay, type Habit } from '@lp/shared';
 import { api, qs } from '@/lib/api';
@@ -216,38 +216,20 @@ export function TrainLine({ stops, tz }: { stops: Stop[]; tz: string }) {
   );
 }
 
-// ---------------------------------------------------------------- diyas
+// ---------------------------------------------------------------- habits
 function Diya({ lit, name, emoji, onClick, planned, cue, stacked }: { lit: boolean; name: string; emoji: string; onClick: () => void; planned: boolean; cue: string | null; stacked: boolean }) {
   const reduce = useReducedMotion();
   return (
-    <button onClick={onClick} aria-pressed={lit} aria-label={lit ? `Done: ${name}. Tap to undo` : `Light the diya: ${name}`} className={cn('relative flex w-24 shrink-0 cursor-pointer flex-col items-center gap-1 rounded-2xl p-1.5 transition hover:bg-surface-2', !planned && !lit && 'opacity-45')}>
-      <svg viewBox="0 0 60 56" className="h-14 w-16" aria-hidden>
-        {lit && <circle cx={30} cy={20} r={18} fill="#ffcf6b" opacity={0.28} />}
-        <AnimatePresence>
-          {lit && (
-            <motion.g initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0, opacity: 0 }} style={{ originX: 0.5, originY: 1 }}>
-              <motion.path
-                d="M30 6 C23 16 25 26 30 27 C35 26 37 16 30 6 Z"
-                fill="#F59E0B"
-                animate={reduce ? undefined : { scaleY: [1, 1.12, 0.94, 1.06, 1], skewX: [0, 4, -3, 2, 0] }}
-                transition={{ duration: 1.6, repeat: Infinity }}
-                style={{ originX: 0.5, originY: 1 }}
-              />
-              <path d="M30 13 C27 19 28 25 30 25.5 C32 25 33 19 30 13 Z" fill="#fff3b0" />
-            </motion.g>
-          )}
-        </AnimatePresence>
-        <rect x={29} y={26} width={2} height={5} rx={1} fill="#5b3a1e" />
-        {/* the clay lamp */}
-        <path d="M6 32 Q30 30 54 32 Q50 48 30 50 Q10 48 6 32 Z" fill={lit ? '#d9774a' : '#b58e75'} />
-        <path d="M6 32 Q30 36 54 32" fill="none" stroke="#7a3d1e" strokeWidth={1.5} />
-        <path d="M48 31 Q57 27 58 31 Q55 34 50 33" fill={lit ? '#d9774a' : '#b58e75'} />
-        <circle cx={18} cy={41} r={1.5} fill="#ffd166" opacity={lit ? 0.9 : 0.4} />
-        <circle cx={30} cy={44} r={1.5} fill="#ffd166" opacity={lit ? 0.9 : 0.4} />
-        <circle cx={42} cy={41} r={1.5} fill="#ffd166" opacity={lit ? 0.9 : 0.4} />
-      </svg>
+    <button onClick={onClick} aria-pressed={lit} aria-label={lit ? `Done: ${name}. Tap to undo` : `Mark done: ${name}`} className={cn('relative flex w-24 shrink-0 cursor-pointer flex-col items-center gap-1 rounded-2xl p-1.5 transition hover:bg-surface-2', !planned && !lit && 'opacity-45')}>
+      <span className="relative grid h-14 w-16 place-items-center" aria-hidden>
+        <span className={cn('text-5xl leading-none transition', !lit && 'opacity-60 grayscale-[.35]')}>{emoji}</span>
+        {lit && (
+          <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute -right-0.5 -top-0.5 grid h-6 w-6 place-items-center rounded-full bg-green-500 text-white shadow">
+            <Check className="h-4 w-4" strokeWidth={3} />
+          </motion.span>
+        )}
+      </span>
       <span className="line-clamp-2 w-full text-center text-[11px] font-semibold leading-tight">
-        <span aria-hidden>{emoji} </span>
         {name}
       </span>
       {(cue || stacked) && <span className="w-full text-center text-[10px] leading-tight text-muted">{stacked ? <b className="text-text">Smoothly stacked.</b> : cue}</span>}
@@ -297,7 +279,7 @@ export function DiyaRow({ date, mode }: { date: string; mode: DayMode }) {
   if (!list.length)
     return (
       <p className="text-sm text-muted">
-        No habits yet. <Link to="/track" className="font-semibold text-primary hover:underline">Add one in Track</Link> and it becomes a diya here.
+        No habits yet. <Link to="/track" className="font-semibold text-primary hover:underline">Add one in Track</Link> and it shows up here.
       </p>
     );
   // Today's planned habits first; the rest rest unlit (you can still light them).
@@ -342,7 +324,7 @@ export function DiyaRow({ date, mode }: { date: string; mode: DayMode }) {
   return (
     <div>
       <p className="mb-1 text-xs text-muted" aria-live="polite">
-        {lit === 0 ? 'Light a diya for each habit you do today.' : `${lit} diya${lit === 1 ? '' : 's'} lit today`}
+        {lit === 0 ? 'Tap a habit when you do it today.' : `${lit} of ${list.length} done today`}
       </p>
       <div className="divide-y divide-border">
         {blocks.map((b) => (
@@ -357,7 +339,7 @@ export function DiyaRow({ date, mode }: { date: string; mode: DayMode }) {
                       <button
                         type="button"
                         onClick={() => {
-                          // The very first tap explains; every later one lights the diya.
+                          // The very first tap explains; every later one marks it done.
                           if (choices.tipSeen) return light(h);
                           markTipSeen();
                           setTip(h.id);
@@ -425,7 +407,7 @@ export function EveningCard({ date }: { date: string }) {
     if (!s) return '';
     const parts = [
       s.tasksCompleted ? `${s.tasksCompleted} task${s.tasksCompleted === 1 ? '' : 's'} done` : null,
-      s.habitsDone ? `${s.habitsDone} diya${s.habitsDone === 1 ? '' : 's'} lit` : null,
+      s.habitsDone ? `${s.habitsDone} habit${s.habitsDone === 1 ? '' : 's'} done` : null,
       s.activeMinutes ? `${s.activeMinutes} min moving` : null,
       s.photos ? `${s.photos} photo${s.photos === 1 ? '' : 's'}` : null,
     ].filter(Boolean);
