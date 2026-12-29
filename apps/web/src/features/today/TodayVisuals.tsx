@@ -23,7 +23,6 @@ import { celebrateVune } from '@/components/VuneCelebration';
 import { cn } from '@/lib/cn';
 import { MOODS } from '@/features/track';
 import { MoodFriend } from '@/features/track/MoodFriend';
-import { habitLucide } from '@/features/track/habitIcons';
 import { celebrate, keepAsIs, markTipSeen, rhythmOf, useChoices } from '../atomic/local';
 import { ShrinkSheet, shrinkableHabit, type Shrinkable } from '../atomic/ShrinkSheet';
 import { VunePose } from '../atomic/Vune';
@@ -221,19 +220,18 @@ export function TrainLine({ stops, tz }: { stops: Stop[]; tz: string }) {
 
 function Diya({ lit, name, emoji, onClick, planned, cue, stacked }: { lit: boolean; name: string; emoji: string; onClick: () => void; planned: boolean; cue: string | null; stacked: boolean }) {
   const reduce = useReducedMotion();
-  const Icon = habitLucide(emoji);
   return (
-    <button onClick={onClick} aria-pressed={lit} aria-label={lit ? `Done: ${name}. Tap to undo` : `Mark done: ${name}`} className={cn('relative flex w-28 shrink-0 cursor-pointer flex-col items-start gap-1 rounded-2xl border border-border p-2.5 text-left shadow-[var(--shadow-soft)] transition duration-150 hover:bg-surface-2 active:scale-[0.98]', !planned && !lit && 'opacity-45', !lit && 'opacity-80')}>
+    <button onClick={onClick} aria-pressed={lit} aria-label={lit ? `Done: ${name}. Tap to undo` : `Mark done: ${name}`} className={cn('relative flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-border p-3 text-left shadow-[var(--shadow-soft)] transition duration-150 hover:bg-surface-2 active:scale-[0.98]', !planned && !lit && 'opacity-45', !lit && 'opacity-80')}>
+      <span className="shrink-0 text-2xl leading-none" aria-hidden>{emoji}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block break-words text-sm font-semibold leading-snug [overflow-wrap:anywhere]">{name}</span>
+        {(cue || stacked) && <span className="mt-0.5 block text-xs leading-tight text-muted">{stacked ? <b className="text-text">Smoothly stacked.</b> : cue}</span>}
+      </span>
       {lit && (
-        <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-green-500 text-white shadow" aria-hidden>
-          <Check className="h-3 w-3" strokeWidth={3} />
+        <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-green-500 text-white shadow" aria-hidden>
+          <Check className="h-4 w-4" strokeWidth={3} />
         </motion.span>
       )}
-      <span className="flex w-full items-center gap-1.5">
-        <Icon className="h-[14px] w-[14px] shrink-0 text-muted" strokeWidth={1.75} aria-hidden />
-        <span className="line-clamp-2 text-[12px] font-semibold leading-tight">{name}</span>
-      </span>
-      {(cue || stacked) && <span className="w-full text-[10px] leading-tight text-muted">{stacked ? <b className="text-text">Smoothly stacked.</b> : cue}</span>}
       {stacked && !reduce && (
         <motion.span
           className="pointer-events-none absolute -right-1 -top-2"
@@ -332,7 +330,7 @@ export function DiyaRow({ date, mode }: { date: string; mode: DayMode }) {
           <section key={b.key} aria-label={b.title} className="py-2.5 last:pb-0">
             <h3 className="mb-1 text-xs font-bold text-primary">{b.title}</h3>
             {b.habits.filter(nudge).map((h) => (
-              <div key={h.id} className="relative mb-1 flex items-center gap-2 overflow-hidden rounded-2xl bg-surface-2/60 pr-2">
+              <div key={h.id} className="relative mb-1.5 flex flex-col items-stretch gap-1 overflow-hidden rounded-2xl bg-surface-2/60 p-1.5">
                 {tile(h)}
                 {nudge(h) === 'missed_yesterday_only' ? (
                   <>
@@ -374,7 +372,7 @@ export function DiyaRow({ date, mode }: { date: string; mode: DayMode }) {
                 )}
               </div>
             ))}
-            <div className="flex flex-wrap gap-1">{b.habits.filter((h) => !nudge(h)).map(tile)}</div>
+            <div className="flex flex-col gap-1.5">{b.habits.filter((h) => !nudge(h)).map(tile)}</div>
           </section>
         ))}
       </div>
