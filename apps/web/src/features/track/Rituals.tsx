@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Minus, Plus, Settings2 } from 'lucide-react';
+import { Minus, Plus, Settings2, SlidersHorizontal } from 'lucide-react';
 import { toast } from 'sonner';
 import type { MealId, RitualsDay } from '@lp/shared';
 import { api } from '@/lib/api';
@@ -737,25 +737,66 @@ export function MoveCard({ date, day }: { date: string; day: RitualsDay }) {
   );
 }
 
-export function RitualCards({ date, lead }: { date: string; lead?: ReactNode }) {
+const TRACK_WIDGETS = [
+  { key: 'water', label: 'Keep the bowl full' },
+  { key: 'breathe', label: 'Box breathing' },
+  { key: 'sleep', label: 'Your sleep clock' },
+  { key: 'meals', label: 'Eat on time' },
+  { key: 'move', label: 'Move a little' },
+] as const;
+type TrackWidget = (typeof TRACK_WIDGETS)[number]['key'];
+const WIDGET_KEY = 'dayvune-track-widgets';
+
+function useTrackWidgets() {
+  const [hidden, setHidden] = useState<TrackWidget[]>(() => {
+    try { const v = JSON.parse(localStorage.getItem(WIDGET_KEY) ?? '[]'); return Array.isArray(v) ? v.filter((k) => TRACK_WIDGETS.some((w) => w.key === k)) : []; } catch { return []; }
+  });
+  const toggle = (key: TrackWidget) => setHidden((h) => {
+    const next = h.includes(key) ? h.filter((k) => k !== key) : [...h, key];
+    try { localStorage.setItem(WIDGET_KEY, JSON.stringify(next)); } catch { /* private mode */ }
+    return next;
+  });
+  return { hidden, toggle };
+}
+
+export function RitualCards({ date }: { date: string }) {
   const q = useRituals(date);
-  if (q.isLoading || !q.data)
-    return (
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="h-72 animate-pulse rounded-3xl bg-surface-2" />
-        ))}
-      </div>
-    );
-  const day = q.data;
-  return (
-    <div className="grid gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
-      {lead}
-      <WaterCard date={date} day={day} />
-      <BreatheCard date={date} day={day} />
-      <SleepCard date={date} day={day} />
-      <MealsCard date={date} day={day} />
-      <MoveCard date={date} day={day} />
+  const { hidden, toggle } = useTrackWidgets();
+  const [customizing, setCustomizing] = useState(false);
+  const header = (
+    <div className="relative mb-3 flex items-center justify-between">
+      <h2 className="font-display text-2xl font-semibold">Today's trackers</h2>
+      <button onClick={() => setCustomizing((v) => !v)} aria-expanded={customizing} className="flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-muted transition duration-150 hover:text-text active:scale-[0.98]">
+        <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} /> Customize
+      </button>
+      {customizing && (
+        <div className="absolute right-0 top-full z-20 mt-2 w-60 rounded-2xl border border-border bg-surface p-3 shadow-[var(--shadow-soft)]" role="group" aria-label="Show or hide tracker cards">
+          <p className="mb-2 text-xs text-muted">Pin the cards you use; hide the rest.</p>
+          {TRACK_WIDGETS.map((w) => (
+            <label key={w.key} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-surface-2">
+              <input type="checkbox" checked={!hidden.includes(w.key)} onChange={() => toggle(w.key)} className="h-4 w-4 accent-[var(--primary)]" /> {w.label}
+            </label>
+          ))}
+        </div>
+      )}
     </div>
+  );
+  if (q.isLoading || !q.data)
+    return (<section>{header}<div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => (<div key={i} className="h-72 animate-pulse rounded-3xl bg-surface-2" />))}</div></section>);
+  const day = q.data;
+  const cards: Record<TrackWidget, ReactNode> = {
+    water: <WaterCard date={date} day={day} />, breathe: <BreatheCard date={date} day={day} />,
+    sleep: <SleepCard date={date} day={day} />, meals: <MealsCard date={date} day={day} />, move: <MoveCard date={date} day={day} />,
+  };
+  const visible = TRACK_WIDGETS.filter((w) => !hidden.includes(w.key));
+  return (
+    <section>
+      {header}
+      {visible.length ? (
+        <div className="grid gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">{visible.map((w) => <div key={w.key}>{cards[w.key]}</div>)}</div>
+      ) : (
+        <p className="rounded-2xl border border-border bg-surface p-4 text-sm text-muted">All tracker cards are hidden — tap Customize to bring some back.</p>
+      )}
+    </section>
   );
 }

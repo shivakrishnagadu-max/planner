@@ -239,7 +239,7 @@ function Overview({ day, onEditProfile }: { day: BodyDay; onEditProfile: () => v
           <p className="flex items-center gap-1 text-xs font-semibold text-muted">
             <Ruler className="h-3.5 w-3.5" /> Height
           </p>
-          <p className="font-display text-2xl font-extrabold">
+          <p className="font-display text-2xl font-semibold tabular-nums">
             {day.profile!.heightCm}
             <span className="text-sm font-semibold text-muted"> cm</span>
           </p>
@@ -248,7 +248,7 @@ function Overview({ day, onEditProfile }: { day: BodyDay; onEditProfile: () => v
           <p className="flex items-center gap-1 text-xs font-semibold text-muted">
             <Scale className="h-3.5 w-3.5" /> Weight
           </p>
-          <p className="font-display text-2xl font-extrabold">
+          <p className="font-display text-2xl font-semibold tabular-nums">
             {latest.kg}
             <span className="text-sm font-semibold text-muted"> kg</span>
           </p>
@@ -261,8 +261,8 @@ function Overview({ day, onEditProfile }: { day: BodyDay; onEditProfile: () => v
       <TargetProgress day={day} />
       <WeightTrend points={day.weight.history.slice(-30)} target={day.profile!.targetWeightKg} />
       {day.profile!.showBmi && day.bmi && (
-        <p className="mt-1 text-sm">
-          <span className="font-semibold">BMI {day.bmi.value}</span> <span className="text-muted">· {BMI_BAND_LABEL[day.bmi.band]}</span>
+        <p className="mt-1 text-xs text-muted tabular-nums">
+          <span className="font-medium">BMI {day.bmi.value}</span> <span>· {BMI_BAND_LABEL[day.bmi.band]}</span>
           <span className="block text-[11px] text-muted">A rough measure: it can't tell muscle from fat.</span>
         </p>
       )}
@@ -281,7 +281,7 @@ function Overview({ day, onEditProfile }: { day: BodyDay; onEditProfile: () => v
         </Button>
       </form>
       {day.targets && (
-        <p className="mt-3 text-[11px] text-muted">
+        <p className="mt-3 text-[11px] text-muted tabular-nums">
           Resting about {day.targets.suggested.bmr.toLocaleString()} kcal · {activity?.label.toLowerCase()} ≈ {day.targets.suggested.tdee.toLocaleString()} kcal a day
         </p>
       )}
@@ -298,7 +298,7 @@ function TargetProgress({ day }: { day: BodyDay }) {
   if (p.goal === 'maintain') {
     const off = Math.round((now - target) * 10) / 10;
     return (
-      <p className="mt-3 flex items-center gap-1.5 text-sm">
+      <p className="mt-3 flex items-center gap-1.5 text-sm tabular-nums">
         <Flag className="h-3.5 w-3.5 text-primary" />
         Staying around <span className="font-semibold">{target} kg</span>
         <span className="text-muted">· {Math.abs(off) <= 1 ? 'right on track' : `${off > 0 ? '+' : '−'}${Math.abs(off)} kg`}</span>
@@ -309,7 +309,7 @@ function TargetProgress({ day }: { day: BodyDay }) {
   if (!prog) return null;
   return (
     <div className="mt-3 rounded-2xl bg-surface-2 p-3">
-      <p className="flex flex-wrap items-center gap-x-1.5 text-sm">
+      <p className="flex flex-wrap items-center gap-x-1.5 text-sm tabular-nums">
         <Flag className="h-3.5 w-3.5 text-primary" />
         Target <span className="font-semibold">{target} kg</span>
         <span className="text-muted">· {prog.reached ? 'reached 🎉' : `${prog.leftKg} kg to go`}</span>
@@ -469,9 +469,9 @@ function ThaliCard({ day, onTargets }: { day: BodyDay; onTargets: () => void }) 
   return (
     <Card>
       <CardHeader
-        title={day.date === today ? "Today's thali" : `Thali · ${fmtDate(day.date, { weekday: 'short', day: 'numeric', month: 'short' })}`}
+        title={day.date === today ? "Today's plate" : `Plate · ${fmtDate(day.date, { weekday: 'short', day: 'numeric', month: 'short' })}`}
         icon={<Target className="h-5 w-5" />}
-        subtitle="The plate fills with calories, the katoris with protein, fibre and water"
+        subtitle="Calories on the plate, protein, fibre and water in the bowls"
         action={
           <Button size="sm" variant="ghost" onClick={onTargets}>
             <Pencil className="h-3.5 w-3.5" /> Targets
@@ -588,7 +588,7 @@ function LogRow({ log, date }: { log: FoodLog; date: string }) {
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">{log.name}</p>
-        <p className="text-[11px] text-muted">
+        <p className="text-[11px] text-muted tabular-nums">
           {log.kcal} kcal · {log.proteinG} g protein · {log.fiberG} g fibre
         </p>
       </div>
@@ -654,7 +654,7 @@ function FoodLogCard({ day }: { day: BodyDay }) {
               style={{ background: soft('var(--primary)', 6) }}
             >
               <span aria-hidden>{f.emoji ?? '🍽️'}</span> {f.name}
-              <span className="text-xs font-normal text-muted">{f.kcal}</span>
+              <span className="text-xs font-normal text-muted tabular-nums">{f.kcal}</span>
             </motion.button>
           ),
         )}
@@ -682,7 +682,7 @@ function FoodLogCard({ day }: { day: BodyDay }) {
           <section key={m} aria-label={MEAL_LABEL[m]} className="py-2">
             <div className="flex items-baseline justify-between">
               <h4 className="text-sm font-bold">{MEAL_LABEL[m]}</h4>
-              {logs.length > 0 && <span className="text-xs text-muted">{logs.reduce((s, l) => s + l.kcal, 0)} kcal</span>}
+              {logs.length > 0 && <span className="text-xs text-muted tabular-nums">{logs.reduce((s, l) => s + l.kcal, 0)} kcal</span>}
             </div>
             {logs.length ? (
               <ul>

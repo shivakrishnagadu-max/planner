@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'framer-motion';
-import { BookHeart, BookOpen, Brush, Camera, Check, Coffee, CookingPot, Crown, Droplets, Dumbbell, Flower2, Footprints, Guitar, HeartHandshake, MessageCircle, Moon, Music, Palette, PenLine, PersonStanding, Piano, Pill, Puzzle, Salad, Scissors, Sparkles, Sprout, Sun, Sunrise, type LucideIcon } from 'lucide-react';
+import { BookHeart, Check, Moon, Sun, Sunrise } from 'lucide-react';
 import { toast } from 'sonner';
 import { DAY_PERIOD_LABEL, RHYTHM_DAYS, cueLabel, isScheduledOn, toWallClock, type DayPeriod, type DiaryDay, type Habit } from '@lp/shared';
 import { api, qs } from '@/lib/api';
@@ -23,6 +23,7 @@ import { celebrateVune } from '@/components/VuneCelebration';
 import { cn } from '@/lib/cn';
 import { MOODS } from '@/features/track';
 import { MoodFriend } from '@/features/track/MoodFriend';
+import { habitLucide } from '@/features/track/habitIcons';
 import { celebrate, keepAsIs, markTipSeen, rhythmOf, useChoices } from '../atomic/local';
 import { ShrinkSheet, shrinkableHabit, type Shrinkable } from '../atomic/ShrinkSheet';
 import { VunePose } from '../atomic/Vune';
@@ -217,17 +218,10 @@ export function TrainLine({ stops, tz }: { stops: Stop[]; tz: string }) {
 }
 
 // ---------------------------------------------------------------- habits
-const HABIT_LUCIDE: Record<string, LucideIcon> = {
-  '🧘': Flower2, '🏃': Footprints, '📚': BookOpen, '💧': Droplets, '🥗': Salad, '😴': Moon,
-  '✍️': PenLine, '🎸': Guitar, '🧹': Brush, '🌱': Sprout, '💪': Dumbbell, '🙏': HeartHandshake,
-  '🚶': PersonStanding, '🦷': Sparkles, '💊': Pill, '🎨': Palette, '🍳': CookingPot, '📷': Camera,
-  '♟️': Crown, '💃': Music, '🧶': Scissors, '🧩': Puzzle, '🎹': Piano, '🗣️': MessageCircle,
-  '🍵': Coffee, '☕': Coffee, '💃🏽': Music,
-};
 
 function Diya({ lit, name, emoji, onClick, planned, cue, stacked }: { lit: boolean; name: string; emoji: string; onClick: () => void; planned: boolean; cue: string | null; stacked: boolean }) {
   const reduce = useReducedMotion();
-  const Icon = HABIT_LUCIDE[emoji] ?? Sparkles;
+  const Icon = habitLucide(emoji);
   return (
     <button onClick={onClick} aria-pressed={lit} aria-label={lit ? `Done: ${name}. Tap to undo` : `Mark done: ${name}`} className={cn('relative flex w-28 shrink-0 cursor-pointer flex-col items-start gap-1 rounded-2xl border border-border p-2.5 text-left shadow-[var(--shadow-soft)] transition duration-150 hover:bg-surface-2 active:scale-[0.98]', !planned && !lit && 'opacity-45', !lit && 'opacity-80')}>
       {lit && (

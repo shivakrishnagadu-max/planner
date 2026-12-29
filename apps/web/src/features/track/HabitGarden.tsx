@@ -18,6 +18,7 @@ import { Skeleton, Switch } from '@/components/ui';
 import { celebrateVune } from '@/components/VuneCelebration';
 import { cn } from '@/lib/cn';
 import { HabitDialog, describeHabit } from './HabitDialog';
+import { habitLucide } from './habitIcons';
 import { celebrate, rhythmOf } from '../atomic/local';
 import { play } from '../focus/sounds';
 
@@ -202,8 +203,8 @@ function HabitRow({
     >
       {/* colour edge */}
       <span aria-hidden className="absolute inset-y-2 left-0 w-1 rounded-r-full" style={{ background: color }} />
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-xl" style={{ background: `color-mix(in srgb, ${color} 24%, var(--surface))` }} aria-hidden>
-        {emoji}
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl" style={{ background: `color-mix(in srgb, ${color} 18%, var(--surface))` }} aria-hidden>
+        {(() => { const Icon = habitLucide(emoji); return <Icon className="h-[14px] w-[14px] text-muted" strokeWidth={1.75} />; })()}
       </span>
       <button onClick={() => setShowMonth((v) => !v)} aria-expanded={showMonth} title="Show the month" className="min-w-0 flex-1 cursor-pointer text-left">
         <p className="truncate font-semibold leading-tight">{habit.name}</p>
