@@ -124,6 +124,7 @@ test('assistant asks to confirm, then creates a reminder', async ({ page }) => {
 test('theme change persists across sessions', async ({ page, context }) => {
   await signIn(page);
   await page.goto('/settings');
+  await page.getByRole('button', { name: 'Show themes' }).click();
   await page.getByRole('button', { name: /Cars/ }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'cars');
   await page.evaluate(() => localStorage.clear());
