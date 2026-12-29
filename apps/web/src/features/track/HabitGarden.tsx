@@ -22,7 +22,7 @@ import { play } from '../focus/sounds';
 
 /** One-tap hobby starters (added as "2× a week"; edit them afterwards). Only what you tap is created. */
 const HOBBY_IDEAS = [
-  { name: 'Read', icon: '📚', color: '#3b82f6' },
+  { name: 'Read', icon: '📚', color: '#7c3aed' },
   { name: 'Paint', icon: '🎨', color: '#ec4899' },
   { name: 'Play guitar', icon: '🎸', color: '#f97316' },
   { name: 'Garden', icon: '🌱', color: '#22c55e' },
@@ -30,7 +30,7 @@ const HOBBY_IDEAS = [
   { name: 'Journal', icon: '✍️', color: '#a855f7' },
   { name: 'Photo walk', icon: '📷', color: '#14b8a6' },
   { name: 'Play chess', icon: '♟️', color: '#64748b' },
-  { name: 'Dance', icon: '💃', color: '#ef4444' },
+  { name: 'Dance', icon: '💃', color: '#f59e0b' },
   { name: 'Knit', icon: '🧶', color: '#f472b6' },
   { name: 'Puzzle', icon: '🧩', color: '#8b5cf6' },
   { name: 'Learn a language', icon: '🗣️', color: '#0ea5e9' },

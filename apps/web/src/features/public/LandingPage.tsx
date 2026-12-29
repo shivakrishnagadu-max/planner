@@ -31,7 +31,7 @@ function DayThread() {
     >
       <div className="relative flex items-center justify-between">
         <span
-          className="absolute left-3 right-3 top-1/2 h-0.5 -translate-y-1/2 rounded bg-gradient-to-r from-amber-400 via-teal-400 to-indigo-900"
+          className="absolute left-3 right-3 top-1/2 h-0.5 -translate-y-1/2 rounded bg-gradient-to-r from-amber-400 via-violet-400 to-violet-950"
           aria-hidden
         />
         {beads.map(([label, colour], index) => (
