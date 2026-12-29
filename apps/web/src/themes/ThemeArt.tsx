@@ -59,7 +59,7 @@ function Sports() {
         <path d="M18 18 L8 44 L22 42 L30 66 L38 64 L30 38 L42 30 L52 40 L58 34 L44 20 Z" />
       </g>
       <rect x="150" y="20" width="90" height="34" rx="6" fill={v(5)} />
-      <text x="195" y="44" textAnchor="middle" fontFamily="Space Grotesk" fontWeight="700" fontSize="18" fill={v(4)}>
+      <text x="195" y="44" textAnchor="middle" fontFamily="Inter, system-ui, sans-serif" fontWeight="600" fontSize="18" fill={v(4)}>
         3 : 1
       </text>
     </svg>

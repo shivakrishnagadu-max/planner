@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import './themes.css';
 
+/* Typography is unified across every theme: Newsreader display + Inter UI; themes only change colour. */
 /* Map design tokens (CSS variables set per theme) into Tailwind utilities: bg-surface, text-muted… */
 @theme inline {
   --color-bg: var(--bg);
@@ -29,7 +30,7 @@
   --font-display: 'Newsreader', Georgia, serif;
   --font-editorial: 'Newsreader', Georgia, serif;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --font-stat: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --font-stat: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --radius-card: var(--radius);
   --shadow-card: var(--shadow);
 }
