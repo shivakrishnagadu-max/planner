@@ -1,6 +1,6 @@
 /**
  * Authentication.
- *  - entra: Microsoft Entra External ID via MSAL (redirect flow, tokens in sessionStorage).
+ *  - entra: Microsoft Entra External ID via MSAL (redirect flow, tokens in localStorage, so closing and reopening the web app stays signed in).
  *  - dev:   local development sign-in against /api/dev/token (only when the API runs AUTH_MODE=dev).
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -39,7 +39,7 @@ function getMsal() {
         redirectUri: window.location.origin,
         postLogoutRedirectUri: window.location.origin,
       },
-      cache: { cacheLocation: 'sessionStorage' },
+      cache: { cacheLocation: 'localStorage' },
     });
   }
   return msal;
@@ -49,11 +49,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const mode = appConfig.authMode;
   const [ready, setReady] = useState(false);
   const [account, setAccount] = useState<AccountInfo | null>(null);
-  const [devToken, setDevToken] = useState<string | null>(() => sessionStorage.getItem(DEV_KEY));
+  const [devToken, setDevToken] = useState<string | null>(() => localStorage.getItem(DEV_KEY));
   const [devName, setDevName] = useState<string | null>(null);
 
   const clear = useCallback(() => {
-    sessionStorage.removeItem(DEV_KEY);
+    localStorage.removeItem(DEV_KEY);
     setDevToken(null);
     setAccount(null);
   }, []);
@@ -96,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [mode]);
 
   const getToken = useCallback(async (): Promise<string | null> => {
-    if (mode === 'dev') return sessionStorage.getItem(DEV_KEY);
+    if (mode === 'dev') return localStorage.getItem(DEV_KEY);
     const client = getMsal();
     const acc = client.getActiveAccount();
     if (!acc) return null;
@@ -129,7 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (mode === 'dev') {
           if (!dev) throw new Error('Name and email required');
           const res = await api.post<{ token: string }>('/dev/token', dev);
-          sessionStorage.setItem(DEV_KEY, res.token);
+          localStorage.setItem(DEV_KEY, res.token);
           setDevName(dev.name);
           setDevToken(res.token);
           return;

@@ -3,42 +3,24 @@
   "short_name": "Dayvune",
   "description": "The planner that plans with you, like a friend.",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/today",
   "scope": "/",
   "display": "standalone",
   "background_color": "#eef6ff",
   "theme_color": "#7c3aed",
   "icons": [
-    {
-      "src": "/mascot.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    }
+    { "src": "/mascot.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "share_target": {
     "action": "/share",
     "method": "GET",
-    "params": {
-      "title": "title",
-      "text": "text",
-      "url": "url"
-    }
+    "params": { "title": "title", "text": "text", "url": "url" }
   },
   "shortcuts": [
-    {
-      "name": "Save something to try",
-      "url": "/plan/saved?add=1",
-      "icons": [
-        {
-          "src": "/mascot.svg",
-          "sizes": "any"
-        }
-      ]
-    },
-    {
-      "name": "Plan",
-      "url": "/plan"
-    }
+    { "name": "Save something to try", "url": "/plan/saved?add=1", "icons": [{ "src": "/mascot.svg", "sizes": "any" }] },
+    { "name": "Plan", "url": "/plan" }
   ]
 }

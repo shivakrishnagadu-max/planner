@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router";
-import { ArrowRight, Check, Sunrise } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { SUPPORT_EMAIL } from "@lp/shared";
 import { cn } from "@/lib/cn";
 
@@ -52,9 +52,9 @@ export function PublicNav() {
           <a className={navLinkClass} href="/#how-it-works">
             How it works
           </a>
-          <Link className={navLinkClass} to="/pricing">
+          <NavLink className={({ isActive }) => cn(navLinkClass, isActive && "bg-white underline decoration-2 underline-offset-4")} to="/pricing">
             Pricing
-          </Link>
+          </NavLink>
           <a className={navLinkClass} href="/#faq">
             FAQ
           </a>
@@ -109,9 +109,7 @@ export function PublicFooter() {
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.2fr_2fr] lg:px-8">
         <div>
           <div className="flex items-center gap-2.5">
-            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-white/10 text-amber-300">
-              <Sunrise className="h-6 w-6" aria-hidden />
-            </span>
+            <img src="/mascot.svg" alt="Vune, the Dayvune bird" className="h-11 w-11 shrink-0 object-contain" />
             <span className="font-display text-xl font-extrabold">Dayvune</span>
           </div>
           <p className="mt-3 max-w-sm text-sm leading-6 text-[#bfdbfe]">
@@ -135,7 +133,7 @@ export function PublicFooter() {
               className={({ isActive }) =>
                 cn(
                   "text-sm font-semibold text-[#e0f2fe] hover:text-white",
-                  isActive && "text-amber-300",
+                  isActive && "text-amber-300 underline decoration-2 underline-offset-4",
                 )
               }
             >
