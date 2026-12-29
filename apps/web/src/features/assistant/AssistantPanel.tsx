@@ -32,6 +32,7 @@ export function AssistantPanel() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [listening, setListening] = useState<Listening | null>(null);
   const [interim, setInterim] = useState('');
   const [micReady, setMicReady] = useState(false);
@@ -65,7 +66,10 @@ export function AssistantPanel() {
 
   const send = async (raw: string) => {
     const t = raw.trim();
-    if (!t || busy) return;
+    if (!t) return;
+    // Still working on the last request: keep these words in the box instead of losing them.
+    if (busyRef.current) return setText(t);
+    busyRef.current = true;
     push({ from: 'user', text: t });
     setText('');
     setBusy(true);
@@ -73,7 +77,9 @@ export function AssistantPanel() {
       handle(await api.post<AssistantResponse>('/assistant/command', { text: t, ...(context ? { context } : {}) }));
     } catch (e) {
       push({ from: 'bot', text: e instanceof ApiError ? e.message : 'Something went wrong. Please try again.' });
+      setText((now) => now || t); // nothing has to be said or typed twice
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -81,6 +87,7 @@ export function AssistantPanel() {
   const confirm = async (m: Msg, ok: boolean) => {
     setMsgs((xs) => xs.map((x) => (x.id === m.id ? { ...x, state: ok ? 'confirmed' : 'cancelled' } : x)));
     if (!ok) return push({ from: 'bot', text: "No problem — I didn't save anything." });
+    busyRef.current = true;
     setBusy(true);
     try {
       const items = m.res!.items;
@@ -89,6 +96,7 @@ export function AssistantPanel() {
     } catch (e) {
       push({ from: 'bot', text: (e as Error).message });
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -283,7 +291,7 @@ export function AssistantPanel() {
                     <motion.span key={i} className="w-1.5 rounded-full bg-primary" animate={{ height: [8, 32, 12, 26, 8] }} transition={{ duration: 1, repeat: Infinity, delay: i * 0.1 }} />
                   ))}
                 </div>
-                <p className="text-xs font-semibold text-primary">{micReady ? "Listening… tap stop when you're done" : 'Getting the mic ready…'}</p>
+                <p className="text-xs font-semibold text-primary">{micReady ? "Listening… pause if you like, and tap stop when you're done" : 'Getting the mic ready…'}</p>
               </div>
             )}
 
@@ -292,7 +300,7 @@ export function AssistantPanel() {
                 e.preventDefault();
                 send(text);
               }}
-              className="flex items-center gap-2 border-t border-border p-3"
+              className="flex items-center gap-2 border-t border-border bg-surface/80 p-3 backdrop-blur-[12px]"
             >
               {engine !== 'none' && (
                 <Button type="button" size="icon" variant={listening ? 'danger' : 'gradient'} onClick={mic} aria-label={listening ? 'Stop listening' : 'Speak'} className="rounded-full">

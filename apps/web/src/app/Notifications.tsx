@@ -61,6 +61,24 @@ export function NotificationsBell() {
     }
   }, [list.data, me.data, qc]);
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  // Close when touching/clicking anywhere outside the panel, or pressing Escape.
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
   const [confirmClear, setConfirmClear] = useState(false);
   useEffect(() => {
     if (!open) setConfirmClear(false);
@@ -110,7 +128,7 @@ export function NotificationsBell() {
   };
 
   return (
-    <div className="relative">
+    <div className="relative" ref={rootRef}>
       <Button variant="outline" size="icon" onClick={() => setOpen((o) => !o)} aria-label={`Notifications${unread.length ? ` (${unread.length} unread)` : ''}`} aria-expanded={open}>
         <Bell className="h-5 w-5" />
         {unread.length > 0 && <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">{unread.length}</span>}

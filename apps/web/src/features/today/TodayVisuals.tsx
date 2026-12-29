@@ -280,7 +280,17 @@ export function DiyaRow({ date, mode }: { date: string; mode: DayMode }) {
     onSuccess: () => invalidate(['habits'], ['diary']),
     onError: (e) => toast.error((e as Error).message),
   });
-  if (habits.isLoading) return <Skeleton className="h-24" />;
+  if (habits.isLoading)
+    return (
+      <div aria-hidden className="flex gap-4">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="grid justify-items-center gap-2">
+            <Skeleton className="h-14 w-14 rounded-full" />
+            <Skeleton className="h-3 w-12 rounded-full" />
+          </div>
+        ))}
+      </div>
+    );
   const list = habits.data ?? [];
   if (!list.length)
     return (

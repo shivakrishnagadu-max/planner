@@ -4,6 +4,13 @@ import { BILLING_PLANS, type AiUsageSummary } from '@lp/shared';
 import { api } from '@/lib/api';
 import { Card, CardHeader } from '@/components/ui';
 
+const FEATURE_LABEL: Record<string, string> = {
+  assistant: 'Assistant',
+  plan_my_day: 'Plan My Day',
+  food_estimate: 'Food estimate',
+  diary_summary: 'Diary summary',
+};
+
 export function AiUsageCard() {
   const usage = useQuery({
     queryKey: ['billing', 'ai-usage'],
@@ -42,10 +49,22 @@ export function AiUsageCard() {
               <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
             </div>
           </div>
-          <p className="text-xs text-muted">
-            {u.totalTokens.toLocaleString('en-IN')} tokens · estimated AI cost ₹{u.estimatedCostRupees.toFixed(2)} of ₹
-            {(u.limits.monthlyCostPaise / 100).toLocaleString('en-IN')} monthly cap.
-          </p>
+          {(u.events ?? []).length > 0 && (
+            <div>
+              <p className="text-xs font-semibold text-muted">This month&apos;s AI requests</p>
+              <ul className="mt-1 max-h-56 divide-y divide-border overflow-y-auto">
+                {(u.events ?? []).map((e) => (
+                  <li key={e.id} className="flex items-center justify-between py-1.5 text-xs">
+                    <span>{FEATURE_LABEL[e.feature]}</span>
+                    <span className="text-muted">
+                      {new Date(e.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+                      {e.status !== 'success' ? ` · ${e.status}` : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {u.limitReached ? (
             <p className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted">
               You have reached this month&apos;s AI limit. The planner still works with built-in rules, and AI resets on{' '}

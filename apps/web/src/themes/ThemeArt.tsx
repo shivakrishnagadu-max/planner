@@ -59,7 +59,7 @@ function Sports() {
         <path d="M18 18 L8 44 L22 42 L30 66 L38 64 L30 38 L42 30 L52 40 L58 34 L44 20 Z" />
       </g>
       <rect x="150" y="20" width="90" height="34" rx="6" fill={v(5)} />
-      <text x="195" y="44" textAnchor="middle" fontFamily="Space Grotesk" fontWeight="700" fontSize="18" fill={v(4)}>
+      <text x="195" y="44" textAnchor="middle" fontFamily="Inter, system-ui, sans-serif" fontWeight="600" fontSize="18" fill={v(4)}>
         3 : 1
       </text>
     </svg>
@@ -134,7 +134,18 @@ function Techie() {
   );
 }
 
-const ART: Record<ThemeId, () => React.JSX.Element> = { cars: Cars, goals: Goals, sports: Sports, colourful: Colourful, balloons: Balloons, techie: Techie };
+function Dusk() {
+  return (
+    <svg viewBox="0 0 120 60" className="h-full w-full" role="img" aria-label="Editorial Dusk sunrise">
+      <rect width="120" height="60" fill={v(4)} />
+      <circle cx="60" cy="42" r="16" fill={v(2)} />
+      <path d="M0 48 Q30 34 60 44 T120 40 V60 H0 Z" fill={v(1)} opacity="0.85" />
+      <path d="M0 54 Q40 44 80 52 T120 50 V60 H0 Z" fill={v(1)} />
+    </svg>
+  );
+}
+
+const ART: Record<ThemeId, () => React.JSX.Element> = { dusk: Dusk, 'dusk-dark': Dusk, cars: Cars, goals: Goals, sports: Sports, colourful: Colourful, balloons: Balloons, techie: Techie };
 
 export function ThemeArt({ theme, className }: { theme: ThemeId; className?: string }) {
   const Art = ART[theme];

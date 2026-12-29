@@ -11,12 +11,13 @@ vi.mock('@/lib/api', () => ({
       estimatedCostPaise: 1080, estimatedCostRupees: 10.8,
       limits: { monthlyRequests: 100, monthlyCostPaise: 2500 },
       remainingRequests: 58, remainingCostPaise: 1420, limitReached: false,
+      events: [{ id: 'e1', feature: 'assistant', status: 'success', createdAt: '2026-12-27T10:00:00.000Z' }],
     }),
   },
 }));
 
 describe('AiUsageCard', () => {
-  it('shows requests used, remaining and estimated cost', async () => {
+  it('shows requests used, remaining and the request list', async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <AiUsageCard />
@@ -24,6 +25,8 @@ describe('AiUsageCard', () => {
     );
     expect(await screen.findByText(/42 of 100 AI requests/)).toBeInTheDocument();
     expect(screen.getByText(/58 remaining/)).toBeInTheDocument();
-    expect(screen.getByText(/estimated AI cost ₹10\.80/)).toBeInTheDocument();
+    expect(screen.getByText(/This month's AI requests/)).toBeInTheDocument();
+    expect(screen.getByText('Assistant')).toBeInTheDocument();
+    expect(screen.queryByText(/tokens/)).not.toBeInTheDocument();
   });
 });

@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Droplets, LogOut, Menu, Plus, Search, Sparkles } from 'lucide-react';
+import { Droplets, LogOut, Menu, Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth';
@@ -63,7 +63,7 @@ function NavLinks({ label: navLabel, items, onNavigate }: { label: string; items
             <>
               {isActive && <motion.span layoutId="nav-active" className="absolute inset-0 rounded-xl bg-primary shadow-md" transition={{ type: 'spring', damping: 30, stiffness: 400 }} />}
               <Icon className="relative h-[18px] w-[18px]" aria-hidden />
-              <span className="relative">{label}</span>
+              <span className={cn('relative', isActive && 'underline decoration-2 underline-offset-4')}>{label}</span>
             </>
           )}
         </NavLink>
@@ -274,7 +274,7 @@ export function AppShell() {
       <nav aria-label="Primary" className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-border bg-bg/90 px-2 pb-[max(env(safe-area-inset-bottom),6px)] pt-1.5 backdrop-blur-xl lg:hidden">
         <div className="mx-auto flex max-w-md items-center justify-around">
           {NAV.filter((n) => n.short).map(({ to, short, icon: Icon }) => (
-            <NavLink key={to} to={to} end={to === '/today'} className={({ isActive }) => cn('flex w-16 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold', isActive ? 'text-primary' : 'text-muted')}>
+            <NavLink key={to} to={to} end={to === '/today'} className={({ isActive }) => cn('flex w-16 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold', isActive ? 'bg-primary-soft text-primary underline decoration-2 underline-offset-4' : 'text-muted')}>
               <Icon className="h-5 w-5" aria-hidden />
               {short}
             </NavLink>
@@ -291,7 +291,7 @@ export function AppShell() {
         aria-label="Open AI assistant"
       >
         <motion.span className="absolute inset-0 rounded-full hero-gradient" animate={{ scale: [1, 1.25, 1], opacity: [0.5, 0, 0.5] }} transition={{ duration: 2.6, repeat: Infinity }} />
-        <Sparkles className="relative h-7 w-7" />
+        <img src="/mascot.svg" alt="" aria-hidden className="relative h-11 w-11 object-contain" />
       </motion.button>
 
       <FocusPill />
