@@ -300,7 +300,7 @@ export function AssistantPanel() {
                 e.preventDefault();
                 send(text);
               }}
-              className="flex items-center gap-2 border-t border-border p-3"
+              className="flex items-center gap-2 border-t border-border bg-surface/80 p-3 backdrop-blur-[12px]"
             >
               {engine !== 'none' && (
                 <Button type="button" size="icon" variant={listening ? 'danger' : 'gradient'} onClick={mic} aria-label={listening ? 'Stop listening' : 'Speak'} className="rounded-full">

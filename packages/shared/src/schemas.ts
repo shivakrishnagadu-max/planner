@@ -38,7 +38,7 @@ export const Priority = z.enum(['low', 'medium', 'high', 'urgent']);
 export type Priority = z.infer<typeof Priority>;
 export const PRIORITY_WEIGHT: Record<Priority, number> = { urgent: 4, high: 3, medium: 2, low: 1 };
 
-export const ThemeId = z.enum(['cars', 'goals', 'sports', 'colourful', 'balloons', 'techie']);
+export const ThemeId = z.enum(['dusk', 'dusk-dark', 'cars', 'goals', 'sports', 'colourful', 'balloons', 'techie']);
 export type ThemeId = z.infer<typeof ThemeId>;
 
 // ---------- preferences ----------

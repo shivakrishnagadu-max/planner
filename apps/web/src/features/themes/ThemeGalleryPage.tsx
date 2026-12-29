@@ -2,7 +2,7 @@ import { motion } from 'framer-motion';
 import { Check } from 'lucide-react';
 import { toast } from 'sonner';
 import type { ThemeId } from '@lp/shared';
-import { THEMES } from '@/themes/themes';
+import { resolveTheme, THEMES } from '@/themes/themes';
 import { ThemeArt } from '@/themes/ThemeArt';
 import { useMe, useUpdatePreferences } from '@/hooks/useMe';
 import { cn } from '@/lib/cn';
@@ -39,7 +39,7 @@ function Preview({ id }: { id: ThemeId }) {
 export function ThemePicker() {
   const me = useMe();
   const update = useUpdatePreferences();
-  const current = me.data?.preferences.theme;
+  const current = resolveTheme(me.data?.preferences.theme);
   return (
     <div>
       <div className="grid gap-4 sm:grid-cols-2">
