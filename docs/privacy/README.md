@@ -2,8 +2,8 @@
 
 > **Status:** Draft internal working documents, created 2026-12-27. Not legal advice.
 > Not a public claim of DPDP Act compliance, Data Protection Board approval/certification,
-> or 100% security. Public Terms/Privacy legal version: **2026-12-27**.
-> Public contact currently published: **dayvunecontact@gmail.com** (email only).
+> or 100% security. Public Terms/Privacy legal version: **2026-12-28.1**.
+> Public contact currently published: **contact@dayvune.com** (email only).
 
 ## Purpose
 
@@ -40,8 +40,11 @@ See options A/B/C in [lawyer-review-pack.md](lawyer-review-pack.md). Until Shiva
 - No invented facts. Anything unverified is marked **TBD / verify**.
 - No secrets, credentials, tokens, or real user data in this folder.
 - No operator address/phone published here as public contact (see open decision).
-- Consent purposes (all **default off**, separate from Terms/Privacy acceptance):
-  `ai_assistant`, `ai_diary`, `voice`, `whatsapp`, `analytics`, `marketing`.
+- Consent purposes (all **turned on by default** when the user accepts the Terms at
+  sign-up or a new legal version — Shiva decisions 2026-12-28, lawyer review pending):
+  `ai_assistant`, `ai_diary`, `voice`, `whatsapp` are withdrawable in Settings;
+  `analytics` and `marketing` are **always on** under the Terms with no switch and
+  withdrawal attempts are not applied.
 - Update this folder whenever a processor, region, purpose, retention period, or
   public policy changes; record date + legal/consent version affected.
 

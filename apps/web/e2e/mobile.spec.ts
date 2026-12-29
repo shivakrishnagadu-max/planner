@@ -4,7 +4,7 @@ test('mobile layout uses bottom navigation', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Your name').fill('Mo');
   await page.getByLabel('Email').fill(`mobile-${Date.now()}@example.test`);
-  await page.getByLabel(/I am 18 or older, I agree to the Dayvune Terms of Service/).check();
+  await page.getByLabel(/I agree to the Dayvune Terms of Service/).check();
   await page.getByRole('button', { name: 'Start planning' }).click();
   const nav = page.getByRole('navigation', { name: 'Primary' });
   await expect(nav).toBeVisible();

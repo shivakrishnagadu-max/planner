@@ -25,12 +25,12 @@ export function LegalAgreementCheckbox({
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        aria-label="I am 18 or older, I agree to the Dayvune Terms of Service and acknowledge the Privacy Policy"
+        aria-label="I agree to the Dayvune Terms of Service, acknowledge the Privacy Policy and turn on all Privacy choices"
         className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-[var(--color-primary)]"
       />
       <p>
         <label htmlFor={id} className="cursor-pointer">
-          I am 18 or older and I agree to Dayvune&apos;s
+          I agree to Dayvune&apos;s
         </label>{' '}
         <Link className={linkClass} to="/terms" target="_blank" rel="noreferrer">
           Terms of Service
@@ -39,7 +39,8 @@ export function LegalAgreementCheckbox({
         <Link className={linkClass} to="/privacy" target="_blank" rel="noreferrer">
           Privacy Policy
         </Link>
-.
+        , and turn on all Privacy choices described there. I can turn the optional ones
+        off anytime in Settings; analytics and marketing are always on.
       </p>
     </div>
   );
@@ -137,7 +138,9 @@ export function LegalAcceptanceGate() {
         <h1 className="mt-3 text-2xl font-extrabold">Before you continue</h1>
         <p className="mt-2 text-sm leading-6 text-muted">
           Please agree to Dayvune&apos;s Terms of Service and acknowledge the Privacy Policy
-          (effective {LEGAL_EFFECTIVE_DATE}) to enter your account.
+          (effective {LEGAL_EFFECTIVE_DATE}) to enter your account. Agreeing also turns on
+          all Privacy choices described there; you can turn the optional ones off anytime
+          in Settings. Analytics and marketing are always on.
         </p>
         <div className="mt-5">
           <LegalAgreementCheckbox checked={agreed} onChange={setAgreed} id="legal-gate-agreement" />

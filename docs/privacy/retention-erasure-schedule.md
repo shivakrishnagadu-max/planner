@@ -46,7 +46,7 @@
    photos; cancel notification jobs; disable/delete Entra identity (verify capability
    + Google federation effect); stop WhatsApp/marketing if ever active.
 4. Record completion in rights register (date, scope, exceptions retained + basis).
-5. Confirm to user by email (dayvunecontact@gmail.com) with exceptions stated plainly.
+5. Confirm to user by email (contact@dayvune.com) with exceptions stated plainly.
 6. Test quarterly on a throwaway account; keep test evidence (no real user data).
 
 ## Open items

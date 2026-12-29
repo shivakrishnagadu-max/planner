@@ -6,7 +6,7 @@ async function signIn(page: Page, who = `e2e-${run}`) {
   await page.goto('/login');
   await page.getByLabel('Your name').fill('Sam');
   await page.getByLabel('Email').fill(`${who}@example.test`);
-  await page.getByLabel(/I am 18 or older, I agree to the Dayvune Terms of Service/).check();
+  await page.getByLabel(/I agree to the Dayvune Terms of Service/).check();
   await page.getByRole('button', { name: 'Start planning' }).click();
   await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening|night), Sam/ })).toBeVisible();
 }
@@ -26,7 +26,7 @@ test('sign in and land on Today', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'How was today?' })).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: 'How did you sleep?' })).toHaveCount(0);
   // The simplified planner has five sections (plus the focus zone) and no streak counters.
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Today', 'Plan', 'Focus zone', 'Track', 'Money', 'Journal', 'Settings']);
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Today', 'Plan', 'Focus zone', 'Track', 'Money', 'Journal', 'Upgrade', 'Settings']);
   await expect(page.getByText(/🔥|streak/i)).toHaveCount(0);
 });
 
@@ -124,6 +124,7 @@ test('assistant asks to confirm, then creates a reminder', async ({ page }) => {
 test('theme change persists across sessions', async ({ page, context }) => {
   await signIn(page);
   await page.goto('/settings');
+  await page.getByRole('button', { name: 'Show themes' }).click();
   await page.getByRole('button', { name: /Cars/ }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'cars');
   await page.evaluate(() => localStorage.clear());

@@ -29,7 +29,7 @@ Voice is separate (`voice` consent, Azure Speech / browser vendor).
 
 ## Consent and caps (existing, relied on here)
 
-- Granular DPDP consent, default off, checked server-side in `ai.ts` before
+- Granular consent, on by default at Terms acceptance and withdrawable in Settings, checked server-side in `ai.ts` before
   any provider call or usage reservation; withdrawal in Settings stops AI.
 - Monthly per-plan request + estimated-cost caps reserved atomically before
   the call (`aiUsage.ts`); cap reached → fallback, never a surprise bill.

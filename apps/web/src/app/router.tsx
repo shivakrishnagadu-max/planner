@@ -107,6 +107,7 @@ const Diary = lazy(() => import('@/features/diary/DiaryPage'));
 const Memories = lazy(() => import('@/features/memories/MemoriesPage'));
 const YearReview = lazy(() => import('@/features/diary/YearReviewPage'));
 const Settings = lazy(() => import('@/features/settings/SettingsPage'));
+const Upgrade = lazy(() => import('@/features/upgrade/UpgradePage'));
 const Focus = lazy(() => import('@/features/focus/FocusPage'));
 const Support = lazy(() => import('@/features/support/SupportPage'));
 const SupportThread = lazy(() => import('@/features/support/SupportThreadPage'));
@@ -160,6 +161,7 @@ export const router = createBrowserRouter([
           { path: 'year/:year', element: <YearReview /> },
         ],
       },
+      { path: 'upgrade', element: <Upgrade /> },
       { path: 'settings', element: <Settings /> },
       {
         path: 'admin',

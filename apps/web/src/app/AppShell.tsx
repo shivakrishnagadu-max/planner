@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Droplets, LogOut, Menu, Plus, Search, Sparkles } from 'lucide-react';
+import { Droplets, LogOut, Menu, Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth';
@@ -291,7 +291,7 @@ export function AppShell() {
         aria-label="Open AI assistant"
       >
         <motion.span className="absolute inset-0 rounded-full hero-gradient" animate={{ scale: [1, 1.25, 1], opacity: [0.5, 0, 0.5] }} transition={{ duration: 2.6, repeat: Infinity }} />
-        <Sparkles className="relative h-7 w-7" />
+        <img src="/mascot.svg" alt="" aria-hidden className="relative h-11 w-11 object-contain" />
       </motion.button>
 
       <FocusPill />

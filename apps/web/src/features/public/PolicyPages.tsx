@@ -151,7 +151,7 @@ export function TermsPage() {
       <Section title="2. Eligibility and accounts">
         <Bullets
           items={[
-            "You must be at least 18 years old to use Dayvune, or use it with the consent and supervision of a parent or legal guardian who agrees to these terms on your behalf.",
+            "Dayvune does not set a minimum age to create an account. If applicable law requires a parent or legal guardian's consent for you to use Dayvune or for us to process your personal data, you must have that consent, and the consenting parent or guardian is responsible for your use of Dayvune.",
             "Provide accurate account information and keep it up to date.",
             "You are responsible for keeping your sign-in credentials and devices secure and for activity under your account. Tell us promptly at the contact email above if you suspect unauthorised access.",
             "One account is for one person. Do not share paid access or use another person's account without permission.",
@@ -262,17 +262,23 @@ export function TermsPage() {
           time-critical medication, health or payment decisions.
         </p>
       </Section>
-      <Section title="9. Optional features and consent">
+      <Section title="9. Features and consent">
         <p>
-          The sign-up checkbox covers these Terms and acknowledgement of the Privacy Policy only.
-          Optional features are off unless you turn them on in Settings &gt; Privacy choices:
-          AI assistant, Plan My Day and food estimates; AI Auto Diary and diary summaries,
-          including the nightly job; voice dictation; WhatsApp reminders when launched and after
-          you provide a mobile number; product analytics; marketing messages; and receipt
-          scanning, which asks you the first time you use it. Turning a
-          choice on is your consent for that purpose, as described in the Privacy Policy.
-          You can withdraw any choice anytime in Settings &gt; Privacy choices; withdrawal stops
-          that optional processing going forward and does not affect your account or plan.
+          By ticking the sign-up checkbox and accepting these Terms and the Privacy Policy, you
+          also consent to, and turn on by default, every Privacy choice described in the Privacy
+          Policy: AI assistant, Plan My Day and food estimates; AI Auto Diary and diary
+          summaries, including the nightly job; voice dictation; WhatsApp reminders when
+          launched and after you provide a mobile number and complete reminder setup; product
+          analytics; and marketing messages. Accepting a new version of these Terms likewise
+          turns these choices on again. Product analytics (aggregate feature-usage information
+          used to understand and improve Dayvune) and marketing messages about Dayvune are
+          always on for every account: there is no Settings switch to turn analytics or
+          marketing off while you use Dayvune, and if you do not agree, do not use Dayvune, or
+          delete your account. The other choices can be withdrawn anytime in Settings &gt;
+          Privacy choices; withdrawal stops that optional processing going forward and does not
+          affect your account or plan. Receipt scanning is the exception: it stays off until
+          you allow it the first time you scan or share a receipt. Essential account, payment, security and service
+          messages are separate.
         </p>
       </Section>
 
@@ -380,7 +386,8 @@ export function PrivacyPage() {
           items={[
             "To provide, secure, maintain and improve Dayvune and your account.",
             "To show your plans, records, summaries and Daily Auto Diary generated from your own records.",
-            "To process AI assistant, Plan My Day, AI diary, voice and receipt scanning requests only when you have granted the separate consent for that purpose.",
+            "To process AI assistant, Plan My Day, AI diary and voice requests when the consent for that purpose is on. Accepting the Terms at sign-up turns these consents on by default; you can withdraw any of them in Settings > Privacy choices.",
+            "To read receipt pictures you scan or share, only after you allow receipt scanning the first time you use it. Dayvune uses the picture only to read the expense and does not keep it.",
             "To activate and manage paid plans, prevent duplicate or fraudulent payments, and handle refunds.",
             "To send service messages you request or that are necessary for your account, such as sign-in, payment, renewal, security and reminder messages.",
             "To diagnose errors, prevent abuse, and understand aggregate feature usage so the service can be improved. We do not sell your personal information or planner content, and we do not use your journal or planner content for advertising.",
@@ -397,9 +404,9 @@ export function PrivacyPage() {
             "Microsoft Entra External ID for account sign-in and identity management.",
             "Google for sign-in, only if you choose Continue with Google.",
             "Razorpay for payment processing, receipts and refunds.",
-            "Azure OpenAI when you grant AI assistant, AI diary or receipt scanning consent, and Azure Speech when you grant voice consent, to process the request you submit.",
-            "Your browser vendor (for example Google, Microsoft or Apple, depending on your browser) if browser speech recognition is used for voice dictation; audio may be sent to that vendor for processing. Voice dictation only runs if you grant voice consent.",
-            "Meta WhatsApp Business Platform when you opt in to WhatsApp reminders, to deliver those reminders to the mobile number you provide.",
+            "Azure OpenAI when AI assistant or AI diary consent is on, and Azure Speech when voice consent is on, to process the request you submit. These consents are turned on by default when you accept the Terms at sign-up and can be withdrawn in Settings > Privacy choices. Azure OpenAI also reads receipt pictures if you have allowed receipt scanning.",
+            "Your browser vendor (for example Google, Microsoft or Apple, depending on your browser) if browser speech recognition is used for voice dictation; audio may be sent to that vendor for processing. Voice dictation only runs while voice consent is on.",
+            "Meta WhatsApp Business Platform for WhatsApp reminders, to deliver those reminders to the mobile number you provide and set up for reminders. WhatsApp consent is turned on by default when you accept the Terms at sign-up; a mobile number and reminder setup are still required, and you can withdraw consent in Settings > Privacy choices or reply STOP.",
             "Resend, when transactional plan emails are enabled, to send payment, renewal and expiry emails to your account email.",
             "Google Fonts, to load the fonts used by the website; this may send your IP address and browser information to Google.",
           ]}
@@ -432,20 +439,26 @@ export function PrivacyPage() {
           again.
         </p>
       </Section>
-      <Section title="6. Optional consent choices">
+      <Section title="6. Consent choices">
         <p>
-          Optional processing is off unless you separately turn it on. At sign-up and in
-          Settings &gt; Privacy choices you can separately grant or withdraw consent for:
+          When you tick the sign-up checkbox and accept the Terms of Service and this Privacy
+          Policy, you also consent to, and turn on by default, all of these Privacy choices:
           AI assistant, Plan My Day and food estimates (Azure OpenAI); AI Auto Diary and
           diary summaries including the nightly job (Azure OpenAI); voice dictation
           (Azure Speech or your browser vendor); WhatsApp reminders (Meta, when launched
-          and after you provide a mobile number); product analytics; marketing
-          messages; and receipt scanning (Azure OpenAI), which asks the first time you use
-          it. Receipt pictures are used only to read the expense and are not kept by
-          Dayvune. Withdrawing consent stops that optional processing going forward and
-          does not affect processing already done. We record each choice, its version,
-          source and time as consent evidence. Essential account, payment, security and
-          service processing is separate and continues as described in this policy.
+          and after you provide a mobile number and complete reminder setup); product
+          analytics; and marketing messages. Accepting a new version of the Terms and this
+          policy likewise turns these choices on again. Product analytics (aggregate
+          feature-usage information) and marketing messages about Dayvune are always on for
+          every account under the Terms of Service, and there is no Settings switch to turn
+          them off while you use Dayvune. Receipt scanning (Azure OpenAI) is not turned on
+          at sign-up: it asks the first time you use it, and Dayvune does not keep the
+          pictures. In Settings &gt; Privacy choices you can withdraw
+          or re-grant each of the other choices separately. Withdrawing one of those choices
+          stops that optional processing going forward and does not affect processing already
+          done. We record each choice, its version, source and time as consent evidence.
+          Essential account, payment, security and service processing is separate and
+          continues as described in this policy.
         </p>
       </Section>
       <Section title="7. Retention, export and deletion">
@@ -476,9 +489,12 @@ export function PrivacyPage() {
           applicable law allows, and raise a privacy grievance, by emailing <ContactEmail /> from your account email.
           We will acknowledge privacy and consumer grievances within
           48 hours and aim to resolve them within one month, or within any
-          shorter period required by applicable law. Withdrawing consent for
-          processing that is essential to the service may mean we can no
-          longer provide some or all of Dayvune to you.
+          shorter period required by applicable law. Product analytics and
+          marketing messages cannot be switched off in Settings while you use
+          Dayvune (see section 6); this does not limit any right you have
+          under applicable law. Withdrawing consent for processing that is
+          essential to the service may mean we can no longer provide some or
+          all of Dayvune to you.
         </p>
       </Section>
       <Section title="9. Security and incidents">
@@ -505,12 +521,13 @@ export function PrivacyPage() {
       </Section>
       <Section title="10. Children">
         <p>
-          Dayvune is intended for users aged 18 and over, or younger users
-          with parent or legal-guardian consent and supervision. If you
-          believe a child has provided personal information without
-          appropriate consent, contact <ContactEmail /> and we will review and
-          delete it where required. Dayvune does not use children's personal
-          information for targeted advertising.
+          Dayvune does not set a minimum age to create an account. Where
+          applicable law requires verifiable parent or legal-guardian consent
+          before we process a child's personal data, that consent must be
+          given. If you believe a child has provided personal information
+          without appropriate consent, contact <ContactEmail /> and we will
+          review and delete it where required. Dayvune does not use
+          children's personal information for targeted advertising.
         </p>
       </Section>
       <Section title="11. Changes to this policy">

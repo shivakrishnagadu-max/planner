@@ -1,13 +1,20 @@
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
-import { CONSENT_PURPOSE_INFO, type ConsentPurpose, type ConsentRecord } from '@lp/shared';
+import {
+  CONSENT_PURPOSE_INFO,
+  isAlwaysOnConsentPurpose,
+  type ConsentPurpose,
+  type ConsentRecord,
+} from '@lp/shared';
 import { api } from '@/lib/api';
 import { qk } from '@/hooks/useMe';
 import { Card, CardHeader, ErrorNote, Switch } from '@/components/ui';
 
-export function PrivacyChoicesCard() {
+export function PrivacyChoicesCard({ embedded = false }: { embedded?: boolean } = {}) {
   const qc = useQueryClient();
+  const [showDetails, setShowDetails] = useState(false);
   const consents = useQuery({
     queryKey: ['me', 'consents'],
     queryFn: () => api.get<ConsentRecord[]>('/me/consents'),
@@ -30,23 +37,31 @@ export function PrivacyChoicesCard() {
 
   const byPurpose = new Map((consents.data ?? []).map((c) => [c.purpose, c]));
 
-  return (
-    <Card>
+  const content = (
+    <>
       <CardHeader
         title="Privacy choices"
         icon={<ShieldCheck className="h-4 w-4" />}
-        subtitle="Optional processing is off unless you turn it on. Withdraw anytime; turning a choice off stops that optional processing."
+        subtitle="These choices are turned on when you accept the Terms at sign-up, except receipt scanning, which asks the first time. Withdraw anytime; turning a choice off stops that optional processing."
       />
       <ErrorNote error={consents.error} />
+      <button
+        type="button"
+        aria-expanded={showDetails}
+        onClick={() => setShowDetails((v) => !v)}
+        className="mb-3 cursor-pointer text-xs font-semibold text-primary hover:underline"
+      >
+        {showDetails ? 'Hide details' : 'Show details'}
+      </button>
       <div className="space-y-4">
-        {CONSENT_PURPOSE_INFO.map((info) => {
+        {CONSENT_PURPOSE_INFO.filter((info) => !isAlwaysOnConsentPurpose(info.purpose)).map((info) => {
           const record = byPurpose.get(info.purpose);
           const granted = record?.granted ?? false;
           return (
             <div key={info.purpose} className="flex items-start justify-between gap-4 rounded-xl bg-surface-2 px-3 py-3">
               <div>
                 <p className="text-sm font-semibold">{info.label}</p>
-                <p className="mt-1 text-xs leading-5 text-muted">{info.description}</p>
+                {showDetails && <p className="mt-1 text-xs leading-5 text-muted">{info.description}</p>}
                 {record?.updatedAt && (
                   <p className="mt-1 text-[11px] text-muted">
                     {granted ? 'Granted' : 'Withdrawn'} · version {record.version} · {new Date(record.updatedAt).toLocaleString()}
@@ -63,9 +78,10 @@ export function PrivacyChoicesCard() {
         })}
       </div>
       <p className="mt-4 text-xs leading-5 text-muted">
-        These choices are separate from accepting the Terms of Service. Essential account, payment,
-        security and service processing continues as described in the Privacy Policy.
+        Accepting the Terms at sign-up turns these choices on, except receipt scanning; turning one off here
+        withdraws that consent.
       </p>
-    </Card>
+    </>
   );
+  return embedded ? content : <Card>{content}</Card>;
 }

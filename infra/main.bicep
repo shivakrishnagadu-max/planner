@@ -8,7 +8,7 @@
 
 targetScope = 'resourceGroup'
 
-@allowed(['dev', 'prod'])
+@allowed(['dev', 'prod', 'test'])
 param env string
 param location string = resourceGroup().location
 @description('Short unique suffix for globally-unique names.')
@@ -42,7 +42,6 @@ param openAiCapacity int = 30
 param openAiLocation string = location
 param deploySpeech bool = true
 
-@description('Static Web Apps region: one of westus2, centralus, eastus2, westeurope, eastasia.')
 @description('Default-deny network ACLs on Storage/Key Vault/OpenAI/Speech (AzureServices bypass). Keep false until Function outbound path is verified in dev; see docs/network-cutover.md.')
 param networkDefaultDeny bool = false
 @description('PostgreSQL public network access. Disabling requires VNet/private access first or the API and pipeline migrations lose DB access.')
@@ -51,6 +50,7 @@ param pgPublicNetworkAccess string = 'Enabled'
 @description('Email receiver for operational alerts.')
 param alertEmail string = 'dayvunecontact@gmail.com'
 
+@description('Static Web Apps region: one of westus2, centralus, eastus2, westeurope, eastasia.')
 param swaLocation string = 'westeurope'
 
 @description('Turn on the daily WhatsApp message. First add the Key Vault secrets whatsapp-access-token, whatsapp-app-secret and whatsapp-verify-token.')

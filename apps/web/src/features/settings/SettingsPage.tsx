@@ -8,18 +8,44 @@ import { api } from '@/lib/api';
 import { useMe, useUpdatePreferences } from '@/hooks/useMe';
 import { useAuth } from '@/lib/auth';
 import { Button, Card, CardHeader, Field, Input, Modal, PageHeader, Select, Switch } from '@/components/ui';
-import { BillingCard } from './BillingCard';
 import { AiUsageCard } from './AiUsageCard';
 import { WhatsAppCard } from './WhatsAppCard';
 import { PrivacyChoicesCard } from './PrivacyChoicesCard';
 
 const ZONES: string[] = (() => {
+  let zones: string[];
   try {
-    return (Intl as unknown as { supportedValuesOf(k: string): string[] }).supportedValuesOf('timeZone');
+    zones = (Intl as unknown as { supportedValuesOf(k: string): string[] }).supportedValuesOf('timeZone');
   } catch {
-    return ['UTC', 'Asia/Kolkata', 'Europe/London', 'America/New_York'];
+    zones = ['UTC', 'Asia/Kolkata', 'Europe/London', 'America/New_York'];
   }
+  // Asia first (India at the top), then the rest alphabetically.
+  const rank = (z: string) => (z === 'Asia/Kolkata' ? 0 : z.startsWith('Asia/') ? 1 : 2);
+  return [...new Set(['Asia/Kolkata', ...zones])].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 })();
+
+export function currencyLabel(code: string): string {
+  try {
+    const symbol = new Intl.NumberFormat(undefined, { style: 'currency', currency: code })
+      .formatToParts(0)
+      .find((part) => part.type === 'currency')?.value;
+    return symbol && symbol !== code ? `${symbol} ${code}` : code;
+  } catch {
+    return code;
+  }
+}
+
+function zoneLabel(zone: string): string {
+  const name = zone.replace(/_/g, ' ');
+  try {
+    const offset = new Intl.DateTimeFormat('en-GB', { timeZone: zone, timeZoneName: 'shortOffset' })
+      .formatToParts(new Date())
+      .find((part) => part.type === 'timeZoneName')?.value;
+    return offset ? `${name} (${offset})` : name;
+  } catch {
+    return name;
+  }
+}
 
 export default function SettingsPage() {
   const me = useMe();
@@ -30,6 +56,7 @@ export default function SettingsPage() {
   const [tz, setTz] = useState('');
   const [perm, setPerm] = useState<NotificationPermission | 'unsupported'>('Notification' in window ? Notification.permission : 'unsupported');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [themesOpen, setThemesOpen] = useState(false);
   const [typed, setTyped] = useState('');
 
   useEffect(() => {
@@ -89,7 +116,19 @@ export default function SettingsPage() {
             <Field label="Time zone" hint={tz !== browserTz ? `This device is in ${browserTz}` : 'Dates and reminders use this zone.'}>
               {(id) => (
                 <Select id={id} value={tz} onChange={(e) => setTz(e.target.value)}>
-                  {ZONES.map((z) => <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>)}
+                  {[...new Set([tz, ...ZONES])].filter(Boolean).map((z) => <option key={z} value={z}>{zoneLabel(z)}</option>)}
+                </Select>
+              )}
+            </Field>
+            <Field label="Currency" hint="Used by the Money tracker. Changing it relabels amounts — it doesn't convert them.">
+              {(id) => (
+                <Select id={id} value={p.currency ?? ''} onChange={(e) => e.target.value && save({ currency: e.target.value })}>
+                  {!p.currency && <option value="">Choose…</option>}
+                  {[...new Set([...(p.currency ? [p.currency] : []), guessCurrency(me.data.profile.timezone), ...CURRENCIES])].map((c) => (
+                    <option key={c} value={c}>
+                      {currencyLabel(c)}
+                    </option>
+                  ))}
                 </Select>
               )}
             </Field>
@@ -100,29 +139,24 @@ export default function SettingsPage() {
           </div>
         </Card>
 
-        <BillingCard />
         <AiUsageCard />
-        <PrivacyChoicesCard />
-
-        <WhatsAppCard />
+        <Card>
+          <PrivacyChoicesCard embedded />
+          <div className="my-6 border-t border-border" />
+          <WhatsAppCard embedded />
+          <div className="my-6 border-t border-border" />
+          <CardHeader title="Your data" icon={<ShieldAlert className="h-4 w-4" />} />
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={exportData}><Download className="h-4 w-4" /> Export all my data</Button>
+            <Button variant="danger" onClick={() => setConfirmDelete(true)}>Delete account</Button>
+          </div>
+        </Card>
 
         <Card>
           <CardHeader title="Your day" icon={<Target className="h-4 w-4" />} />
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="My day starts" hint="Used by Plan My Day">{(id) => <Input id={id} type="time" defaultValue={p.dayStart} onBlur={(e) => e.target.value !== p.dayStart && save({ dayStart: e.target.value })} />}</Field>
             <Field label="My day ends">{(id) => <Input id={id} type="time" defaultValue={p.dayEnd} onBlur={(e) => e.target.value !== p.dayEnd && save({ dayEnd: e.target.value })} />}</Field>
-            <Field label="Currency" hint="Used by the Money tracker. Changing it relabels amounts — it doesn't convert them.">
-              {(id) => (
-                <Select id={id} value={p.currency ?? ''} onChange={(e) => e.target.value && save({ currency: e.target.value })}>
-                  {!p.currency && <option value="">Choose…</option>}
-                  {[...new Set([...(p.currency ? [p.currency] : []), guessCurrency(me.data.profile.timezone), ...CURRENCIES])].map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
             <div className="flex items-center justify-between gap-4 rounded-xl bg-surface-2 px-3 py-2">
               <div>
                 <p className="text-sm font-semibold">Track water</p>
@@ -173,8 +207,13 @@ export default function SettingsPage() {
         </Card>
 
         <Card id="themes">
-          <CardHeader title="Theme" icon={<Palette className="h-4 w-4" />} subtitle="Switches instantly and is saved to your account" />
-          <ThemePicker />
+          <div className="flex items-start justify-between gap-3">
+            <CardHeader title="Theme" icon={<Palette className="h-4 w-4" />} subtitle="Switches instantly and is saved to your account" />
+            <button onClick={() => setThemesOpen((o) => !o)} aria-expanded={themesOpen} className="cursor-pointer rounded-full border border-border px-3 py-1.5 text-sm font-semibold hover:border-primary">
+              {themesOpen ? 'Hide themes' : 'Show themes'}
+            </button>
+          </div>
+          {themesOpen && <ThemePicker />}
         </Card>
 
         <Card>
@@ -207,13 +246,6 @@ export default function SettingsPage() {
           </div>
         </Card>
 
-        <Card>
-          <CardHeader title="Your data" icon={<ShieldAlert className="h-4 w-4" />} />
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={exportData}><Download className="h-4 w-4" /> Export all my data</Button>
-            <Button variant="danger" onClick={() => setConfirmDelete(true)}>Delete account</Button>
-          </div>
-        </Card>
       </div>
 
       <Modal

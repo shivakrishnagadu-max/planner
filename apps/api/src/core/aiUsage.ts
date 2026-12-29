@@ -60,6 +60,12 @@ export async function getAiUsageSummary(userId: string, now = new Date()): Promi
   return withUser(userId, async (db) => {
     const plan = await effectivePlan(db, userId);
     const usage = await usageRow(db, userId, start, end);
+    const eventRows = await db.query<{ id: string; feature: AiUsageSummary['events'][number]['feature']; status: AiUsageSummary['events'][number]['status']; created_at: Date }>(
+      `SELECT id, feature, status, created_at FROM ai_usage_events
+        WHERE user_id = $1 AND created_at >= $2 AND created_at < $3
+        ORDER BY created_at DESC LIMIT 50`,
+      [userId, start, end],
+    );
     const limits = config.ai.limits[plan];
     const estimatedCostPaise = Number(usage.estimated_cost_paise) || 0;
     const limitReached = isAiLimitReached({ requests: usage.requests, estimatedCostPaise }, limits);
@@ -81,6 +87,7 @@ export async function getAiUsageSummary(userId: string, now = new Date()): Promi
       remainingCostPaise: Math.max(0, limits.monthlyCostPaise - estimatedCostPaise),
       limitReached,
       scans: { used: scansUsed, limit: scanLimit, left: limitReached ? 0 : Math.min(remainingRequests, Math.max(0, scanLimit - scansUsed)) },
+      events: eventRows.map((e) => ({ id: e.id, feature: e.feature, status: e.status, createdAt: new Date(e.created_at).toISOString() })),
     };
   });
 }
@@ -106,6 +113,12 @@ export async function reserveAiUsage(
     await db.query("SELECT pg_advisory_xact_lock(hashtext('dayvune-ai:' || $1))", [userId]);
     const plan = await effectivePlan(db, userId);
     const usage = await usageRow(db, userId, start, end);
+    const eventRows = await db.query<{ id: string; feature: AiUsageSummary['events'][number]['feature']; status: AiUsageSummary['events'][number]['status']; created_at: Date }>(
+      `SELECT id, feature, status, created_at FROM ai_usage_events
+        WHERE user_id = $1 AND created_at >= $2 AND created_at < $3
+        ORDER BY created_at DESC LIMIT 50`,
+      [userId, start, end],
+    );
     const limits = config.ai.limits[plan];
     const scansFull =
       feature === 'receipt_scan' && (await countScans(db, userId, start, end)) >= (await getScanLimits(db))[plan];

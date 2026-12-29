@@ -6,7 +6,7 @@ import type { AssistantResponse } from '@lp/shared';
 import { api, ApiError } from '@/lib/api';
 import { useUi } from '@/lib/store';
 import { useMe, useInvalidate } from '@/hooks/useMe';
-import { Button } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { availableEngine, listen, preloadSpeech, type Listening } from './speech';
 
@@ -102,6 +102,21 @@ export function AssistantPanel() {
   };
 
   const voiceConsent = me.data?.consents?.find((c) => c.purpose === 'voice')?.granted ?? false;
+  const aiConsent = me.data?.consents?.find((c) => c.purpose === 'ai_assistant')?.granted ?? false;
+  const [aiBusy, setAiBusy] = useState(false);
+  const setAiConsent = async (granted: boolean) => {
+    if (aiBusy) return;
+    setAiBusy(true);
+    try {
+      await api.put('/me/consents', { consents: { ai_assistant: granted }, source: 'settings' });
+      await invalidate(['me'], ['me', 'consents']);
+      push({ from: 'bot', text: granted ? 'AI assistant is on.' : 'AI assistant is off. I will use non-AI fallbacks where possible.' });
+    } catch (e) {
+      push({ from: 'bot', text: (e as Error).message });
+    } finally {
+      setAiBusy(false);
+    }
+  };
   const mic = async () => {
     if (listening) return listening.stop();
     if (!voiceConsent) {
@@ -150,6 +165,14 @@ export function AssistantPanel() {
                 <X className="h-5 w-5" />
               </button>
             </header>
+
+            <div className="flex items-center justify-between gap-4 border-b border-border px-5 py-3">
+              <div>
+                <p className="text-sm font-semibold">AI assistant</p>
+                <p className="text-xs text-muted">{aiConsent ? 'On — Azure OpenAI may process your requests.' : 'Off — non-AI fallbacks only.'}</p>
+              </div>
+              <Switch label="AI assistant" checked={aiConsent} onChange={setAiConsent} />
+            </div>
 
             <div className="scroll-thin flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
               {msgs.length === 0 && (
@@ -277,7 +300,7 @@ export function AssistantPanel() {
                 e.preventDefault();
                 send(text);
               }}
-              className="flex items-center gap-2 border-t border-border p-3"
+              className="flex items-center gap-2 border-t border-border bg-surface/80 p-3 backdrop-blur-[12px]"
             >
               {engine !== 'none' && (
                 <Button type="button" size="icon" variant={listening ? 'danger' : 'gradient'} onClick={mic} aria-label={listening ? 'Stop listening' : 'Speak'} className="rounded-full">

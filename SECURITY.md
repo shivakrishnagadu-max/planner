@@ -1,6 +1,6 @@
 # Security policy
 
-Dayvune handles personal planning, health, money, journal and photo data. Please report suspected vulnerabilities or unauthorised access privately to dayvunecontact@gmail.com. Do not include other users' personal data, passwords, tokens or payment credentials in a report.
+Dayvune handles personal planning, health, money, journal and photo data. Please report suspected vulnerabilities or unauthorised access privately to contact@dayvune.com. Do not include other users' personal data, passwords, tokens or payment credentials in a report.
 
 We acknowledge privacy/security grievances within 48 hours and aim to resolve them within one month, or sooner where law requires. If a personal-data breach is confirmed, we will investigate, contain and remediate it, and notify affected users and regulators where required by applicable law.
 

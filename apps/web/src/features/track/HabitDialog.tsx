@@ -9,7 +9,7 @@ import { cn } from '@/lib/cn';
 import { HabitMoment } from '../atomic/HabitMoment';
 
 export const HABIT_ICONS = ['🧘', '🏃', '📚', '💧', '🥗', '😴', '✍️', '🎸', '🧹', '🌱', '💪', '🙏', '🚶', '🦷', '💊', '🎨', '🍳', '📷', '♟️', '💃', '🧶', '🧩', '🎹', '🗣️'];
-export const HABIT_COLORS = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#a855f7'];
+export const HABIT_COLORS = ['#f59e0b', '#f97316', '#eab308', '#22c55e', '#7c3aed', '#a855f7'];
 export const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function describeHabit(h: Pick<Habit, 'frequency' | 'targetPerWeek' | 'daysOfWeek'>) {

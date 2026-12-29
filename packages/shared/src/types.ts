@@ -678,6 +678,13 @@ export interface CheckoutSession {
 }
 
 
+export interface AiUsageEventItem {
+  id: string;
+  feature: import('./aiUsage').AiFeature;
+  status: 'pending' | 'success' | 'failure' | 'blocked';
+  createdAt: string;
+}
+
 export interface AiUsageSummary {
   plan: import('./billing').BillingPlanId;
   monthStart: string;
@@ -694,4 +701,5 @@ export interface AiUsageSummary {
   limitReached: boolean;
   /** Receipt scans this month. Each one also counts as an AI request. `left` allows for both limits. */
   scans: { used: number; limit: number; left: number };
+  events: AiUsageEventItem[];
 }

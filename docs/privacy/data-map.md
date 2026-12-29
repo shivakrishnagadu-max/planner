@@ -1,21 +1,26 @@
 # Dayvune — Data Map
 
-> Draft, 2026-12-27. Legal/consent version 2026-12-27. Verify against live schema,
+> Draft, 2026-12-27. Legal/consent version 2026-12-28.1. Verify against live schema,
 > code, and Azure resource config before relying on this. **TBD/verify** = not confirmed.
 
 ## Roles
 
 - **Data Fiduciary:** Dayvune operator — legal identity **TBD (decision required)**.
-  Public contact: dayvunecontact@gmail.com.
-- **Data Principals:** Registered users (18+ declaration at sign-up; see lawyer pack
-  on minors/guardian consent).
+  Public contact: contact@dayvune.com.
+- **Data Principals:** Registered users. No minimum age / no 18+ declaration at
+  sign-up (owner decision 2026-12-28, test branch); see lawyer pack — verifiable
+  guardian-consent position for minors is an open legal risk, not yet implemented.
 - **Data Processors:** See [processor-region-register.md](processor-region-register.md).
 
 ## Consent model
 
-Terms/Privacy acceptance (legal version 2026-12-27, recorded with timestamp) is
-**separate** from optional-purpose consent. Optional purposes are unticked/default off,
-grantable/withdrawable in Settings, and enforced server-side (verify each gate in prod):
+Terms/Privacy acceptance (legal version 2026-12-28.1, recorded with timestamp) turns
+every consent purpose **on by default**, as the sign-up checkbox, Terms section 9 and
+Privacy section 6 state (Shiva decisions 2026-12-28 — **lawyer to review**
+bundled-consent/withdrawal risk). `analytics` and `marketing` are **always on** under
+the Terms (no Settings switch, withdrawal attempts not applied); the other purposes
+are withdrawable/re-grantable in Settings and enforced server-side (verify each gate
+in prod):
 
 | Purpose | Processing if granted | If off / withdrawn |
 |---|---|---|
@@ -23,9 +28,9 @@ grantable/withdrawable in Settings, and enforced server-side (verify each gate i
 | `ai_diary` | Azure OpenAI: journal + timeline → diary summaries, incl. nightly Auto Diary | No AI diary generation |
 | `voice` | Azure Speech, or browser vendor if browser speech recognition is used | Voice dictation / Azure Speech tokens blocked |
 | `whatsapp` | Meta WhatsApp Business Platform reminders to a user-provided mobile number (**future, not yet built**) | No WhatsApp reminders |
-| `analytics` | Optional product analytics (aggregate feature usage) | No optional analytics; essential security/diagnostic logs are separate |
+| `analytics` | Product analytics (aggregate feature usage) — **always on**, no toggle | Cannot be turned off in Settings; essential security/diagnostic logs are separate |
+| `marketing` | Marketing messages — **always on**, no toggle | Cannot be turned off in Settings; essential account/payment/security/service messages separate |
 | `receipt_scan` | Azure OpenAI: one receipt picture per scan, asked on first use. Re-encoded first (location and other metadata removed), held in memory for the request only, never written to storage, database or logs. May show names, phone numbers, card digits | Expenses are added by hand |
-| `marketing` | Optional marketing messages | No marketing; essential account/payment/security/service messages separate |
 
 Core planner processing (account, tasks, journal storage, billing) does not depend on
 optional consent. Lawful basis wording for core processing: **TBD — lawyer to confirm**

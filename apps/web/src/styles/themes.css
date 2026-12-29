@@ -10,6 +10,40 @@
   --color-scheme: light;
 }
 
+
+/* ---------- Editorial Dusk (default) — sleek, calm, sunlit ---------- */
+:root, [data-theme='dusk'] {
+  --bg-canvas: #ffffff; --bg-surface: #faf5ff; --bg-tint: #f3e8ff;
+  --accent-primary: #4c1d95; --accent-primary-hover: #3b0764; --accent-warm: #f59e0b;
+  --text-primary: #1e293b; --border-hairline: rgba(15, 23, 42, 0.08);
+  --shadow-soft: 0 8px 24px -8px rgba(15, 23, 42, 0.06);
+  --bg: var(--bg-canvas); --bg-soft: var(--bg-surface); --surface: var(--bg-surface);
+  --surface-2: var(--bg-tint); --text: var(--text-primary); --text-muted: #64748b;
+  --primary: var(--accent-primary); --primary-soft: var(--bg-tint); --on-primary: #ffffff;
+  --accent: var(--accent-warm); --accent-2: #7c3aed; --accent-3: #c4b5fd;
+  --success: #15803d; --warning: #b45309; --danger: #be123c;
+  --border: var(--border-hairline); --ring: #7c3aed;
+  --c1: #4c1d95; --c2: #f59e0b; --c3: #7c3aed; --c4: #c4b5fd; --c5: #fcd34d; --c6: #e9d5ff;
+  --hero: linear-gradient(120deg, #4c1d95 0%, #7c3aed 55%, #f59e0b 130%);
+  --page-bg: none; --shadow: var(--shadow-soft); --radius: 1.25rem;
+}
+[data-theme='dusk-dark'] {
+  --color-scheme: dark;
+  --bg-canvas: #0f172a; --bg-surface: #1e293b; --bg-tint: #2e1065;
+  --accent-primary: #a855f7; --accent-primary-hover: #c084fc; --accent-warm: #fcd34d;
+  --text-primary: #f8fafc; --border-hairline: rgba(248, 250, 252, 0.08);
+  --shadow-soft: 0 12px 32px -12px rgba(0, 0, 0, 0.45);
+  --bg: var(--bg-canvas); --bg-soft: var(--bg-surface); --surface: var(--bg-surface);
+  --surface-2: #273449; --text: var(--text-primary); --text-muted: #94a3b8;
+  --primary: var(--accent-primary); --primary-soft: rgba(168, 85, 247, 0.16); --on-primary: #ffffff;
+  --accent: var(--accent-warm); --accent-2: #c4b5fd; --accent-3: #ddd6fe;
+  --success: #4ade80; --warning: #fcd34d; --danger: #fb7185;
+  --border: var(--border-hairline); --ring: #c084fc;
+  --c1: #a855f7; --c2: #fcd34d; --c3: #c4b5fd; --c4: #7c3aed; --c5: #f59e0b; --c6: #ddd6fe;
+  --hero: linear-gradient(120deg, #2e1065 0%, #a855f7 60%, #fcd34d 140%);
+  --page-bg: none; --shadow: var(--shadow-soft); --radius: 1.25rem;
+}
+
 /* ---------- 1. Cars — bold, adventurous, charcoal with racing red ---------- */
 [data-theme='cars'] {
   --color-scheme: dark;
