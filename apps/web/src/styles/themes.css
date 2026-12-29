@@ -34,8 +34,8 @@
   --text-primary: #f8fafc; --border-hairline: rgba(248, 250, 252, 0.08);
   --shadow-soft: 0 12px 32px -12px rgba(0, 0, 0, 0.45);
   --bg: var(--bg-canvas); --bg-soft: var(--bg-surface); --surface: var(--bg-surface);
-  --surface-2: var(--bg-tint); --text: var(--text-primary); --text-muted: #94a3b8;
-  --primary: var(--accent-primary); --primary-soft: var(--bg-tint); --on-primary: #ffffff;
+  --surface-2: #273449; --text: var(--text-primary); --text-muted: #94a3b8;
+  --primary: var(--accent-primary); --primary-soft: rgba(168, 85, 247, 0.16); --on-primary: #ffffff;
   --accent: var(--accent-warm); --accent-2: #c4b5fd; --accent-3: #ddd6fe;
   --success: #4ade80; --warning: #fcd34d; --danger: #fb7185;
   --border: var(--border-hairline); --ring: #c084fc;
