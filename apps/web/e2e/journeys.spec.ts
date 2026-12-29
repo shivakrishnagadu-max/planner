@@ -19,14 +19,14 @@ test('sign in and land on Today', async ({ page }) => {
   // A new account takes on the device's time zone (it starts in UTC).
   const zone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   await expect(page.getByText(zone, { exact: true }).first()).toBeVisible();
-  // Check in shows in the morning and day views (the evening view keeps only medicines).
+  // Mood chips sit in the greeting banner in morning/day views.
   await page.goto('/today?mode=day');
-  await expect(page.getByRole('heading', { name: 'Check in' })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'How are you feeling?' })).toBeVisible();
   await page.goto('/today?mode=evening');
   await expect(page.getByRole('heading', { name: 'How was today?' })).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: 'How did you sleep?' })).toHaveCount(0);
   // The simplified planner has five sections (plus the focus zone) and no streak counters.
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Today', 'Plan', 'Focus zone', 'Track', 'Money', 'Journal', 'Upgrade', 'Settings']);
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Today', 'Plan', 'Saved to try', 'Focus zone', 'Track', 'Money', 'Journal', 'Upgrade', 'Settings']);
   await expect(page.getByText(/🔥|streak/i)).toHaveCount(0);
 });
 

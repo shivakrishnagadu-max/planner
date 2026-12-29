@@ -197,7 +197,7 @@ export function AppShell() {
   // Sign-up optional consents chosen before redirect: record once signed in + legal accepted.
   useEffect(() => {
     if (me.data && isAcceptedLegalVersion(me.data.profile.legalTermsVersion)) {
-      // Silently upgrade a prior accepted version so Privacy choices turn on.
+      // Silently upgrade a prior accepted version (consent choices unchanged).
       if (me.data.profile.legalTermsVersion !== LEGAL_VERSION) {
         api.post('/me/legal-acceptance', { version: LEGAL_VERSION }).catch(() => undefined);
       }
