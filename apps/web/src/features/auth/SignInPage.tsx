@@ -21,9 +21,13 @@ export function SignInPage() {
   const [agreed, setAgreed] = useState(false);
   // The agreement checkbox is for sign-up only: hidden on the sign-in view and
   // revealed when the user chooses Sign up (local dev sign-in creates the user,
-  // so it keeps the box). Existing users sign in without it; anyone who has not
-  // accepted the current legal version is asked once inside by the legal gate.
-  const [showAgreement, setShowAgreement] = useState(mode === 'dev');
+  // so it keeps the box). Choosing Sign up switches to a proper sign-up view:
+  // the Sign in button and Forgot password disappear so the screen does not
+  // present itself as sign-in again. Existing users sign in without the box;
+  // anyone who has not accepted the current legal version is asked once
+  // inside by the legal gate.
+  const [signUpMode, setSignUpMode] = useState(false);
+  const showAgreement = mode === 'dev' || signUpMode;
   const theme = (document.documentElement.dataset.theme ?? 'balloons') as ThemeId;
 
   const rememberAgreement = () => {
@@ -85,7 +89,7 @@ export function SignInPage() {
         </div>
         <form onSubmit={submit} className="flex flex-col gap-4 p-6">
           <div>
-            <h1 className="text-2xl font-extrabold">Welcome to Dayvune</h1>
+            <h1 className="text-2xl font-extrabold">{signUpMode ? 'Create your Dayvune account' : 'Welcome to Dayvune'}</h1>
             <p className="mt-1 text-sm text-muted">The planner that plans with you, like a friend.</p>
           </div>
           {mode === 'dev' ? (
@@ -98,17 +102,19 @@ export function SignInPage() {
             </>
           ) : (
             <p className="flex items-center gap-2 text-sm text-muted">
-              <ShieldCheck className="h-4 w-4 text-success" /> Sign in or sign up with email and password.
+              <ShieldCheck className="h-4 w-4 text-success" /> {signUpMode ? 'Sign up with email and password.' : 'Sign in or sign up with email and password.'}
             </p>
           )}
           {showAgreement && <LegalAgreementCheckbox checked={agreed} onChange={setAgreed} />}
-          {showAgreement && !agreed && <p className="text-xs text-muted">Tick the box to sign up. Existing users can sign in without it.</p>}
+          {showAgreement && !agreed && <p className="text-xs text-muted">Tick the box to continue with sign up.</p>}
           <ErrorNote error={error} />
-          <Button type="submit" size="lg" variant="gradient" className="rounded-full shadow-lg" loading={busy === 'signin'} disabled={busy !== null || (mode === 'dev' && !agreed)}>
-            <LogIn className="h-4 w-4" /> {mode === 'dev' ? 'Start planning' : 'Sign in'}
-          </Button>
+          {!signUpMode && (
+            <Button type="submit" size="lg" variant="gradient" className="rounded-full shadow-lg" loading={busy === 'signin'} disabled={busy !== null || (mode === 'dev' && !agreed)}>
+              <LogIn className="h-4 w-4" /> {mode === 'dev' ? 'Start planning' : 'Sign in'}
+            </Button>
+          )}
           {signUp && (
-            <Button type="button" size="lg" variant="soft" className="rounded-full" loading={busy === 'signup'} disabled={busy !== null || (showAgreement && !agreed)} onClick={() => { if (!showAgreement) { setShowAgreement(true); return; } rememberAgreement(); setBusy('signup'); setError(null); signUp(returnTo).catch((err) => { setError(err); setBusy(null); }); }}>
+            <Button type="button" size="lg" variant={signUpMode ? 'gradient' : 'soft'} className={signUpMode ? 'rounded-full shadow-lg' : 'rounded-full'} loading={busy === 'signup'} disabled={busy !== null || (signUpMode && !agreed)} onClick={() => { if (!signUpMode) { setSignUpMode(true); return; } rememberAgreement(); setBusy('signup'); setError(null); signUp(returnTo).catch((err) => { setError(err); setBusy(null); }); }}>
               <UserPlus className="h-4 w-4" /> Sign up
             </Button>
           )}
@@ -122,7 +128,12 @@ export function SignInPage() {
           <Link to="/" className="text-center text-xs font-semibold text-muted hover:text-text hover:underline">
             Back to Dayvune home
           </Link>
-          {resetPassword && (
+          {signUpMode && (
+            <button type="button" onClick={() => { setSignUpMode(false); setAgreed(false); setError(null); }} className="cursor-pointer text-center text-xs font-semibold text-primary hover:underline">
+              Already have an account? Sign in
+            </button>
+          )}
+          {resetPassword && !signUpMode && (
             <button type="button" onClick={() => resetPassword()} className="cursor-pointer text-center text-xs font-semibold text-primary hover:underline">
               Forgot your password?
             </button>

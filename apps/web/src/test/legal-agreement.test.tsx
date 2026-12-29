@@ -43,8 +43,12 @@ describe("legal agreement before sign-up", () => {
     expect(screen.getByRole("button", { name: /^Sign in$/i })).toBeEnabled();
 
     // Choosing Sign up reveals the box; sign-up then waits for the tick.
+    // The sign-up view must not present itself as sign-in again.
     await user.click(create);
     expect(signUp).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /^Sign in$/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Forgot your password/i })).toBeNull();
+    expect(screen.getByRole("heading", { name: /Create your Dayvune account/i })).toBeInTheDocument();
     const checkbox = screen.getByRole("checkbox", {
       name: /agree to the Dayvune Terms of Service/i,
     });
@@ -65,6 +69,21 @@ describe("legal agreement before sign-up", () => {
     expect(signUp).toHaveBeenCalledWith("/today");
     expect(sessionStorage.getItem("lp-legal-accepted-version")).toBe(LEGAL_VERSION);
     expect(sessionStorage.getItem("lp-pending-consents")).toBeNull();
+  });
+
+  it("returns to the sign-in view from sign-up without the checkbox", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <SignInPage />
+      </MemoryRouter>,
+    );
+    await user.click(screen.getByRole("button", { name: /Sign up/i }));
+    expect(screen.getByRole("checkbox")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Already have an account\? Sign in/i }));
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Sign in$/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Forgot your password/i })).toBeInTheDocument();
   });
 
   it("lets existing users continue with Google without the checkbox", async () => {

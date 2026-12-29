@@ -24,6 +24,17 @@ const ZONES: string[] = (() => {
   return [...new Set(['Asia/Kolkata', ...zones])].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 })();
 
+export function currencyLabel(code: string): string {
+  try {
+    const symbol = new Intl.NumberFormat(undefined, { style: 'currency', currency: code })
+      .formatToParts(0)
+      .find((part) => part.type === 'currency')?.value;
+    return symbol && symbol !== code ? `${symbol} ${code}` : code;
+  } catch {
+    return code;
+  }
+}
+
 function zoneLabel(zone: string): string {
   const name = zone.replace(/_/g, ' ');
   try {
@@ -108,6 +119,18 @@ export default function SettingsPage() {
                 </Select>
               )}
             </Field>
+            <Field label="Currency" hint="Used by the Money tracker. Changing it relabels amounts — it doesn't convert them.">
+              {(id) => (
+                <Select id={id} value={p.currency ?? ''} onChange={(e) => e.target.value && save({ currency: e.target.value })}>
+                  {!p.currency && <option value="">Choose…</option>}
+                  {[...new Set([...(p.currency ? [p.currency] : []), guessCurrency(me.data.profile.timezone), ...CURRENCIES])].map((c) => (
+                    <option key={c} value={c}>
+                      {currencyLabel(c)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
           </div>
           <div className="mt-4 flex gap-2">
             <Button onClick={() => profile.mutate()} loading={profile.isPending}>Save profile</Button>
@@ -133,18 +156,6 @@ export default function SettingsPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="My day starts" hint="Used by Plan My Day">{(id) => <Input id={id} type="time" defaultValue={p.dayStart} onBlur={(e) => e.target.value !== p.dayStart && save({ dayStart: e.target.value })} />}</Field>
             <Field label="My day ends">{(id) => <Input id={id} type="time" defaultValue={p.dayEnd} onBlur={(e) => e.target.value !== p.dayEnd && save({ dayEnd: e.target.value })} />}</Field>
-            <Field label="Currency" hint="Used by the Money tracker. Changing it relabels amounts — it doesn't convert them.">
-              {(id) => (
-                <Select id={id} value={p.currency ?? ''} onChange={(e) => e.target.value && save({ currency: e.target.value })}>
-                  {!p.currency && <option value="">Choose…</option>}
-                  {[...new Set([...(p.currency ? [p.currency] : []), guessCurrency(me.data.profile.timezone), ...CURRENCIES])].map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
             <div className="flex items-center justify-between gap-4 rounded-xl bg-surface-2 px-3 py-2">
               <div>
                 <p className="text-sm font-semibold">Track water</p>
