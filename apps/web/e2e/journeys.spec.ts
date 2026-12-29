@@ -27,7 +27,9 @@ test('sign in and land on Today', async ({ page }) => {
   await expect(page.getByRole('radiogroup', { name: 'How did you sleep?' })).toHaveCount(0);
   // The simplified planner has five sections (plus the focus zone) and no streak counters.
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Today', 'Plan', 'Saved to try', 'Focus zone', 'Track', 'Money', 'Journal', 'Upgrade', 'Settings']);
-  await expect(page.getByText(/🔥|streak/i)).toHaveCount(0);
+  // Zero-guilt copy ("No streaks to keep.") is allowed; streak counters/fire are not.
+  await expect(page.getByText(/🔥|streak/i).filter({ hasNotText: /no streaks to keep/i })).toHaveCount(0);
+  await expect(page.getByText(/\d+\s*-?\s*day streak|streak:?\s*\d+/i)).toHaveCount(0);
 });
 
 test('add a task for today from Today, and see it persist in Plan', async ({ page }) => {
