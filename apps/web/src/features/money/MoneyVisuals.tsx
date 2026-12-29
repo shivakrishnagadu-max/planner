@@ -11,7 +11,7 @@ import { monthBounds, shiftMonth, type MoneySummary, type MoneyTagStat } from '@
 import { fmtDate } from '@/lib/dates';
 import { Button } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { monthLabel, tagIcon, useMoneyFormat } from './moneyMeta';
+import { monthLabel, onColor, useMoneyFormat } from './moneyMeta';
 
 type Money = (n: number, compact?: boolean) => string;
 
@@ -252,9 +252,16 @@ export function TagBubbles({ byTag, onOpen }: { byTag: MoneyTagStat[]; onOpen: (
 
   return (
     <svg viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`} className="mx-auto block max-h-72 w-full" role="group" aria-label="Spending by tag">
+      <defs>
+        {bubbles.map((b) => (
+          <radialGradient key={b.key} id={`bub-${b.key}`} cx="35%" cy="30%" r="80%">
+            <stop offset="0%" style={{ stopColor: `color-mix(in srgb, ${b.color} 45%, white)` }} />
+            <stop offset="100%" style={{ stopColor: b.color }} />
+          </radialGradient>
+        ))}
+      </defs>
       {bubbles.map((b, i) => {
-        const fg = 'var(--text)';
-        const Icon = tagIcon(b.name, b.emoji);
+        const fg = onColor(b.color);
         const pct = b.budget ? b.total / b.budget : null;
         const maxChars = Math.max(3, Math.floor(b.r / 4.6));
         const name = b.name.length > maxChars ? `${b.name.slice(0, maxChars - 1)}…` : b.name;
@@ -282,7 +289,8 @@ export function TagBubbles({ byTag, onOpen }: { byTag: MoneyTagStat[]; onOpen: (
                       }
                 }
               >
-                <circle cx={b.x} cy={b.y} r={b.r} fill={b.color} fillOpacity="0.14" stroke={b.color} strokeWidth="1.5" />
+                <circle cx={b.x} cy={b.y} r={b.r} fill={`url(#bub-${b.key})`} stroke="transparent" strokeWidth="3" />
+                <ellipse cx={b.x - b.r * 0.32} cy={b.y - b.r * 0.42} rx={b.r * 0.28} ry={b.r * 0.14} fill="#ffffff" fillOpacity="0.4" transform={`rotate(-30 ${b.x - b.r * 0.32} ${b.y - b.r * 0.42})`} />
                 {pct !== null && (
                   <>
                     <circle cx={b.x} cy={b.y} r={b.r + 4} fill="none" stroke="var(--border)" strokeWidth="2.5" />
@@ -300,9 +308,9 @@ export function TagBubbles({ byTag, onOpen }: { byTag: MoneyTagStat[]; onOpen: (
                     />
                   </>
                 )}
-                <g transform={`translate(${b.x - 7} ${b.y - (b.r > 30 ? b.r * 0.42 : 7)})`} aria-hidden>
-                  <Icon size={14} strokeWidth={1.75} color={b.color} />
-                </g>
+                <text x={b.x} y={b.y - (b.r > 30 ? b.r * 0.2 : -b.r * 0.18)} textAnchor="middle" fontSize={b.r * (b.r > 30 ? 0.42 : 0.6)} aria-hidden>
+                  {b.emoji ?? '🏷️'}
+                </text>
                 {b.r > 30 && (
                   <>
                     <text x={b.x} y={b.y + b.r * 0.2} textAnchor="middle" fontSize={Math.max(9, b.r * 0.2)} fontWeight="700" fill={fg} aria-hidden>
