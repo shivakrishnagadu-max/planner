@@ -19,7 +19,15 @@ export const THEMES: ThemeMeta[] = [
   { id: 'techie', name: 'Techie', tagline: 'Neon circuits and glass', swatches: ['#00d1ff', '#b46bff', '#39ff88', '#101934', '#060a18'], dark: true },
 ];
 
+export const DEFAULT_THEME: ThemeId = 'dusk';
+
+/** Unset/null/unknown theme falls back to Editorial Dusk; an explicit choice is kept. */
+export function resolveTheme(id: unknown): ThemeId {
+  return THEMES.some((t) => t.id === id) ? (id as ThemeId) : DEFAULT_THEME;
+}
+
 export function applyTheme(id: ThemeId) {
+  id = resolveTheme(id);
   document.documentElement.dataset.theme = id;
   const meta = document.querySelector('meta[name="theme-color"]');
   const t = THEMES.find((x) => x.id === id);

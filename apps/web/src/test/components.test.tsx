@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { applyTheme, THEMES } from '@/themes/themes';
+import { applyTheme, resolveTheme, THEMES } from '@/themes/themes';
 import { ProgressRing, Tabs, Modal } from '@/components/ui';
 import { api, ApiError, configureApi, qs } from '@/lib/api';
 import { fromLocalInput, toLocalInput, fmtDuration, monthMatrix } from '@/lib/dates';
@@ -13,6 +13,15 @@ describe('themes', () => {
     applyTheme('sports');
     expect(document.documentElement.dataset.theme).toBe('sports');
     expect(localStorage.getItem('lp-theme')).toBe('sports');
+  });
+
+  it('defaults to Editorial Dusk when no theme is set, keeps explicit choices', () => {
+    expect(resolveTheme(undefined)).toBe('dusk');
+    expect(resolveTheme(null)).toBe('dusk');
+    expect(resolveTheme('nope')).toBe('dusk');
+    expect(resolveTheme('cars')).toBe('cars');
+    applyTheme(undefined as never);
+    expect(document.documentElement.dataset.theme).toBe('dusk');
   });
 });
 

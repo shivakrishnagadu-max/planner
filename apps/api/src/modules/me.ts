@@ -36,7 +36,9 @@ export async function getPreferences(db: Db, userId: string): Promise<Preference
     if (w) waterGoalMl = suggestWaterMl(Number(w.kg));
   }
   return {
-    theme: (p.theme as Preferences['theme']) ?? 'balloons',
+    theme: (['dusk', 'dusk-dark', 'cars', 'goals', 'sports', 'colourful', 'balloons', 'techie'].includes(p.theme as string)
+      ? p.theme
+      : 'dusk') as Preferences['theme'],
     dashboardLayout: normaliseLayout(p.dashboardLayout as DashboardLayout),
     waterGoalMl,
     sleepGoalMinutes: (p.sleepGoalMinutes as number) ?? 480,

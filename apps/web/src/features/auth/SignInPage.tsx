@@ -5,7 +5,8 @@ import { LogIn, ShieldCheck, UserPlus } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { Button, Field, Input, ErrorNote } from '@/components/ui';
 import { ThemeArt } from '@/themes/ThemeArt';
-import { LEGAL_VERSION, type ThemeId } from '@lp/shared';
+import { resolveTheme } from '@/themes/themes';
+import { LEGAL_VERSION } from '@lp/shared';
 import { LegalAgreementCheckbox } from './LegalAgreement';
 
 export function SignInPage() {
@@ -18,7 +19,7 @@ export function SignInPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [agreed, setAgreed] = useState(false);
-  const theme = (document.documentElement.dataset.theme ?? 'balloons') as ThemeId;
+  const theme = resolveTheme(document.documentElement.dataset.theme);
 
   const rememberAgreement = () => {
     try {
