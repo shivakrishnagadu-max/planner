@@ -1,4 +1,4 @@
-import { CONSENT_PURPOSES, LEGAL_VERSION, allConsentsGranted, PreferencesInput, ProfileInput, WIDGET_IDS, nextOccurrence, suggestWaterMl, type ConsentChoices, type DashboardLayout, type Me, type Preferences } from '@lp/shared';
+import { ACCEPTED_LEGAL_VERSIONS, CONSENT_PURPOSES, LEGAL_VERSION, allConsentsGranted, PreferencesInput, ProfileInput, WIDGET_IDS, nextOccurrence, suggestWaterMl, type ConsentChoices, type DashboardLayout, type Me, type Preferences } from '@lp/shared';
 import { z } from 'zod';
 import { route } from '../core/http';
 import { buildUpdate, camel, camelAll, withSystem, type Db } from '../core/db';
@@ -76,7 +76,7 @@ route('meGet', ['GET'], 'me', async (ctx) => {
   return { data };
 });
 
-const LegalAcceptanceInput = z.object({ version: z.literal(LEGAL_VERSION) });
+const LegalAcceptanceInput = z.object({ version: z.enum(ACCEPTED_LEGAL_VERSIONS as [string, ...string[]]) });
 
 route('meLegalAcceptance', ['POST'], 'me/legal-acceptance', async (ctx) => {
   const input = await ctx.body(LegalAcceptanceInput);
@@ -90,12 +90,12 @@ route('meLegalAcceptance', ['POST'], 'me/legal-acceptance', async (ctx) => {
           SET legal_terms_version = $2, legal_accepted_at = now(), updated_at = now()
         WHERE id = $1
         RETURNING id, email, display_name, timezone, created_at, legal_terms_version, legal_accepted_at`,
-      [ctx.user.id, input.version],
+      [ctx.user.id, LEGAL_VERSION],
     );
     // Accepting the Terms at sign-up (or a new legal version) turns every Privacy
     // choice on by default, as the checkbox, Terms and Privacy Policy state.
     // Re-accepting the same version must not override later withdrawals.
-    if (before?.legal_terms_version !== input.version) {
+    if (before?.legal_terms_version !== LEGAL_VERSION) {
       await setConsents(db, ctx.user.id, allConsentsGranted(), 'signup');
     }
     return camel(row!);

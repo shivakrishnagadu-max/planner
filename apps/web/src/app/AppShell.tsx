@@ -17,7 +17,7 @@ import { VuneParty } from '@/features/atomic/Vune';
 import { AssistantPanel } from '@/features/assistant/AssistantPanel';
 import { ErrorBoundary } from './ErrorBoundary';
 import { FocusPill, FocusProvider } from '@/features/focus/FocusProvider';
-import { LEGAL_VERSION } from '@lp/shared';
+import { LEGAL_VERSION, isAcceptedLegalVersion } from '@lp/shared';
 import { LegalAcceptanceGate, recordPendingConsents } from '@/features/auth/LegalAgreement';
 
 function Logo() {
@@ -162,7 +162,7 @@ export function AppShell() {
   useEffect(() => {
     const p = me.data?.profile;
     // The API refuses changes until the Terms are accepted, and this is only tried once.
-    if (!p || p.legalTermsVersion !== LEGAL_VERSION) return;
+    if (!p || !isAcceptedLegalVersion(p.legalTermsVersion)) return;
     const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
     let asked = false;
     try {
@@ -182,14 +182,18 @@ export function AppShell() {
 
   // Sign-up optional consents chosen before redirect: record once signed in + legal accepted.
   useEffect(() => {
-    if (me.data && me.data.profile.legalTermsVersion === LEGAL_VERSION) {
+    if (me.data && isAcceptedLegalVersion(me.data.profile.legalTermsVersion)) {
+      // Silently upgrade a prior accepted version so Privacy choices turn on.
+      if (me.data.profile.legalTermsVersion !== LEGAL_VERSION) {
+        api.post('/me/legal-acceptance', { version: LEGAL_VERSION }).catch(() => undefined);
+      }
       recordPendingConsents()
         .then(() => qc.invalidateQueries({ queryKey: ['me'] }))
         .catch(() => undefined);
     }
   }, [me.data, qc]);
 
-  if (me.data && me.data.profile.legalTermsVersion !== LEGAL_VERSION) {
+  if (me.data && !isAcceptedLegalVersion(me.data.profile.legalTermsVersion)) {
     return <LegalAcceptanceGate />;
   }
 
