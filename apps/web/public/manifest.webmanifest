@@ -40,7 +40,7 @@
   "shortcuts": [
     {
       "name": "Save something to try",
-      "url": "/plan/saved?add=1",
+      "url": "/saved?add=1",
       "icons": [
         {
           "src": "/mascot.svg",

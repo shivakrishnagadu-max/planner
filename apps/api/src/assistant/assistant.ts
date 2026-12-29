@@ -445,7 +445,7 @@ async function execute(db: Db, userId: string, tz: string, intent: Intent): Prom
     }
     case 'save_idea': {
       const s = await saveItem(db, userId, tz, SavedItemInput.parse({ url: intent.url ?? null, title: intent.title ?? null, note: intent.note ?? null, tags: intent.tags ?? [], tryOn: intent.tryOn ?? undefined }));
-      return { message: `Saved “${s.title}” to try${s.tryOn ? ` on ${fmtDate(s.tryOn)}` : ''}. I'll suggest it when you plan${s.tryOn ? ' that day' : ' a day'}.`, ref: `saved:${s.id}`, navigateTo: '/plan/saved' };
+      return { message: `Saved “${s.title}” to try${s.tryOn ? ` on ${fmtDate(s.tryOn)}` : ''}. I'll suggest it when you plan${s.tryOn ? ' that day' : ' a day'}.`, ref: `saved:${s.id}`, navigateTo: '/saved' };
     }
     case 'add_diary_entry': {
       const d = await addDiaryEntry(db, userId, { entryDate: intent.date, content: intent.content, kind: intent.kind, occurredAt: null });
@@ -561,13 +561,13 @@ async function answer(db: Db, userId: string, tz: string, intent: Intent): Promi
       const date = intent.date ?? localDate(new Date(), tz);
       // A day named: what fits it. Otherwise: everything still to try, soonest first.
       const ideas = intent.date ? await ideasFor(db, date, 5) : await openIdeas(db, date, 6);
-      if (!ideas.length) return { kind: 'answer', message: 'Nothing saved to try yet. Share a reel or paste a link and tell me when you want to try it.', parser: 'rules', navigateTo: '/plan/saved' };
+      if (!ideas.length) return { kind: 'answer', message: 'Nothing saved to try yet. Share a reel or paste a link and tell me when you want to try it.', parser: 'rules', navigateTo: '/saved' };
       const lines = ideas.map((i) => {
         const d = i.tryOn;
         const when = d && d >= localDate(new Date(), tz) ? ` (${d === date ? 'today' : fmtDate(d)}${i.tryAt ? ` at ${i.tryAt}` : ''})` : '';
         return `• ${i.title}${when}${i.note ? ` — ${i.note.slice(0, 80)}` : ''}`;
       });
-      return { kind: 'answer', message: `From your saved list${intent.date ? ` for ${fmtDate(date)}` : ''}:\n${lines.join('\n')}\n\nWant to try one? Open it and tap “Add to tasks”.`, data: ideas, parser: 'rules', navigateTo: '/plan/saved' };
+      return { kind: 'answer', message: `From your saved list${intent.date ? ` for ${fmtDate(date)}` : ''}:\n${lines.join('\n')}\n\nWant to try one? Open it and tap “Add to tasks”.`, data: ideas, parser: 'rules', navigateTo: '/saved' };
     }
     case 'plan_day':
       return { kind: 'navigate', message: `Let's plan ${fmtDate(intent.date)}. I'll suggest a schedule for you to review.`, navigateTo: `/my-day?date=${intent.date}&plan=1`, parser: 'rules' };

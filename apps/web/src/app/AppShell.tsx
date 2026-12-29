@@ -3,7 +3,8 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Droplets, LogOut, Menu, Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { SavedItem } from '@lp/shared';
 import { useAuth } from '@/lib/auth';
 import { useMe, useInvalidate } from '@/hooks/useMe';
 import { useUi } from '@/lib/store';
@@ -45,6 +46,9 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function NavLinks({ label: navLabel, items, onNavigate }: { label: string; items: NavItem[]; onNavigate?: () => void }) {
+  // Untried count for the Saved to try pill; shares the ['saved'] cache with the page.
+  const saved = useQuery({ queryKey: ['saved'], queryFn: () => api.get<SavedItem[]>('/saved'), enabled: items.some((i) => i.to === '/saved') });
+  const untried = (saved.data ?? []).filter((i) => i.status === 'to_try').length;
   return (
     <nav aria-label={navLabel} className="flex flex-col gap-1">
       {items.map(({ to, label, icon: Icon }) => (
@@ -63,8 +67,17 @@ function NavLinks({ label: navLabel, items, onNavigate }: { label: string; items
           {({ isActive }) => (
             <>
               {isActive && <motion.span layoutId="nav-active" className="absolute inset-0 rounded-xl bg-primary shadow-md" transition={{ type: 'spring', damping: 30, stiffness: 400 }} />}
-              <Icon className="relative h-[18px] w-[18px]" aria-hidden />
+              <Icon className="relative h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden />
               <span className="relative">{label}</span>
+              {to === '/saved' && untried > 0 && (
+                <span
+                  aria-label={`${untried} to try`}
+                  className="relative ml-auto rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums"
+                  style={{ background: 'var(--nav-badge-bg)', color: 'var(--nav-badge-text)' }}
+                >
+                  {untried}
+                </span>
+              )}
             </>
           )}
         </NavLink>

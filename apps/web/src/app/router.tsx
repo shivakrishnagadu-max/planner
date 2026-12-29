@@ -145,9 +145,10 @@ export const router = createBrowserRouter([
           { index: true, element: <Calendar /> },
           { path: 'tasks', element: <Tasks /> },
           { path: 'goals', element: <Goals /> },
-          { path: 'saved', element: <Saved /> },
+          { path: 'saved', element: <Moved to="/saved" /> },
         ],
       },
+      { path: 'saved', element: <Saved /> },
       { path: 'focus', element: <Focus /> },
       { path: 'track', element: <Track /> },
       { path: 'money', element: <Money /> },
@@ -177,8 +178,7 @@ export const router = createBrowserRouter([
       { path: 'support/team/:id', element: <SupportTeamThread /> },
       { path: 'support/:id', element: <SupportThread /> },
       // The phone's Share menu opens /share?title=…&text=…&url=… (see manifest.webmanifest).
-      { path: 'share', element: <Moved to="/plan/saved?add=1" /> },
-      { path: 'saved', element: <Moved to="/plan/saved" /> },
+      { path: 'share', element: <Moved to="/saved?add=1" /> },
 
       // Old locations.
       { path: 'dashboard', element: <Moved to="/today" /> },
