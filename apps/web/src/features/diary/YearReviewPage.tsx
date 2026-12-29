@@ -196,7 +196,7 @@ export default function YearReviewPage() {
                     <blockquote className="line-clamp-6 font-display text-[15px] italic leading-relaxed">“{e.content}”</blockquote>
                     <figcaption className="mt-2 flex items-center gap-2 text-xs text-muted">
                       <Badge>
-                        {(() => { const M = entryKindMeta(e.kind); return <span className="inline-flex items-center gap-1"><M.icon className="h-3.5 w-3.5" strokeWidth={1.75} /> {M.label}</span>; })()}
+                        {(() => { const M = entryKindMeta(e.kind); return <span className="inline-flex items-center gap-1"><span aria-hidden>{M.emoji}</span> {M.label}</span>; })()}
                       </Badge>
                       {fmtDate(e.entryDate, { day: 'numeric', month: 'long' })}
                     </figcaption>

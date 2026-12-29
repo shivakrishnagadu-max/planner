@@ -482,7 +482,7 @@ const Composer = forwardRef<JournalHandle, { date: string; entries: DiaryEntry[]
             onClick={() => setKind(k.value)}
             className={cn('cursor-pointer rounded-full px-3 py-1.5 text-sm font-semibold transition', kind === k.value ? 'bg-primary text-on-primary shadow-sm' : 'text-muted hover:bg-surface hover:text-text')}
           >
-            <span className="inline-flex items-center gap-1.5"><k.icon className="h-4 w-4" strokeWidth={1.75} /> {k.label}</span>
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden>{k.emoji}</span> {k.label}</span>
           </button>
         ))}
       </div>
@@ -558,7 +558,7 @@ function EntryItem({ entry, tz }: { entry: DiaryEntry; tz: string }) {
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Badge tone={entry.kind === 'gratitude' ? 'accent' : 'primary'}>
-            <span className="inline-flex items-center gap-1"><meta.icon className="h-3.5 w-3.5" strokeWidth={1.75} /> {meta.label}</span>
+            <span className="inline-flex items-center gap-1"><span aria-hidden>{meta.emoji}</span> {meta.label}</span>
           </Badge>
           <span className="text-xs text-muted">{fmtTime(entry.occurredAt ?? entry.createdAt, tz)}</span>
           {entry.updatedAt !== entry.createdAt && <span className="text-xs text-muted">· edited</span>}

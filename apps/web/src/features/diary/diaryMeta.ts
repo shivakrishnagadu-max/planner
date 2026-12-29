@@ -5,11 +5,8 @@ import {
   Droplets,
   Flag,
   Image as ImageIcon,
-  Heart,
-  Mic,
   Moon,
   PenLine,
-  StickyNote,
   Pill,
   Repeat,
   Smile,
@@ -41,10 +38,10 @@ export const MOOD_EMOJI = ['', '😣', '😕', '😐', '🙂', '😄'];
 export const MOOD_LABEL = ['', 'Rough', 'Low', 'Okay', 'Good', 'Great'];
 
 export const ENTRY_KINDS = [
-  { value: 'journal', label: 'Journal', icon: PenLine },
-  { value: 'gratitude', label: 'Gratitude', icon: Heart },
-  { value: 'note', label: 'Note', icon: StickyNote },
-  { value: 'voice_note', label: 'Voice note', icon: Mic },
+  { value: 'journal', label: 'Journal', emoji: '📝' },
+  { value: 'gratitude', label: 'Gratitude', emoji: '🙏' },
+  { value: 'note', label: 'Note', emoji: '📌' },
+  { value: 'voice_note', label: 'Voice note', emoji: '🎙️' },
 ] as const;
 export type EntryKind = (typeof ENTRY_KINDS)[number]['value'];
 export const entryKindMeta = (k: string) => ENTRY_KINDS.find((x) => x.value === k) ?? ENTRY_KINDS[0];
