@@ -12,7 +12,7 @@ async function signIn(page: Page, who: string) {
   await page.getByLabel(/I agree to the Dayvune Terms of Service/).check();
   await page.getByRole('button', { name: 'Start planning' }).click();
   await expect(page.getByRole('heading', { name: 'To do today' })).toBeVisible();
-  const token = await page.evaluate(() => sessionStorage.getItem('lp-dev-token'));
+  const token = await page.evaluate(() => localStorage.getItem('lp-dev-token'));
   const call = async (method: string, path: string, data?: unknown) => {
     const r = await page.request.fetch(`/api${path}`, { method, headers: { authorization: `Bearer ${token}` }, data });
     expect(r.ok(), `${method} ${path}`).toBe(true);

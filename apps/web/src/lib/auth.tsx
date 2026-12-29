@@ -1,6 +1,6 @@
 /**
  * Authentication.
- *  - entra: Microsoft Entra External ID via MSAL (redirect flow, tokens in sessionStorage).
+ *  - entra: Microsoft Entra External ID via MSAL (redirect flow, tokens in localStorage, so the installed web app stays signed in across restarts).
  *  - dev:   local development sign-in against /api/dev/token (only when the API runs AUTH_MODE=dev).
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -39,7 +39,7 @@ function getMsal() {
         redirectUri: window.location.origin,
         postLogoutRedirectUri: window.location.origin,
       },
-      cache: { cacheLocation: 'sessionStorage' },
+      cache: { cacheLocation: 'localStorage' },
     });
   }
   return msal;
@@ -49,14 +49,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const mode = appConfig.authMode;
   const [ready, setReady] = useState(false);
   const [account, setAccount] = useState<AccountInfo | null>(null);
-  const [devToken, setDevToken] = useState<string | null>(() => sessionStorage.getItem(DEV_KEY));
+  const [devToken, setDevToken] = useState<string | null>(() => localStorage.getItem(DEV_KEY));
   const [devName, setDevName] = useState<string | null>(null);
 
   const clear = useCallback(() => {
-    sessionStorage.removeItem(DEV_KEY);
+    try {
+      localStorage.removeItem(DEV_KEY);
+      sessionStorage.removeItem(DEV_KEY); // pre-localStorage builds
+    } catch { /* ignore */ }
     setDevToken(null);
     setAccount(null);
-  }, []);
+    // A 401 means the cached account/tokens are no longer accepted; purge them so a
+    // stale account cannot linger in localStorage until the next explicit logout.
+    if (mode === 'entra' && msal) void msal.clearCache().catch(() => undefined);
+  }, [mode]);
 
   useEffect(() => {
     if (mode === 'dev') {
@@ -96,7 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [mode]);
 
   const getToken = useCallback(async (): Promise<string | null> => {
-    if (mode === 'dev') return sessionStorage.getItem(DEV_KEY);
+    if (mode === 'dev') return localStorage.getItem(DEV_KEY);
     const client = getMsal();
     const acc = client.getActiveAccount();
     if (!acc) return null;
@@ -129,7 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (mode === 'dev') {
           if (!dev) throw new Error('Name and email required');
           const res = await api.post<{ token: string }>('/dev/token', dev);
-          sessionStorage.setItem(DEV_KEY, res.token);
+          localStorage.setItem(DEV_KEY, res.token);
           setDevName(dev.name);
           setDevToken(res.token);
           return;
@@ -166,7 +172,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
       } : undefined,
       async signOut() {
-        try { sessionStorage.removeItem('lp-post-login'); } catch { /* ignore */ }
+        try { sessionStorage.removeItem('lp-post-login'); sessionStorage.removeItem('lp-legal-accepted-version'); sessionStorage.removeItem('lp-pending-consents'); } catch { /* ignore */ }
         if (mode === 'dev') return clear();
         // Naming the account lets Microsoft skip "Pick an account". It needs the login_hint optional claim
         // on the web app's ID tokens (docs/DEPLOYMENT.md).
