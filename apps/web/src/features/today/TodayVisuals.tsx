@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'framer-motion';
-import { BookHeart, Check, Moon, Sun, Sunrise } from 'lucide-react';
+import { BookHeart, BookOpen, Brush, Camera, Check, Coffee, CookingPot, Crown, Droplets, Dumbbell, Flower2, Footprints, Guitar, HeartHandshake, MessageCircle, Moon, Music, Palette, PenLine, PersonStanding, Piano, Pill, Puzzle, Salad, Scissors, Sparkles, Sprout, Sun, Sunrise, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { DAY_PERIOD_LABEL, RHYTHM_DAYS, cueLabel, isScheduledOn, toWallClock, type DayPeriod, type DiaryDay, type Habit } from '@lp/shared';
 import { api, qs } from '@/lib/api';
@@ -217,22 +217,29 @@ export function TrainLine({ stops, tz }: { stops: Stop[]; tz: string }) {
 }
 
 // ---------------------------------------------------------------- habits
+const HABIT_LUCIDE: Record<string, LucideIcon> = {
+  '🧘': Flower2, '🏃': Footprints, '📚': BookOpen, '💧': Droplets, '🥗': Salad, '😴': Moon,
+  '✍️': PenLine, '🎸': Guitar, '🧹': Brush, '🌱': Sprout, '💪': Dumbbell, '🙏': HeartHandshake,
+  '🚶': PersonStanding, '🦷': Sparkles, '💊': Pill, '🎨': Palette, '🍳': CookingPot, '📷': Camera,
+  '♟️': Crown, '💃': Music, '🧶': Scissors, '🧩': Puzzle, '🎹': Piano, '🗣️': MessageCircle,
+  '🍵': Coffee, '☕': Coffee, '💃🏽': Music,
+};
+
 function Diya({ lit, name, emoji, onClick, planned, cue, stacked }: { lit: boolean; name: string; emoji: string; onClick: () => void; planned: boolean; cue: string | null; stacked: boolean }) {
   const reduce = useReducedMotion();
+  const Icon = HABIT_LUCIDE[emoji] ?? Sparkles;
   return (
-    <button onClick={onClick} aria-pressed={lit} aria-label={lit ? `Done: ${name}. Tap to undo` : `Mark done: ${name}`} className={cn('relative flex w-24 shrink-0 cursor-pointer flex-col items-center gap-1 rounded-2xl p-1.5 transition hover:bg-surface-2', !planned && !lit && 'opacity-45')}>
-      <span className="relative grid h-14 w-16 place-items-center" aria-hidden>
-        <span className={cn('text-5xl leading-none transition', !lit && 'opacity-60 grayscale-[.35]')}>{emoji}</span>
-        {lit && (
-          <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute -right-0.5 -top-0.5 grid h-6 w-6 place-items-center rounded-full bg-green-500 text-white shadow">
-            <Check className="h-4 w-4" strokeWidth={3} />
-          </motion.span>
-        )}
+    <button onClick={onClick} aria-pressed={lit} aria-label={lit ? `Done: ${name}. Tap to undo` : `Mark done: ${name}`} className={cn('relative flex w-28 shrink-0 cursor-pointer flex-col items-start gap-1 rounded-2xl border border-border p-2.5 text-left shadow-[var(--shadow-soft)] transition duration-150 hover:bg-surface-2 active:scale-[0.98]', !planned && !lit && 'opacity-45', !lit && 'opacity-80')}>
+      {lit && (
+        <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-green-500 text-white shadow" aria-hidden>
+          <Check className="h-3 w-3" strokeWidth={3} />
+        </motion.span>
+      )}
+      <span className="flex w-full items-center gap-1.5">
+        <Icon className="h-[14px] w-[14px] shrink-0 text-muted" strokeWidth={1.75} aria-hidden />
+        <span className="line-clamp-2 text-[12px] font-semibold leading-tight">{name}</span>
       </span>
-      <span className="line-clamp-2 w-full text-center text-[11px] font-semibold leading-tight">
-        {name}
-      </span>
-      {(cue || stacked) && <span className="w-full text-center text-[10px] leading-tight text-muted">{stacked ? <b className="text-text">Smoothly stacked.</b> : cue}</span>}
+      {(cue || stacked) && <span className="w-full text-[10px] leading-tight text-muted">{stacked ? <b className="text-text">Smoothly stacked.</b> : cue}</span>}
       {stacked && !reduce && (
         <motion.span
           className="pointer-events-none absolute -right-1 -top-2"

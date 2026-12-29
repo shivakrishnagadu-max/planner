@@ -64,7 +64,7 @@ function TapRow({ label, options, value, onPick, busy, greyUnselected = false }:
  * morning = everything; day = mood and medicines (sleep only until it's answered);
  * evening = medicines only (mood is in "How was today?", sleep belongs to the morning).
  */
-export function TodayCheckins({ date, view }: { date: string; view?: 'morning' | 'day' | 'evening' }) {
+export function TodayCheckins({ date, view, hideMood = false }: { date: string; view?: 'morning' | 'day' | 'evening'; hideMood?: boolean }) {
   const tz = useTimeZone();
   const today = useToday();
   const me = useMe();
@@ -109,7 +109,7 @@ export function TodayCheckins({ date, view }: { date: string; view?: 'morning' |
   const lastWater = water.data?.logs[water.data.logs.length - 1];
 
   const showSleep = !view || view === 'morning' || (view === 'day' && !checkin.isLoading && !checkin.data?.sleep);
-  const showMood = view !== 'evening';
+  const showMood = view !== 'evening' && !hideMood;
 
   return (
     <div className="space-y-4">
