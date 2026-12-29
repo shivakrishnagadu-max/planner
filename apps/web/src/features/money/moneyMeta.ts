@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Banknote, CreditCard, Landmark, Smartphone, Wallet, CircleDashed, type LucideIcon } from 'lucide-react';
+import { Banknote, BookOpen, Bus, CircleDashed, Clapperboard, CreditCard, Gift, HeartPulse, Home, Landmark, Lightbulb, Pill, ShoppingBag, ShoppingCart, Smartphone, Tag, Tv, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react';
 import { formatMoney, type Bill, type Budget, type ExpenseTag, type MoneySummary, type PaymentMethodId } from '@lp/shared';
 import { api } from '@/lib/api';
 import { useMe } from '@/hooks/useMe';
@@ -79,4 +79,22 @@ export function onColor(hex: string) {
   const n = parseInt(hex.slice(1), 16);
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#111827' : '#ffffff';
+}
+
+/** Lucide icon for a money tag, by name/emoji keywords; Tag fallback. */
+export function tagIcon(name: string, emoji?: string | null): LucideIcon {
+  const n = `${name} ${emoji ?? ''}`.toLowerCase();
+  if (/food|eat|restaurant|cafe|coffee|🍔|🍽|☕/.test(n)) return UtensilsCrossed;
+  if (/grocer|kirana|🛒/.test(n)) return ShoppingCart;
+  if (/travel|transport|cab|taxi|bus|train|flight|fuel|petrol|🚕|🚗|✈/.test(n)) return Bus;
+  if (/bill|electric|rent|internet|wifi|recharge|💡/.test(n)) return Lightbulb;
+  if (/shop|🛍/.test(n)) return ShoppingBag;
+  if (/health|medicine|doctor|pharmacy|hospital|💊|🏥/.test(n)) return Pill;
+  if (/fun|movie|cinema|game|concert|🎬|🎮/.test(n)) return Clapperboard;
+  if (/home|house|🏠/.test(n)) return Home;
+  if (/gift|🎁/.test(n)) return Gift;
+  if (/learn|book|course|school|📚/.test(n)) return BookOpen;
+  if (/subscri|netflix|spotify|tv|📺/.test(n)) return Tv;
+  if (/kid|child|🧸/.test(n)) return HeartPulse;
+  return Tag;
 }

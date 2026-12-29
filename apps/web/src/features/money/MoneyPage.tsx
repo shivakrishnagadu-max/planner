@@ -39,6 +39,7 @@ import {
   methodLabel,
   mk,
   monthLabel,
+  tagIcon,
   useBills,
   useBudgets,
   useCurrency,
@@ -182,11 +183,8 @@ function Overview({ month, onPay, onAddBill, onBudget, onOpenTag }: { month: str
                         onClick={() => onOpenTag(t.tagId)}
                         className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs transition hover:border-primary"
                       >
-                        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: t.color }} aria-hidden />
-                        <span className="font-medium">
-                          {t.emoji ? `${t.emoji} ` : ''}
-                          {t.name}
-                        </span>
+                        {(() => { const Icon = tagIcon(t.name, t.emoji); return <Icon size={14} strokeWidth={1.75} style={{ color: t.color }} aria-hidden />; })()}
+                        <span className="font-medium">{t.name}</span>
                         <span className="font-bold">{money(t.total, true)}</span>
                         {pct !== null && <span className={cn(pct > 1 ? 'font-semibold text-danger' : 'text-muted')}>{pct > 1 ? 'over' : `of ${money(t.budget!, true)}`}</span>}
                       </button>
@@ -815,7 +813,7 @@ export default function MoneyPage() {
   }, [params, setParams]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 tabular-nums">
       <PageHeader
         title="Money"
         icon={<Wallet className="h-6 w-6" />}
