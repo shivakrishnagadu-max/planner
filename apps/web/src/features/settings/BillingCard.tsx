@@ -48,6 +48,43 @@ function loadCheckoutScript(): Promise<boolean> {
 
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`;
 
+/**
+ * Razorpay Standard Checkout UPI intent config.
+ *
+ * Hiding the UPI Collect flow (typing a UPI ID) is Razorpay's documented
+ * migration to UPI Intent: on mobile web checkout then offers UPI app intent
+ * (e.g. PhonePe / Google Pay, which opens the app) plus QR, and on desktop
+ * it shows QR, since intent needs a phone. Other methods (cards, netbanking,
+ * wallets) keep Razorpay's default blocks — this only hides Collect.
+ * Ref: razorpay.com/docs/announcements/upi-collect-migration/standard-integration
+ *
+ * Exception — iOS: UPI app intent on mobile web works in Chrome (Android);
+ * iPhone Safari may still show QR only, so hiding Collect there would leave
+ * no way to type a UPI ID. On iOS we therefore pass no config at all, which
+ * keeps Razorpay's default UPI options (QR + UPI-ID entry) as the fallback.
+ */
+export const RAZORPAY_CHECKOUT_CONFIG = {
+  display: {
+    hide: [{ method: 'upi', flows: ['collect'] }],
+  },
+} as const;
+
+/** True for iPhone/iPad/iPod, including iPadOS Safari's desktop-style UA. */
+export function isIOSUserAgent(userAgent: string, maxTouchPoints = 0): boolean {
+  return /iPhone|iPad|iPod/i.test(userAgent) || (/Macintosh/i.test(userAgent) && maxTouchPoints > 1);
+}
+
+/**
+ * Checkout config for this device: hide UPI Collect (→ app intent) everywhere
+ * except iOS, where `undefined` keeps the UPI-ID entry fallback.
+ */
+export function razorpayCheckoutConfig(
+  userAgent: string = typeof navigator !== 'undefined' ? navigator.userAgent : '',
+  maxTouchPoints: number = typeof navigator !== 'undefined' ? navigator.maxTouchPoints : 0,
+): typeof RAZORPAY_CHECKOUT_CONFIG | undefined {
+  return isIOSUserAgent(userAgent, maxTouchPoints) ? undefined : RAZORPAY_CHECKOUT_CONFIG;
+}
+
 export function BillingCard() {
   const qc = useQueryClient();
   const [busyPlan, setBusyPlan] = useState<PaidPlanId | null>(null);
@@ -88,6 +125,7 @@ export function BillingCard() {
         setBusyPlan(null);
         return;
       }
+      const checkoutConfig = razorpayCheckoutConfig();
       const rzp = new window.Razorpay({
         key: session.keyId,
         amount: session.amountPaise,
@@ -96,6 +134,8 @@ export function BillingCard() {
         description: session.description,
         order_id: session.razorpayOrderId,
         prefill: { name: session.prefill.name, email: session.prefill.email ?? undefined },
+        // iOS: no config, so UPI-ID entry stays; elsewhere hide Collect for app intent.
+        ...(checkoutConfig ? { config: checkoutConfig } : {}),
         theme: { color: '#1d2944' },
         handler: (response: RazorpaySuccess) => verify.mutate(response),
         modal: {
