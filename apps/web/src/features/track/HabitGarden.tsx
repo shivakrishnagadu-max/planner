@@ -15,6 +15,7 @@ import { api, qs } from '@/lib/api';
 import { qk, useInvalidate } from '@/hooks/useMe';
 import { addDays, fmtDate, monthMatrix, useTimeZone, useToday } from '@/lib/dates';
 import { Skeleton, Switch } from '@/components/ui';
+import { celebrateVune } from '@/components/VuneCelebration';
 import { cn } from '@/lib/cn';
 import { HabitDialog, describeHabit } from './HabitDialog';
 import { celebrate, rhythmOf } from '../atomic/local';
@@ -330,7 +331,7 @@ export function HabitGarden({ date }: { date: string }) {
   });
   const refresh = () => invalidate(['habits'], ['diary']);
   const onErr = (e: unknown) => toast.error((e as Error).message);
-  const toggle = useMutation({ mutationFn: (v: { id: string; date: string; done: boolean }) => api.post(`/habits/${v.id}/logs`, { date: v.date, done: v.done }), onSuccess: refresh, onError: onErr });
+  const toggle = useMutation({ mutationFn: (v: { id: string; date: string; done: boolean }) => api.post(`/habits/${v.id}/logs`, { date: v.date, done: v.done }), onSuccess: (_d, v) => { refresh(); if (v.done) celebrateVune('Lit!'); }, onError: onErr });
   const archive = useMutation({
     mutationFn: (h: Habit) => api.put(`/habits/${h.id}`, { archived: !h.archived }),
     onSuccess: (_d, h) => {

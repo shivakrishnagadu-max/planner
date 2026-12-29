@@ -7,6 +7,7 @@ import type { Task } from '@lp/shared';
 import { api } from '@/lib/api';
 import { useInvalidate } from '@/hooks/useMe';
 import { Button } from '@/components/ui';
+import { celebrateVune } from '@/components/VuneCelebration';
 import { cn } from '@/lib/cn';
 import { useFocus } from '../focus/FocusProvider';
 import { celebrate } from './local';
@@ -41,6 +42,7 @@ export function useFinishTask() {
   /** Complete a task. Finishing a 2-minute step celebrates the start and asks: stop, or keep going? */
   const finish = async (id: string): Promise<Task> => {
     const done = await api.put<Task>(`/tasks/${id}`, { status: 'completed' });
+    celebrateVune('Done!');
     if (done.isShrunk) {
       celebrate('started', 'Started = half done.');
       toast.custom(

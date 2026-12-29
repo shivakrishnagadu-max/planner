@@ -19,6 +19,7 @@ import { api, qs } from '@/lib/api';
 import { qk, useInvalidate } from '@/hooks/useMe';
 import { addDays, fmtTime, useTimeZone } from '@/lib/dates';
 import { Button, Card, CardHeader, Input, Skeleton } from '@/components/ui';
+import { celebrateVune } from '@/components/VuneCelebration';
 import { cn } from '@/lib/cn';
 import { MOODS } from '@/features/track';
 import { celebrate, keepAsIs, markTipSeen, rhythmOf, useChoices } from '../atomic/local';
@@ -310,6 +311,7 @@ export function DiyaRow({ date, mode }: { date: string; mode: DayMode }) {
       {
         onSuccess: () => {
           if (!done) return;
+          celebrateVune('Lit!');
           if (rhythmOf(h, date, tz).state === 'missed_yesterday_only') {
             play('chime');
             celebrate('bounced', 'Missed yesterday? Handled today.');

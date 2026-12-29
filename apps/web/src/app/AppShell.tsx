@@ -15,6 +15,7 @@ import { GlobalSearch } from './GlobalSearch';
 import { NotificationsBell } from './Notifications';
 import { VuneParty } from '@/features/atomic/Vune';
 import { AssistantPanel } from '@/features/assistant/AssistantPanel';
+import { VuneCelebration } from '@/components/VuneCelebration';
 import { ErrorBoundary } from './ErrorBoundary';
 import { FocusPill, FocusProvider } from '@/features/focus/FocusProvider';
 import { LEGAL_VERSION, isAcceptedLegalVersion } from '@lp/shared';
@@ -301,6 +302,7 @@ export function AppShell() {
       <FocusPill />
       <GlobalSearch />
       <AssistantPanel />
+      <VuneCelebration />
       <VuneParty />
     </div>
     </FocusProvider>
