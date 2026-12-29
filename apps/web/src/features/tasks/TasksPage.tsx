@@ -69,7 +69,7 @@ export function TaskRow({ task, onOpen, compact }: { task: Task; onOpen: () => v
         {done ? <CheckCircle2 className="h-6 w-6 text-success" /> : <Circle className="h-6 w-6" />}
       </button>
       <button onClick={onOpen} className="min-w-0 flex-1 cursor-pointer text-left">
-        <p className={cn('truncate font-semibold', done && 'text-muted line-through')}>{task.title}</p>
+        <p className={cn('font-semibold leading-snug [overflow-wrap:anywhere]', done && 'text-muted line-through')}>{task.title}</p>
         <FullTask task={task} />
         {(task.dueAt || task.remind) && !done && (
           <p className={cn('mt-0.5 flex items-center gap-1 text-xs', dueToday ? 'font-bold text-primary' : 'text-muted')}>
