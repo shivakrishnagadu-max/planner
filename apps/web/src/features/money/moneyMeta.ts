@@ -17,18 +17,20 @@ export const methodLabel = (m: string | null | undefined) => PAYMENT_METHODS.fin
 /** Distinct, readable on light and dark themes. */
 export const TAG_COLORS = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#0ea5e9', '#6366f1', '#a855f7', '#ec4899', '#64748b'];
 
-/** Offered as one-tap starters when the user has no tags yet. Nothing is created until they tap. */
+/** Suggested tags shown as one-tap chips; nothing is created until the user taps one. */
 export const STARTER_TAGS: { name: string; emoji: string; color: string }[] = [
-  { name: 'Food', emoji: '🍔', color: '#f97316' },
-  { name: 'Groceries', emoji: '🛒', color: '#22c55e' },
-  { name: 'Transport', emoji: '🚕', color: '#0ea5e9' },
-  { name: 'Bills', emoji: '💡', color: '#eab308' },
-  { name: 'Shopping', emoji: '🛍️', color: '#ec4899' },
-  { name: 'Health', emoji: '💊', color: '#ef4444' },
-  { name: 'Kids', emoji: '🧸', color: '#a855f7' },
-  { name: 'Fun', emoji: '🎬', color: '#6366f1' },
-  { name: 'Home', emoji: '🏠', color: '#14b8a6' },
-  { name: 'Subscriptions', emoji: '📺', color: '#64748b' },
+  { name: 'Food', emoji: '🍽️', color: '#F59E0B' },
+  { name: 'Groceries', emoji: '🛒', color: '#3B82F6' },
+  { name: 'Travel', emoji: '🚕', color: '#7C3AED' },
+  { name: 'Home', emoji: '🏠', color: '#22C55E' },
+  { name: 'Health', emoji: '💊', color: '#F43F5E' },
+  { name: 'Fun', emoji: '🎬', color: '#A855F7' },
+  { name: 'Bills', emoji: '💡', color: '#6366F1' },
+  { name: 'Shopping', emoji: '🛍️', color: '#F97316' },
+  { name: 'Learning', emoji: '📚', color: '#84CC16' },
+  { name: 'Gifts', emoji: '🎁', color: '#EC4899' },
+  { name: 'Work', emoji: '💼', color: '#64748B' },
+  { name: 'Other', emoji: '✨', color: '#94A3B8' },
 ];
 
 export const FREQUENCIES: { id: Bill['frequency']; label: string }[] = [
