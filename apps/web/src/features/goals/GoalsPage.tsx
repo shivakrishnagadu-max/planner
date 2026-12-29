@@ -381,6 +381,10 @@ function GoalDialog({ open, goal, onClose }: { open: boolean; goal: Goal | null;
             <Textarea id={id} rows={4} maxLength={4000} placeholder={'Buy running shoes\nWalk 2 km three times\nRun 1 km without stopping'} value={steps} onChange={(e) => setSteps(e.target.value)} />
           )}
         </Field>
+        <p className="text-xs leading-relaxed text-muted">
+          Small steps + a note from future you — inspired by <em>Atomic Habits</em> by James Clear (tiny steps, identity-based goals) and future-self
+          letter research: make the next step easy, and hear from the you who already did it.
+        </p>
         <ErrorNote error={error} />
         <button type="submit" hidden />
       </form>
