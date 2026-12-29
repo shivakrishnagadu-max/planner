@@ -22,6 +22,7 @@ import { Button, Card, CardHeader, Input, Skeleton } from '@/components/ui';
 import { celebrateVune } from '@/components/VuneCelebration';
 import { cn } from '@/lib/cn';
 import { MOODS } from '@/features/track';
+import { MoodFriend } from '@/features/track/MoodFriend';
 import { celebrate, keepAsIs, markTipSeen, rhythmOf, useChoices } from '../atomic/local';
 import { ShrinkSheet, shrinkableHabit, type Shrinkable } from '../atomic/ShrinkSheet';
 import { VunePose } from '../atomic/Vune';
@@ -443,13 +444,14 @@ export function EveningCard({ date }: { date: string }) {
             onClick={() => setMood.mutate(m.value)}
             className={cn('flex flex-1 cursor-pointer flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition', s?.mood === m.value ? 'bg-primary-soft ring-2 ring-primary' : 'hover:bg-surface-2')}
           >
-            <span className="text-xl" aria-hidden>
+            <span className={cn('text-xl transition', s?.mood != null && s.mood !== m.value && 'opacity-50 grayscale')} aria-hidden>
               {m.emoji}
             </span>
             {m.label}
           </button>
         ))}
       </div>
+      {s?.mood != null && <MoodFriend mood={s.mood} compact />}
       {closed ? (
         <p className="mt-3 flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm">
           <BookHeart className="h-4 w-4 text-primary" /> Today’s closed.{' '}
