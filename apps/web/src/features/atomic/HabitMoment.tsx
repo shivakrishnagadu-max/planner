@@ -60,6 +60,7 @@ export function HabitMoment({ name, onName, cue, onCue }: { name: string; onName
   const own = cue.anchorRoutine && !known ? cue.anchorRoutine : null;
   const chips = [...(own ? [own] : []), ...ANCHORS.map((a) => a.routine)];
   const isTime = cue.cueType === 'time';
+  const isAnytime = cue.cueType === 'anytime';
 
   return (
     <div ref={box} className="relative grid gap-3">
@@ -84,15 +85,18 @@ export function HabitMoment({ name, onName, cue, onCue }: { name: string; onName
         <Segments
           label="Cue"
           value={cue.cueType}
-          onChange={(m) => m !== cue.cueType && onCue(completeCue(m === 'time' ? { cueType: 'time', cueTime: '07:00' } : { cueType: 'routine' }))}
+          onChange={(m) => m !== cue.cueType && onCue(completeCue(m === 'time' ? { cueType: 'time', cueTime: '07:00', dayPeriod: cue.dayPeriod } : { cueType: m, dayPeriod: cue.dayPeriod }))}
           options={[
             ['routine', 'After a routine'],
             ['time', 'At a time'],
+            ['anytime', 'Anytime'],
           ]}
         />
       </div>
       <div className="flex flex-wrap items-center gap-2 font-display text-base font-semibold">
-        {isTime ? (
+        {isAnytime ? (
+          <>Anytime today</>
+        ) : isTime ? (
           <>
             At{' '}
             <input
@@ -120,7 +124,7 @@ export function HabitMoment({ name, onName, cue, onCue }: { name: string; onName
           className="h-10 w-full max-w-60 rounded-t-lg border-b-2 border-primary bg-primary-soft px-3 text-base font-semibold"
         />
       </div>
-      {!isTime && (
+      {!isTime && !isAnytime && (
         <div className="scroll-thin -mx-1 flex gap-2 overflow-x-auto px-1 pb-2" role="group" aria-label="Daily moments">
           {chips.map((routine) => {
             const on = cue.anchorRoutine === routine || known?.routine === routine;
@@ -151,7 +155,13 @@ export function HabitMoment({ name, onName, cue, onCue }: { name: string; onName
         </div>
       )}
       <p className="text-xs text-muted">
-        Habit stacking, from <em>Atomic Habits</em> by James Clear — link a new habit to something you already do, so you remember it effortlessly.
+        {isAnytime ? (
+          'No stacking needed — do it whenever it fits your day.'
+        ) : (
+          <>
+            Habit stacking, from <em>Atomic Habits</em> by James Clear — link a new habit to something you already do, so you remember it effortlessly.
+          </>
+        )}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold text-muted">Show it in</span>

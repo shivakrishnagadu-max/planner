@@ -210,7 +210,7 @@ const money = (n: number, currency: string | null) => (currency ? formatMoney(n,
 // ---------- habits & tiny steps ----------
 type HabitIntent = Extract<Intent, { intent: 'create_habit' }>;
 const habitCue = (i: HabitIntent) =>
-  completeCue(i.after || !i.time ? { cueType: 'routine', anchorRoutine: i.after ? toRoutine(i.after) : null, dayPeriod: i.dayPeriod } : { cueType: 'time', cueTime: i.time, dayPeriod: i.dayPeriod });
+  completeCue(i.after ? { cueType: 'routine', anchorRoutine: toRoutine(i.after), dayPeriod: i.dayPeriod } : i.time ? { cueType: 'time', cueTime: i.time, dayPeriod: i.dayPeriod } : { cueType: 'anytime', dayPeriod: i.dayPeriod });
 
 /** Pin "make the report smaller" to one pending task and one step, so what is confirmed is what is saved. */
 async function resolveShrink(db: Db, intent: Intent): Promise<Intent> {
