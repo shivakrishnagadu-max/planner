@@ -2,7 +2,7 @@
 
 > Draft, 2026-12-27. For personal-data breaches and security incidents. Not legal
 > advice; involve a lawyer immediately for any real breach. Incident lead / on-call:
-> **TBD — named responsible person not yet decided.** Contact: dayvunecontact@gmail.com.
+> **TBD — named responsible person not yet decided.** Contact: contact@dayvune.com.
 
 ## Definitions
 
@@ -17,7 +17,7 @@
 
 1. **Affected Data Principals:** notify **without delay** with: nature/extent of
    breach, consequences, mitigation measures taken, safety measures the user should
-   take, and business contact (dayvunecontact@gmail.com; named contact TBD).
+   take, and business contact (contact@dayvune.com; named contact TBD).
 2. **Data Protection Board of India:** notify **without delay**, then provide a
    **detailed report within 72 hours** of becoming aware (extensions only if Board
    allows — lawyer to confirm current DPDP Rules, format, and portal).

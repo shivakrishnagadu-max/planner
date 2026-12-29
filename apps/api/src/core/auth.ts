@@ -107,7 +107,7 @@ export async function authenticate(authorization: string | null): Promise<AuthUs
   const existing = await withSystem((db) => db.one('SELECT id FROM users WHERE external_id = $1', [externalId]));
   if (!existing && (await isDeletedAccount(externalId))) {
     logRefusal('deleted-account', token);
-    throw forbidden('This account was deleted. Contact dayvunecontact@gmail.com if you want to return to Dayvune.');
+    throw forbidden('This account was deleted. Contact contact@dayvune.com if you want to return to Dayvune.');
   }
   const user = await withSystem(async (db) => {
     const row = await db.one<{ id: string; timezone: string; display_name: string; legal_terms_version: string | null }>(

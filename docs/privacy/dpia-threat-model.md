@@ -11,7 +11,7 @@
 Core planner (tasks, calendar, habits, money, journal, health-adjacent logs, photos),
 consent-gated AI (Azure OpenAI South India), voice (Azure Speech Central India /
 browser vendor), Razorpay billing, inactive Resend email, future Meta WhatsApp.
-PostgreSQL East Asia. Consent purposes default off. Legal version 2026-12-27.
+PostgreSQL East Asia. Consent purposes turn on by default at Terms acceptance (2026-12-28); analytics/marketing always on, others withdrawable in Settings. Legal version 2026-12-28.1.
 Full inventory: [data-map.md](data-map.md), [processor-region-register.md](processor-region-register.md).
 
 ## Why risk is non-trivial
@@ -20,7 +20,8 @@ Journal, mood, medicine, sleep, body/weight, money, photos, and daily timeline d
 together can reveal intimate life patterns. Harm from breach/misuse: embarrassment,
 family/workplace exposure, fraud/phishing using planner context, discrimination,
 distress. AI diary/assistant increases exposure surface (context sent to OpenAI).
-Minors' data would raise risk further (18+ declaration; verification strength TBD).
+Minors' data raises risk further: age limit removed by owner decision 2026-12-28
+(test branch), with no guardian-consent flow yet — open legal risk.
 
 ## Threats & mitigations
 
@@ -40,13 +41,13 @@ Minors' data would raise risk further (18+ declaration; verification strength TB
 | Secrets exposure | Keys in git/chat/logs | Key Vault, log redaction, rotate exposed test secret/demo password (verify), secret scanning TBD | Medium |
 | Deletion failure | Orphan photos, silent account recreate, backup resurrection | Deletion hardening + tests, backup age-out ≤7d prod, restore procedure TBD | Medium |
 | WhatsApp misuse (future) | Reminders to wrong number, no STOP, template spam | Not built; require opt-in, number verification, STOP before launch | TBD at design |
-| Minor's data | Under-18 signs up despite declaration | 18+ declaration; guardian-consent alternative TBD — lawyer; age-assurance proportionality TBD | Medium — legal decision |
+| Minor's data | Under-18 signs up (now permitted; no age gate) | No guardian-consent flow yet; DPDP verifiable parental consent, tracking/targeted-ad limits for children TBD — lawyer | High — legal decision before prod |
 | Availability/ransomware | DB loss, backup failure | 7-day prod backups; restore test pending; HA downsized for cost (risk accepted? record) | Medium |
 
 ## Necessity & proportionality
 
 - Core planner data: necessary for the service user asked for.
-- AI/voice/WhatsApp/analytics/marketing: optional, default off, withdrawable — good.
+- AI/voice/WhatsApp: on by default at Terms acceptance, withdrawable in Settings; analytics/marketing always on with no switch — bundled-consent/withdrawal risk to review with lawyer.
 - Health-adjacent + journal: user-entered; avoid inferring diagnoses, avoid ads use,
   avoid selling/sharing data (state publicly only if true — verify policy wording).
 - Analytics/marketing: none selected; do not add without fresh DPIA update.

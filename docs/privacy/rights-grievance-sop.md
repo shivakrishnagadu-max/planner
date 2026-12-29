@@ -3,7 +3,7 @@
 > Draft, 2026-12-27. Internal procedure; public wording lives in the Privacy Policy.
 > Named grievance officer / responsible person: **TBD — decision required** (see
 > [lawyer-review-pack.md](lawyer-review-pack.md)). Until decided, requests go to
-> **dayvunecontact@gmail.com** and Shiva (or delegate TBD) owns handling. Do not publish
+> **contact@dayvune.com** and Shiva (or delegate TBD) owns handling. Do not publish
 > a name/address/phone that has not been decided.
 
 ## Rights covered (DPDP Act)
@@ -17,7 +17,7 @@ verify scope), account deletion, marketing opt-out, WhatsApp STOP (future).
 ## Intake
 
 - Channels: in-app Settings (consent withdrawal, account deletion, export — verify each
-  live), email to dayvunecontact@gmail.com. Future: WhatsApp STOP.
+  live), email to contact@dayvune.com. Future: WhatsApp STOP.
 - Log every request in [rights-grievance-register.csv](rights-grievance-register.csv)
   (or its successor system) on receipt: date, channel, type, identity-verification
   status. Never log passwords, full journal content, or payment credentials.

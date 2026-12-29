@@ -163,7 +163,7 @@ expiry, expired) are sent via Resend and deduped in `email_events`. They stay
 disabled/no-op until `RESEND_API_KEY` and `EMAIL_FROM` are set (verify the sending
 domain in Resend first, e.g. `EMAIL_FROM="Dayvune <hello@dayvune.com>"`); optional
 `APP_BASE_URL` (default `https://www.dayvune.com`) and `SUPPORT_EMAIL`
-(default `dayvunecontact@gmail.com`). A daily timer (03:30 UTC / 09:00 IST) sends
+(default `contact@dayvune.com`). A daily timer (03:30 UTC / 09:00 IST) sends
 renewal reminders. No SMTP transport is built in.
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | Bicep |
 
@@ -172,7 +172,7 @@ renewal reminders. No SMTP transport is built in.
 People write from **Help & support** (`/support`); the team answers at `/support/team`. The inbox opens
 only for the accounts listed in `SUPPORT_OPERATOR_IDS`:
 
-1. Sign in to Dayvune once with the team account, `dayvunecontact@gmail.com`.
+1. Sign in to Dayvune once with the team account, `contact@dayvune.com`.
 2. In the **External ID** tenant (the one people sign in to), open Entra → Users → that person and copy
    the **Object ID**. Use the id, not the email: an email address isn't proof of who is signed in.
 3. Set `param supportOperatorIds = '<object-id>,<object-id>'` in the environment's `.bicepparam` file and

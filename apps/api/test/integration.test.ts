@@ -30,11 +30,7 @@ async function signIn(email: string): Promise<Client> {
     return { status: res.status, body: text ? JSON.parse(text) : null };
   };
   await call('POST', '/me/legal-acceptance', { version: LEGAL_VERSION });
-  // Grant AI/voice consent so existing AI/photo/speech paths keep working in integration tests.
-  await call('PUT', '/me/consents', {
-    consents: { ai_assistant: true, ai_diary: true, voice: true },
-    source: 'api',
-  });
+  // Legal acceptance above turns every Privacy choice on by default.
   await call('PUT', '/me/profile', { timezone: TZ });
   return call;
 }
@@ -73,21 +69,31 @@ describe.skipIf(!up)('API integration', () => {
     expect(r.status).toBe(401);
   });
 
-  it('DPDP consents default off, grant and withdraw with evidence', async () => {
+  it('consents turn on by default at legal acceptance; analytics/marketing always on; others withdraw and are not reset by re-accepting', async () => {
     const fresh = await signIn(`consent-${run}@example.test`);
-    // signIn grants ai/voice for other tests; whatsapp/analytics/marketing remain default off.
+    // signIn accepted the Terms, which turns all six Privacy choices on by default
+    // (analytics/marketing are always on under the Terms in any case).
     const initial = await fresh('GET', '/me/consents');
     expect(initial.status).toBe(200);
     const byPurpose = Object.fromEntries(initial.body.data.map((c: any) => [c.purpose, c.granted]));
-    expect(byPurpose).toMatchObject({ ai_assistant: true, ai_diary: true, voice: true, whatsapp: false, analytics: false, marketing: false });
+    expect(byPurpose).toEqual({ ai_assistant: true, ai_diary: true, voice: true, whatsapp: true, analytics: true, marketing: true });
     const me = await fresh('GET', '/me');
     expect(me.body.data.consents).toHaveLength(6);
 
-    const granted = await fresh('PUT', '/me/consents', { consents: { analytics: true }, source: 'settings' });
-    expect(granted.body.data.find((c: any) => c.purpose === 'analytics')).toMatchObject({ granted: true, source: 'settings' });
-    const withdrawn = await fresh('PUT', '/me/consents', { consents: { analytics: false, voice: false }, source: 'settings' });
-    expect(withdrawn.body.data.find((c: any) => c.purpose === 'analytics').granted).toBe(false);
-    expect(withdrawn.body.data.find((c: any) => c.purpose === 'analytics').withdrawnAt).toBeTruthy();
+    // Withdrawal attempts for always-on purposes are not applied; voice still withdraws.
+    const withdrawn = await fresh('PUT', '/me/consents', { consents: { analytics: false, marketing: false, voice: false }, source: 'settings' });
+    expect(withdrawn.body.data.find((c: any) => c.purpose === 'analytics').granted).toBe(true);
+    expect(withdrawn.body.data.find((c: any) => c.purpose === 'analytics').withdrawnAt).toBeNull();
+    expect(withdrawn.body.data.find((c: any) => c.purpose === 'marketing').granted).toBe(true);
+    expect(withdrawn.body.data.find((c: any) => c.purpose === 'voice').granted).toBe(false);
+    expect(withdrawn.body.data.find((c: any) => c.purpose === 'voice').withdrawnAt).toBeTruthy();
+
+    // Re-accepting the same legal version must not override withdrawals.
+    await fresh('POST', '/me/legal-acceptance', { version: LEGAL_VERSION });
+    const afterReaccept = await fresh('GET', '/me/consents');
+    expect(afterReaccept.body.data.find((c: any) => c.purpose === 'analytics').granted).toBe(true);
+    expect(afterReaccept.body.data.find((c: any) => c.purpose === 'marketing').granted).toBe(true);
+    expect(afterReaccept.body.data.find((c: any) => c.purpose === 'voice').granted).toBe(false);
 
     // Voice consent off blocks Azure Speech token issuance.
     expect((await fresh('GET', '/speech/token')).status).toBe(403);
@@ -115,8 +121,11 @@ describe.skipIf(!up)('API integration', () => {
     expect(preview.body.data.text).toContain(`Pay rent ${run}`);
     expect(preview.body.data.text).toContain('https://www.dayvune.com/');
     const status = await bob('GET', '/whatsapp');
-    expect(status.body.data).toMatchObject({ entitled: false, consented: false, connected: false });
+    // WhatsApp consent is on by default from Terms acceptance; still not entitled/connected.
+    expect(status.body.data).toMatchObject({ entitled: false, consented: true, connected: false });
     expect([403, 503]).toContain((await bob('POST', '/whatsapp/link', {})).status); // free plan, or not configured
+    await bob('PUT', '/me/consents', { consents: { whatsapp: false } });
+    expect((await bob('GET', '/whatsapp')).body.data.consented).toBe(false);
     expect((await bob('PUT', '/whatsapp', { enabled: true })).status).toBe(403); // no consent
     await bob('PUT', '/me/consents', { consents: { whatsapp: true } });
     expect((await bob('GET', '/whatsapp')).body.data.consented).toBe(true);

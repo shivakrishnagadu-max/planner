@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import {
   BookHeart,
@@ -130,6 +130,7 @@ function SampleCard({
 }
 
 export default function LandingSections() {
+  const [showAllFaqs, setShowAllFaqs] = useState(false);
   return (
     <>
       <section
@@ -482,11 +483,11 @@ export default function LandingSections() {
               },
               {
                 q: "Do I have to agree to the Terms before signing up?",
-                a: "Yes. Before creating an account or continuing with Google, you must tick the agreement box confirming you are 18 or older, agree to the Terms of Service, and acknowledge the Privacy Policy. Create account and Continue with Google stay disabled until you tick it. Existing users who have not accepted the current legal version must accept it before entering Dayvune. We record the legal version accepted and the date and time of acceptance. This FAQ is a plain-language summary; the Terms, Privacy and Refunds pages apply if there is any difference.",
+                a: "Yes. The agreement box appears when you choose Sign up, and you must tick it, agreeing to the Terms of Service and acknowledging the Privacy Policy, before creating an account. Signing in does not show the box. New users who continue with Google, and existing users who have not accepted the current legal version, must accept it before entering Dayvune. We record the legal version accepted and the date and time of acceptance. This FAQ is a plain-language summary; the Terms, Privacy and Refunds pages apply if there is any difference.",
               },
               {
                 q: "Who can use Dayvune, and who is responsible for my account?",
-                a: "Dayvune is for users aged 18 and over, and sign-up asks you to confirm that. You are responsible for accurate account information, keeping sign-in credentials and devices secure, and activity under your account. One account is for one person; do not share paid access or use another person's account without permission. Email dayvunecontact@gmail.com promptly if you suspect unauthorised access.",
+                a: "Dayvune does not set a minimum age to sign up. If the law where you live requires a parent or legal guardian's consent for you to use Dayvune, that consent is needed. You are responsible for accurate account information, keeping sign-in credentials and devices secure, and activity under your account. One account is for one person; do not share paid access or use another person's account without permission. Email contact@dayvune.com promptly if you suspect unauthorised access.",
               },
               {
                 q: "What are the plans, and does my plan auto-renew?",
@@ -514,7 +515,7 @@ export default function LandingSections() {
               },
               {
                 q: "How do I report copyright infringement?",
-                a: "Email dayvunecontact@gmail.com with your contact details, identification of the copyrighted work, identification of the allegedly infringing material and where it appears, and a statement that you believe in good faith the use is not authorised. Dayvune may remove or disable access to material and may suspend or terminate repeat infringers.",
+                a: "Email contact@dayvune.com with your contact details, identification of the copyrighted work, identification of the allegedly infringing material and where it appears, and a statement that you believe in good faith the use is not authorised. Dayvune may remove or disable access to material and may suspend or terminate repeat infringers.",
               },
               {
                 q: "What information does Dayvune collect, and who processes it?",
@@ -526,7 +527,7 @@ export default function LandingSections() {
               },
               {
                 q: "What privacy rights do I have? Can I export or delete my data?",
-                a: "You can access and correct much of your information in Dayvune, export your data, delete your account, and withdraw reminder opt-ins. Subject to applicable law, you may also request access, correction, completion, updating, erasure, restriction or withdrawal of consent, nominate another person where law allows, and raise a privacy grievance by emailing dayvunecontact@gmail.com from your account email; grievances are acknowledged within 48 hours, with resolution aimed within one month or any shorter legal period. Export first if you want a copy: account deletion permanently deletes planner content from active systems and ends paid access, subject to limited legal, tax, payment, security or dispute retention and backup-cycle removal.",
+                a: "You can access and correct much of your information in Dayvune, export your data, delete your account, and withdraw reminder opt-ins. Subject to applicable law, you may also request access, correction, completion, updating, erasure, restriction or withdrawal of consent, nominate another person where law allows, and raise a privacy grievance by emailing contact@dayvune.com from your account email; grievances are acknowledged within 48 hours, with resolution aimed within one month or any shorter legal period. Export first if you want a copy: account deletion permanently deletes planner content from active systems and ends paid access, subject to limited legal, tax, payment, security or dispute retention and backup-cycle removal.",
               },
               {
                 q: "Is Dayvune medical, financial or legal advice?",
@@ -538,9 +539,11 @@ export default function LandingSections() {
               },
               {
                 q: "Can the Terms or Privacy Policy change? Which law applies?",
-                a: "Yes. Material changes will be notified through the service, by email, or by updating the effective date, and apply from the stated effective date; continued use after that date means the updated Terms or Privacy Policy applies. The Terms are governed by the laws of India, with disputes subject to competent courts in India, without affecting consumer rights under applicable law. For legal, privacy, billing or copyright questions, email dayvunecontact@gmail.com; for privacy or refund requests, email from your account email and include payment or order ID for billing questions.",
+                a: "Yes. Material changes will be notified through the service, by email, or by updating the effective date, and apply from the stated effective date; continued use after that date means the updated Terms or Privacy Policy applies. The Terms are governed by the laws of India, with disputes subject to competent courts in India, without affecting consumer rights under applicable law. For legal, privacy, billing or copyright questions, email contact@dayvune.com; for privacy or refund requests, email from your account email and include payment or order ID for billing questions.",
               },
-            ].map(({ q, a }) => (
+            ]
+              .slice(0, showAllFaqs ? undefined : 4)
+              .map(({ q, a }) => (
               <details
                 key={q}
                 className="group rounded-3xl border border-[#1d2944]/10 bg-white p-5 shadow-sm sm:p-6"
@@ -556,7 +559,17 @@ export default function LandingSections() {
                 </summary>
                 <p className="mt-3 leading-7 text-[#55627f]">{a}</p>
               </details>
-            ))}
+              ))}
+          </div>
+          <div className="mt-6 text-center">
+            <button
+              type="button"
+              onClick={() => setShowAllFaqs((v) => !v)}
+              aria-expanded={showAllFaqs}
+              className="cursor-pointer rounded-full border border-[#1d2944]/15 bg-white px-5 py-2.5 text-sm font-bold text-[#2a67b8] shadow-sm hover:underline"
+            >
+              {showAllFaqs ? "View less" : "View more"}
+            </button>
           </div>
         </div>
       </section>

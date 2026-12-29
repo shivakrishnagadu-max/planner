@@ -11,9 +11,9 @@
 - [ ] Udyam certificate copy (restricted; address/phone not for publication).
 - [ ] Named responsible person / grievance officer appointment (TBD) + contact route.
 - [ ] Privacy docs version history (this folder) + public Terms/Privacy versions
-      (current legal version 2026-12-27) with screenshots/PDFs of live pages + dates.
+      (current legal version 2026-12-28.1) with screenshots/PDFs of live pages + dates.
 - [ ] Consent purpose wording history (`ai_assistant`, `ai_diary`, `voice`, `whatsapp`,
-      `analytics`, `marketing`; consent version 2026-12-27) + sign-up/Settings screenshots.
+      `analytics`, `marketing`; consent version 2026-12-28.1; all purposes on by default at Terms acceptance, analytics/marketing always on, others withdrawable in Settings) + sign-up/Settings screenshots.
 
 ## Data & processors
 - [ ] Data map verified against schema (field-level) — date/verifier.

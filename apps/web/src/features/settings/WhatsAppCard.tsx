@@ -8,7 +8,7 @@ import { Button, Card, CardHeader, Field, Input, Switch } from '@/components/ui'
 
 const KEY = ['whatsapp'] as const;
 
-export function WhatsAppCard() {
+export function WhatsAppCard({ embedded = false }: { embedded?: boolean } = {}) {
   const qc = useQueryClient();
   const [link, setLink] = useState<WhatsAppLink | null>(null);
   const [showPreview, setShowPreview] = useState(false);
@@ -46,8 +46,8 @@ export function WhatsAppCard() {
   });
 
   const s = status.data;
-  return (
-    <Card id="whatsapp">
+  const content = (
+    <div id="whatsapp">
       <CardHeader
         title="Good morning on WhatsApp"
         icon={<MessageCircle className="h-4 w-4" />}
@@ -137,9 +137,10 @@ export function WhatsAppCard() {
               </Button>
             )}
           </div>
-          <p className="text-xs text-muted">Event, task and reminder titles are sent through WhatsApp (Meta). Medicine names are left out. Reply STOP any time to turn it off.</p>
+          <p className="text-xs text-muted">Event, task and reminder titles are sent through WhatsApp (Meta). Medicine names are left out. Reply STOP any time to turn it off. To turn it back on, reply START in the same WhatsApp chat, or turn “Send my good morning” back on above.</p>
         </div>
       )}
-    </Card>
+    </div>
   );
+  return embedded ? content : <Card>{content}</Card>;
 }

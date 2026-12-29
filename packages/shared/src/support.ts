@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 
-export const SUPPORT_EMAIL = 'dayvunecontact@gmail.com';
+export const SUPPORT_EMAIL = 'contact@dayvune.com';
 
 export const SUPPORT_TOPICS = {
   billing: { label: 'Payment or plan', hint: 'Tell us what you paid for and roughly when. We can look up your Dayvune orders, so you don’t need the payment ID.' },
