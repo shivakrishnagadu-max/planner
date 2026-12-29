@@ -6,16 +6,20 @@ import { api } from '@/lib/api';
 import { useToday } from '@/lib/dates';
 import { useInvalidate } from '@/hooks/useMe';
 import { Button, ErrorNote, Field, Input, Modal, Select, Switch } from '@/components/ui';
-import { FREQUENCIES, PAYMENT_METHODS, mk, useCurrency, useMoneyFormat, useTags } from './moneyMeta';
+import { FREQUENCIES, PAYMENT_METHODS, mk, useBills, useCurrency, useMoneyFormat, useTags } from './moneyMeta';
+import { correctBillName, suggestBillNames } from './billNameSuggestions';
 
 const toNumber = (s: string) => Number(s.replace(/,/g, ''));
 
 export function BillDialog({ open, onClose, bill }: { open: boolean; onClose: () => void; bill?: Bill | null }) {
   const today = useToday();
   const tags = useTags();
+  const bills = useBills();
+  const [showNameSuggest, setShowNameSuggest] = useState(false);
   const invalidate = useInvalidate();
   const currency = useCurrency();
   const [name, setName] = useState('');
+  const nameSuggestions = suggestBillNames(name, (bills.data ?? []).map((b) => b.name));
   const [amount, setAmount] = useState('');
   const [frequency, setFrequency] = useState<Bill['frequency']>('monthly');
   const [nextDue, setNextDue] = useState(today);
@@ -46,7 +50,7 @@ export function BillDialog({ open, onClose, bill }: { open: boolean; onClose: ()
   const save = async () => {
     setError(null);
     const parsed = BillInput.safeParse({
-      name,
+      name: correctBillName(name),
       amount: toNumber(amount),
       frequency,
       nextDue,
@@ -117,7 +121,53 @@ export function BillDialog({ open, onClose, bill }: { open: boolean; onClose: ()
         }}
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Name">{(id) => <Input id={id} placeholder="Rent, Netflix, Electricity…" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
+          <Field label="Name">
+            {(id) => (
+              <div className="relative">
+                <Input
+                  id={id}
+                  placeholder="Rent, Netflix, Electricity…"
+                  maxLength={120}
+                  value={name}
+                  autoComplete="off"
+                  autoCorrect="on"
+                  autoCapitalize="words"
+                  spellCheck
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setShowNameSuggest(true);
+                  }}
+                  onFocus={() => setShowNameSuggest(true)}
+                  onBlur={() => {
+                    setTimeout(() => setShowNameSuggest(false), 150);
+                    setName((n) => correctBillName(n));
+                  }}
+                  role="combobox"
+                  aria-expanded={showNameSuggest && nameSuggestions.length > 0}
+                  aria-controls="bill-name-suggestions"
+                />
+                {showNameSuggest && nameSuggestions.length > 0 && (
+                  <ul id="bill-name-suggestions" role="listbox" className="absolute inset-x-0 top-full z-10 mt-1 overflow-hidden rounded-xl border border-border bg-surface shadow-lg">
+                    {nameSuggestions.map((s) => (
+                      <li key={s} role="option" aria-selected={false}>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => {
+                            setName(s);
+                            setShowNameSuggest(false);
+                          }}
+                          className="flex w-full cursor-pointer items-center px-3 py-2 text-left text-sm font-medium hover:bg-surface-2"
+                        >
+                          {s}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </Field>
           <Field label={`Usual amount${currency ? ` (${currency})` : ''}`} hint="You can change it when you pay">
             {(id) => <Input id={id} inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.,]/g, ''))} />}
           </Field>
