@@ -6,9 +6,14 @@ import { Toaster } from 'sonner';
 import { AuthProvider } from '@/lib/auth';
 import { ApiError } from '@/lib/api';
 import { router } from '@/app/router';
+import { appConfig } from '@/lib/config';
+import { initAnalytics, trackPageView } from '@/lib/analytics';
 import { Spinner } from '@/components/ui';
 import { ErrorBoundary } from '@/app/ErrorBoundary';
 import './styles/index.css';
+
+initAnalytics(appConfig.gaMeasurementId);
+router.subscribe((state) => trackPageView(state.location.pathname));
 
 const queryClient = new QueryClient({
   defaultOptions: {

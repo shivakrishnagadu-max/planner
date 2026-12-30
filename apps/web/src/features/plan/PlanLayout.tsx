@@ -21,7 +21,7 @@ export default function PlanLayout() {
             key={t.to}
             to={t.to}
             end={t.end}
-            className={({ isActive }) => cn('shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold transition', isActive ? 'bg-primary text-on-primary' : 'text-muted hover:text-text')}
+            className={({ isActive }) => cn('shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold transition', isActive ? 'bg-primary text-on-primary shadow' : 'text-muted hover:text-text')}
           >
             {t.label}
           </NavLink>

@@ -27,7 +27,9 @@ test('sign in and land on Today', async ({ page }) => {
   await expect(page.getByRole('radiogroup', { name: 'How did you sleep?' })).toHaveCount(0);
   // The simplified planner has five sections (plus the focus zone) and no streak counters.
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Today', 'Plan', 'Focus zone', 'Track', 'Money', 'Journal', 'Upgrade', 'Settings']);
-  await expect(page.getByText(/🔥|streak/i)).toHaveCount(0);
+  // Zero-guilt copy ("no streaks to keep") is allowed; streak counters/fire are not.
+  await expect(page.getByText(/🔥|streak/i).filter({ hasNotText: /no streaks to keep/i })).toHaveCount(0);
+  await expect(page.getByText(/\d+\s*-?\s*day streak|streak:?\s*\d+/i)).toHaveCount(0);
 });
 
 test('add a task for today from Today, and see it persist in Plan', async ({ page }) => {
@@ -127,7 +129,8 @@ test('theme change persists across sessions', async ({ page, context }) => {
   await page.getByRole('button', { name: 'Show themes' }).click();
   await page.getByRole('button', { name: /Cars/ }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'cars');
-  await page.evaluate(() => localStorage.clear());
+  // Clear only the theme cache; sign-in tokens also live in localStorage now.
+  await page.evaluate(() => localStorage.removeItem('lp-theme'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'cars');
   await context.clearCookies();

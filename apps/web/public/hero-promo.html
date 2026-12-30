@@ -84,6 +84,13 @@
       pointer-events: auto;
     }
 
+    .timer-label { font-size:11px; line-height:1.15; overflow-wrap:anywhere; }
+    .timer-card { min-width:0; padding:8px 2px; }
+    @media (max-width: 560px) {
+      .scene { padding:44px 14px 20px 14px; }
+      .timer-label { font-size:9.5px; letter-spacing:-0.02em; }
+      .timer-card { padding:6px 1px; }
+    }
     /* Confirm button pulse */
     @keyframes confirmPulse {
       0%, 100% {
@@ -128,13 +135,8 @@
 
     <!-- Subtle Brand Badge -->
     <div style="position:absolute; top:26px; left:24px; z-index:40; display:flex; align-items:center; gap:7px; opacity:0.85;">
-      <div style="width:22px; height:22px; border-radius:6px; background:linear-gradient(135deg,#2563eb,#6366f1); display:flex; align-items:center; justify-content:center;">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5">
-          <circle cx="12" cy="12" r="7"></circle>
-          <circle cx="12" cy="12" r="2.2" fill="#fff"></circle>
-        </svg>
-      </div>
-      <span style="font-size:13px; font-weight:800; color:#16233b; letter-spacing:-0.02em;">dayvune</span>
+      <img src="/mascot.svg" alt="" width="26" height="26" style="display:block;" />
+      <span style="font-size:13px; font-weight:800; color:#16233b; letter-spacing:-0.02em;">Dayvune</span>
     </div>
 
     <!-- SCENE 1 (0–3s): Hero Hook -->
@@ -193,26 +195,26 @@
           <span class="text-purple-500 text-sm">★</span>
         </div>
 
-        <div class="grid grid-cols-5 gap-2 sm:gap-2.5 mb-4">
-          <div class="rounded-xl border-2 border-[#f26449] bg-[#fff5f2] p-2 text-center shadow-sm">
+        <div class="grid grid-cols-5 gap-1.5 sm:gap-2.5 mb-4">
+          <div class="timer-card rounded-xl border-2 border-[#f26449] bg-[#fff5f2] text-center shadow-sm">
             <div class="text-2xl mb-1">🍅</div>
-            <div class="text-[11px] font-extrabold text-[#14213d]">Pomodoro</div>
+            <div class="timer-label font-extrabold text-[#14213d]">Pomodoro</div>
           </div>
-          <div class="rounded-xl border border-slate-200 bg-white p-2 text-center">
+          <div class="timer-card rounded-xl border border-slate-200 bg-white text-center">
             <div class="text-2xl mb-1">🕯️</div>
-            <div class="text-[11px] font-bold text-slate-700">Candle</div>
+            <div class="timer-label font-bold text-slate-700">Candle</div>
           </div>
-          <div class="rounded-xl border border-slate-200 bg-white p-2 text-center">
+          <div class="timer-card rounded-xl border border-slate-200 bg-white text-center">
             <div class="text-2xl mb-1">⏳</div>
-            <div class="text-[11px] font-bold text-slate-700">Hourglass</div>
+            <div class="timer-label font-bold text-slate-700">Hourglass</div>
           </div>
-          <div class="rounded-xl border border-slate-200 bg-white p-2 text-center">
+          <div class="timer-card rounded-xl border border-slate-200 bg-white text-center">
             <div class="text-2xl mb-1">🪴</div>
-            <div class="text-[11px] font-bold text-slate-700">Plant</div>
+            <div class="timer-label font-bold text-slate-700">Plant</div>
           </div>
-          <div class="rounded-xl border border-slate-200 bg-white p-2 text-center">
+          <div class="timer-card rounded-xl border border-slate-200 bg-white text-center">
             <div class="text-2xl mb-1">🌅</div>
-            <div class="text-[11px] font-bold text-slate-700">Sunset</div>
+            <div class="timer-label font-bold text-slate-700">Sunset</div>
           </div>
         </div>
 
