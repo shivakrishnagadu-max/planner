@@ -136,7 +136,7 @@ function QuickAdd() {
 }
 
 export function AppShell() {
-  const { signOut, name } = useAuth();
+  const { signOut, name, signedIn } = useAuth();
   const me = useMe();
   const location = useLocation();
   const [drawer, setDrawer] = useState(false);
@@ -188,6 +188,19 @@ export function AppShell() {
         .catch(() => undefined);
     }
   }, [me.data, qc]);
+
+  // Don't flash the homepage while /me loads: a new account then gets the
+  // Terms gate seconds later, which reads as a laggy popup.
+  if (signedIn && me.isPending) {
+    return (
+      <div className="grid min-h-dvh place-items-center p-4" role="status" aria-label="Loading your account">
+        <div className="text-center">
+          <Spinner className="mx-auto h-8 w-8" />
+          <p className="mt-3 text-sm font-semibold text-muted">Setting up your account…</p>
+        </div>
+      </div>
+    );
+  }
 
   if (me.data && me.data.profile.legalTermsVersion !== LEGAL_VERSION) {
     return <LegalAcceptanceGate />;

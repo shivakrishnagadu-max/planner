@@ -22,7 +22,7 @@ const queryClient = new QueryClient({
       refetchOnWindowFocus: true,
       retry: (count, err) =>
         err instanceof ApiError && err.code === 'LEGAL_NOT_ACCEPTED'
-          ? count < 3
+          ? false // deterministic until the user agrees; retrying only delays the gate
           : !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 2,
       retryDelay: (count) => Math.min(1000 * 2 ** count, 4000),
     },

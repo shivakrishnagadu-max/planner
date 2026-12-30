@@ -220,7 +220,7 @@ export function PricingCards({ compact = false }: { compact?: boolean }) {
   return (
     <div
       className={cn(
-        "grid gap-5 md:grid-cols-2 xl:grid-cols-4",
+        "grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4",
         compact && "mx-auto max-w-7xl",
       )}
     >
@@ -228,7 +228,7 @@ export function PricingCards({ compact = false }: { compact?: boolean }) {
         <article
           key={plan.name}
           className={cn(
-            "rounded-[2rem] border p-6 shadow-sm sm:p-8",
+            "min-w-0 rounded-[2rem] border p-6 shadow-sm",
             plan.featured
               ? "border-[#1d2944] bg-[#1d2944] text-white shadow-xl"
               : "border-[#1d2944]/12 bg-white text-[#1d2944]",
@@ -246,7 +246,7 @@ export function PricingCards({ compact = false }: { compact?: boolean }) {
           </div>
           <p
             className={cn(
-              "mt-5 font-display text-3xl font-extrabold tracking-tight",
+              "mt-5 whitespace-nowrap font-display text-2xl font-extrabold tracking-tight sm:text-3xl",
               plan.featured ? "text-amber-200" : "text-[#2a67b8]",
             )}
           >
