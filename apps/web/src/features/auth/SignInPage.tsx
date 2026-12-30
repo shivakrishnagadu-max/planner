@@ -11,7 +11,7 @@ import { LEGAL_VERSION } from '@lp/shared';
 import { LegalAgreementCheckbox } from './LegalAgreement';
 
 export function SignInPage() {
-  const { signIn, signUp, signInWithProvider, mode, resetPassword } = useAuth();
+  const { signIn, signUp, signInWithProvider, mode, resetPassword, authError } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const returnTo = (location.state as { from?: string } | null)?.from ?? '/today';
@@ -108,7 +108,7 @@ export function SignInPage() {
           )}
           {showAgreement && <LegalAgreementCheckbox checked={agreed} onChange={setAgreed} />}
           {showAgreement && !agreed && <p className="text-xs text-muted">Tick the box to continue with sign up.</p>}
-          <ErrorNote error={error} />
+          <ErrorNote error={error ?? (authError ? new Error(authError) : null)} />
           {!signUpMode && (
             <Button type="submit" size="lg" variant="gradient" className="rounded-full shadow-lg" loading={busy === 'signin'} disabled={busy !== null || (mode === 'dev' && !agreed)}>
               <LogIn className="h-4 w-4" /> {mode === 'dev' ? 'Start planning' : 'Sign in'}
