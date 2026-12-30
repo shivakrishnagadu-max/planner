@@ -44,6 +44,13 @@ describe("public Dayvune pages", () => {
     expect(screen.getByText("₹99/year")).toBeInTheDocument();
     expect(screen.getByText("₹299/year")).toBeInTheDocument();
     expect(screen.getByText("₹499/year")).toBeInTheDocument();
+    // Plan display names must match Terms/Upgrade everywhere (Shiva, 30 Dec 2026).
+    expect(screen.getByRole("heading", { name: "Founding" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Base" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "AI Premium" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Standard" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Plus" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Pro" })).not.toBeInTheDocument();
   });
 
   it("states copyright, IP and grievance terms clearly", () => {

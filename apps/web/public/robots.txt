@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Disallow: /today
+Disallow: /plan
+Disallow: /track
+Disallow: /money
+Disallow: /journal
+Disallow: /focus
+Disallow: /settings
+Disallow: /admin
+Disallow: /login
+Disallow: /upgrade
+
+Sitemap: https://dayvune.com/sitemap.xml
