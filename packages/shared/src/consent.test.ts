@@ -6,7 +6,7 @@ import {
   defaultConsents,
   isAlwaysOnConsentPurpose,
 } from './consent';
-import { LEGAL_VERSION } from './legal';
+import { LEGAL_VERSION, isAcceptedLegalVersion } from './legal';
 
 describe('always-on consent purposes', () => {
   it('analytics and marketing are always on and have no toggle', () => {
@@ -24,6 +24,14 @@ describe('always-on consent purposes', () => {
     // bump they never re-accept and the grant-on-acceptance never runs for them.
     expect(LEGAL_VERSION).not.toBe('2026-12-28');
     expect(CONSENT_VERSION).toBe(LEGAL_VERSION);
+  });
+
+  it('acceptance of current or prior same-Terms version is recognised (no repeat gate)', () => {
+    expect(isAcceptedLegalVersion(LEGAL_VERSION)).toBe(true);
+    expect(isAcceptedLegalVersion('2026-12-28')).toBe(true);
+    expect(isAcceptedLegalVersion(null)).toBe(false);
+    expect(isAcceptedLegalVersion(undefined)).toBe(false);
+    expect(isAcceptedLegalVersion('2020-01-01')).toBe(false);
   });
 
   it('defaults grant analytics/marketing and leave other purposes off', () => {

@@ -247,8 +247,8 @@ export const HabitInput = z.object({
   targetPerWeek: z.number().int().min(1).max(7).optional().nullable(),
   /** For custom: 0 = Sunday … 6 = Saturday. */
   daysOfWeek: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional().nullable(),
-  /** Habit stacking: "after a routine" (anchorRoutine) or "at a time" (cueTime). */
-  cueType: z.enum(['routine', 'time']).default('routine'),
+  /** Habit stacking: "after a routine" (anchorRoutine), "at a time" (cueTime), or "anytime" (neither). */
+  cueType: z.enum(['routine', 'time', 'anytime']).default('routine'),
   anchorRoutine: trimmed(80).optional().nullable(),
   cueTime: HHmm.optional().nullable(),
   dayPeriod: z.enum(['morning', 'day', 'evening']).optional().nullable(),

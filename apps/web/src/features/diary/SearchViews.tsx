@@ -153,7 +153,7 @@ export function OnThisDayView({ date, onOpenDay }: { date: string; onOpenDay: (d
                 {g.entries.map((e) => (
                   <blockquote key={e.id} className="mt-3 rounded-2xl bg-surface-2 p-3 text-sm">
                     <span className="mb-1 block text-xs font-semibold text-muted">
-                      {entryKindMeta(e.kind).emoji} {entryKindMeta(e.kind).label}
+                      {(() => { const M = entryKindMeta(e.kind); return <span className="inline-flex items-center gap-1"><span aria-hidden>{M.emoji}</span> {M.label}</span>; })()}
                     </span>
                     {e.content}
                   </blockquote>

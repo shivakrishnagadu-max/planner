@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { Bell, BellOff, Check, Expand, Pause, Play, SkipForward, Square, Star, Target, Volume2, VolumeX } from 'lucide-react';
+import { Bell, BellOff, Check, Expand, Flame, Flower2, Hourglass, Pause, Play, SkipForward, SlidersHorizontal, Sprout, Square, Star, Sunset, Target, Timer, Volume2, VolumeX } from 'lucide-react';
 import { toast } from 'sonner';
 import { addDays, type FocusDay, type FocusDaySummary, type FocusTechnique, type Task } from '@lp/shared';
 import { api, qs } from '@/lib/api';
@@ -14,7 +14,6 @@ import { qk, useInvalidate } from '@/hooks/useMe';
 import { fmtDate, useTimeZone, useToday } from '@/lib/dates';
 import { Button, Card, CardHeader, PageHeader, Skeleton } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { soft } from '../money/MoneyVisuals';
 import { fmtClock, useFocus } from './FocusProvider';
 import { Scene } from './FocusVisuals';
 import { TECHNIQUES, technique } from './techniques';
@@ -31,6 +30,12 @@ function loadLast(): { technique: FocusTechnique; minutes: number; ticking: bool
   return { technique: 'pomodoro', minutes: 25, ticking: false };
 }
 
+const TECHNIQUE_ICONS = { pomodoro: Timer, candle: Flame, hourglass: Hourglass, plant: Sprout, sunset: Sunset } as const;
+function TechniqueIcon({ id, className = 'h-5 w-5' }: { id: FocusTechnique; className?: string }) {
+  const Icon = TECHNIQUE_ICONS[id];
+  return <Icon className={className} strokeWidth={1.75} aria-hidden />;
+}
+
 // ---------------------------------------------------------------- setup
 function Setup() {
   const f = useFocus();
@@ -40,6 +45,8 @@ function Setup() {
   const [tech, setTech] = useState<FocusTechnique>(last.technique);
   const [minutes, setMinutes] = useState(last.minutes);
   const [ticking, setTicking] = useState(last.ticking);
+  const [controlsOpen, setControlsOpen] = useState(false);
+  const controlsRef = useRef<HTMLDivElement>(null);
   const t = technique(tech);
 
   const tasks = useQuery({
@@ -60,6 +67,15 @@ function Setup() {
   useEffect(() => {
     if (!t.durations.includes(minutes)) setMinutes(t.defaultMinutes);
   }, [t, minutes]);
+
+  useEffect(() => {
+    if (!controlsOpen) return;
+    const onDown = (e: PointerEvent) => { if (!controlsRef.current?.contains(e.target as Node)) setControlsOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setControlsOpen(false); };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [controlsOpen]);
 
   const start = () => {
     try {
@@ -127,7 +143,7 @@ function Setup() {
       </Card>
 
       <Card>
-        <CardHeader title="2 · Pick a technique" icon={<span aria-hidden>{t.emoji}</span>} />
+        <CardHeader title="2 · Pick a technique" icon={<TechniqueIcon id={t.id} />} />
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5" role="radiogroup" aria-label="Focus technique">
           {TECHNIQUES.map((x) => (
             <button
@@ -135,8 +151,7 @@ function Setup() {
               role="radio"
               aria-checked={tech === x.id}
               onClick={() => setTech(x.id)}
-              className={cn('flex cursor-pointer flex-col items-center rounded-2xl border p-2 text-center transition', tech === x.id ? 'shadow-md' : 'border-border hover:bg-surface-2')}
-              style={tech === x.id ? { borderColor: x.accent, background: soft(x.accent, 16) } : undefined}
+              className={cn('flex cursor-pointer flex-col items-center rounded-2xl border p-2 text-center transition active:scale-[0.98]', tech === x.id ? 'border-primary bg-primary-soft shadow-[var(--shadow-soft)]' : 'border-border hover:bg-surface-2')}
             >
               <Scene technique={x.id} progress={x.id === 'plant' ? 0.7 : x.id === 'sunset' ? 0.55 : 0.35} kind="focus" status="idle" size={76} />
               <span className="mt-1 text-sm font-bold">{x.name}</span>
@@ -145,7 +160,7 @@ function Setup() {
           ))}
         </div>
 
-        <div className="mt-4 rounded-2xl p-3" style={{ background: soft(t.accent, 10) }}>
+        <div className="mt-4 rounded-2xl border border-border p-3" style={{ background: 'var(--bg-tint, var(--primary-soft))' }}>
           <p className="text-sm">{t.blurb}</p>
           <div className="mt-3 flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Length">
             {t.durations.map((m) => (
@@ -154,17 +169,25 @@ function Setup() {
                 role="radio"
                 aria-checked={minutes === m}
                 onClick={() => setMinutes(m)}
-                className={cn('cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold', minutes === m ? 'text-white' : 'border-border hover:bg-surface-2')}
-                style={minutes === m ? { background: t.accent, borderColor: t.accent } : undefined}
+                className={cn('cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold tabular-nums transition active:scale-[0.98]', minutes === m ? 'border-primary bg-primary text-on-primary' : 'border-border hover:bg-surface-2')}
               >
                 {m} min
               </button>
             ))}
-            <span className="text-xs text-muted">· {t.rhythm(minutes)}</span>
+            <span className="text-xs tabular-nums text-muted">· {t.rhythm(minutes)}</span>
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+        <div className="relative mt-4 flex items-stretch gap-2" ref={controlsRef}>
+          <Button size="lg" className="min-w-0 flex-1 text-base" onClick={start}>
+            <Play className="h-5 w-5" strokeWidth={1.75} /> Start {t.name.toLowerCase()}
+            {picked ? ` · ${picked.title}` : ''}
+          </Button>
+          <button type="button" onClick={() => setControlsOpen(!controlsOpen)} aria-label="Focus controls" aria-haspopup="dialog" aria-expanded={controlsOpen} className="grid w-12 shrink-0 cursor-pointer place-items-center rounded-xl border border-border transition hover:bg-surface-2 active:scale-[0.98]">
+            <SlidersHorizontal className="h-5 w-5" strokeWidth={1.75} />
+          </button>
+          {controlsOpen && (
+            <div role="dialog" aria-label="Focus controls" className="absolute bottom-full right-0 z-20 mb-2 flex w-72 max-w-[calc(100vw-3rem)] flex-col items-start gap-2 rounded-2xl border border-border bg-surface p-3 text-xs shadow-[var(--shadow-soft)]">
           <button onClick={() => f.setSound(!f.sound)} aria-pressed={f.sound} className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 py-1.5 font-semibold hover:bg-surface-2">
             {f.sound ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />} Sounds {f.sound ? 'on' : 'off'}
           </button>
@@ -186,12 +209,9 @@ function Setup() {
               <Bell className="h-3.5 w-3.5" /> Allow notifications
             </button>
           ) : null}
+            </div>
+          )}
         </div>
-
-        <Button size="lg" className="mt-4 w-full text-base" onClick={start} style={{ background: t.accent, color: '#fff' }}>
-          <Play className="h-5 w-5" /> Start {t.name.toLowerCase()}
-          {picked ? ` · ${picked.title}` : ''}
-        </Button>
       </Card>
     </div>
   );
@@ -228,7 +248,7 @@ function Focusing() {
     <div
       ref={panel}
       className="relative overflow-hidden rounded-3xl border border-border p-5 text-center shadow-sm sm:p-8"
-      style={{ background: run.technique === 'candle' ? 'radial-gradient(circle at 50% 30%, #3a2a1a, #120d0a 75%)' : `linear-gradient(160deg, ${soft(t.accent, phase.kind === 'break' ? 10 : 22)}, var(--surface))`, color: dark ? '#fdf6ec' : undefined }}
+      style={{ background: run.technique === 'candle' ? 'radial-gradient(circle at 50% 30%, #3a2a1a, #120d0a 75%)' : 'linear-gradient(160deg, var(--primary-soft), var(--surface))', color: dark ? '#fdf6ec' : undefined }}
     >
       <div className="absolute right-3 top-3 flex gap-1">
         <button onClick={() => f.setSound(!f.sound)} aria-label={f.sound ? 'Mute sounds' : 'Turn sounds on'} className="grid h-9 w-9 cursor-pointer place-items-center rounded-full hover:bg-black/10">
@@ -251,7 +271,7 @@ function Focusing() {
       </div>
 
       <p className="text-xs font-bold uppercase tracking-widest opacity-70">
-        {t.emoji} {t.name} · {phase.label}
+        {t.name} · {phase.label}
       </p>
       {run.taskTitle && <h2 className="mx-auto mt-1 max-w-xl font-display text-xl font-bold sm:text-2xl">{run.taskTitle}</h2>}
 
@@ -262,13 +282,13 @@ function Focusing() {
       <p className={cn('font-display text-6xl font-extrabold tabular-nums sm:text-7xl', paused && 'opacity-50')} aria-live="off">
         {fmtClock(f.remainingMs)}
       </p>
-      <p className="mt-1 text-sm opacity-70">
+      <p className="mt-1 text-sm tabular-nums opacity-70">
         {paused ? 'Paused — press Space or Resume' : phase.kind === 'break' ? 'Break: step away from the screen' : `${focusedSoFar} min focused so far`}
       </p>
 
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
         {paused ? (
-          <Button size="lg" onClick={f.resume} style={{ background: t.accent, color: '#fff' }}>
+          <Button size="lg" onClick={f.resume}>
             <Play className="h-5 w-5" /> Resume
           </Button>
         ) : (
@@ -336,9 +356,9 @@ function Done() {
       : `Ended early, with ${minutes} min of focus.`;
 
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="rounded-3xl border border-border p-6 text-center shadow-sm sm:p-8" style={{ background: `linear-gradient(160deg, ${soft(t.accent, 20)}, var(--surface))` }}>
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="rounded-3xl border border-border p-6 text-center shadow-sm sm:p-8" style={{ background: 'linear-gradient(160deg, var(--primary-soft), var(--surface))' }}>
       <p className="text-xs font-bold uppercase tracking-widest text-muted">
-        {t.emoji} {t.name} · {completed ? 'complete' : 'ended'}
+        {t.name} · {completed ? 'complete' : 'ended'}
       </p>
       <div className="mx-auto my-2 grid place-items-center">
         <Scene technique={run.technique} progress={completed ? 1 : f.progress} kind={completed && run.technique !== 'sunset' ? 'focus' : lastPhase.kind} status="done" outcome={run.outcome} size={220} />
@@ -357,7 +377,7 @@ function Done() {
             <Check className="h-5 w-5" /> Mark “{run.taskTitle}” done
           </Button>
         )}
-        <Button size="lg" onClick={f.again} style={{ background: t.accent, color: '#fff' }}>
+        <Button size="lg" onClick={f.again}>
           <Play className="h-5 w-5" /> {run.technique === 'hourglass' ? 'Flip it again' : run.technique === 'plant' ? 'Grow another' : run.technique === 'candle' ? 'Light another' : 'Go again'}
         </Button>
         <Button size="lg" variant="ghost" onClick={f.dismiss}>
@@ -391,10 +411,10 @@ function TodayFocus() {
           <ul className="space-y-1.5">
             {day.data.sessions.map((s) => (
               <li key={s.id} className="flex items-center gap-2.5 rounded-xl bg-surface-2 px-3 py-2 text-sm">
-                <span aria-hidden>{technique(s.technique).emoji}</span>
+                <TechniqueIcon id={s.technique} className="h-4 w-4 shrink-0 text-muted" />
                 <span className="min-w-0 flex-1 truncate font-semibold">{s.taskTitle ?? 'Just focus'}</span>
-                <span className="shrink-0 text-xs text-muted">{time(s.startedAt)}</span>
-                <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold', s.completed ? 'bg-success/15 text-success' : 'bg-surface text-muted')}>
+                <span className="shrink-0 text-xs tabular-nums text-muted">{time(s.startedAt)}</span>
+                <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums', s.completed ? 'bg-success/15 text-success' : 'bg-surface text-muted')}>
                   {s.focusedMinutes} min{s.completed ? ' ✓' : ''}
                 </span>
               </li>
@@ -403,19 +423,19 @@ function TodayFocus() {
         )}
       </Card>
       <Card>
-        <CardHeader title="Plants this week" icon={<span aria-hidden>🌱</span>} subtitle="One fully grown plant session a day builds the habit" />
+        <CardHeader title="Plants this week" icon={<Sprout className="h-5 w-5" strokeWidth={1.75} />} subtitle="One fully grown plant session a day builds the habit" />
         <div className="grid grid-cols-7 gap-1.5 text-center">
           {days.map((d) => {
             const s = byDate.get(d);
             const n = s?.plants ?? 0;
             return (
               <div key={d} className={cn('rounded-xl py-2', d === today ? 'bg-primary-soft' : 'bg-surface-2')} aria-label={`${fmtDate(d, { weekday: 'long' })}: ${n} plant${n === 1 ? '' : 's'}, ${s?.focusedMinutes ?? 0} min focused`}>
-                <p className="text-xl leading-none" aria-hidden>
-                  {n === 0 ? '🪴' : n === 1 ? '🌸' : '💐'}
+                <p className="grid place-items-center leading-none" aria-hidden>
+                  {n === 0 ? <Sprout className="h-5 w-5 text-muted opacity-50" strokeWidth={1.75} /> : <Flower2 className="h-5 w-5 text-primary" strokeWidth={1.75} />}
                 </p>
-                <p className={cn('mt-1 text-[10px] font-semibold', n === 0 && 'opacity-40')}>{n ? `×${n}` : '—'}</p>
+                <p className={cn('mt-1 text-[10px] font-semibold tabular-nums', n === 0 && 'opacity-40')}>{n ? `×${n}` : '—'}</p>
                 <p className="text-[10px] text-muted">{fmtDate(d, { weekday: 'narrow' })}</p>
-                <p className="text-[10px] text-muted">{s?.focusedMinutes ? `${s.focusedMinutes}m` : ''}</p>
+                <p className="text-[10px] tabular-nums text-muted">{s?.focusedMinutes ? `${s.focusedMinutes}m` : ''}</p>
               </div>
             );
           })}

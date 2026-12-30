@@ -62,7 +62,7 @@ export function periodOfRoutine(routine: string): DayPeriod {
 }
 
 export interface Cue {
-  cueType: 'routine' | 'time';
+  cueType: 'routine' | 'time' | 'anytime';
   anchorRoutine: string | null;
   cueTime: string | null;
   dayPeriod: DayPeriod | null;
@@ -81,8 +81,9 @@ const clock = (hhmm: string) => {
   return `${h % 12 || 12}:${hhmm.slice(3)} ${h < 12 ? 'AM' : 'PM'}`;
 };
 
-/** "After lunch", "After evening tea", "At 7:00 AM", or null when no moment is picked. */
+/** "After lunch", "After evening tea", "At 7:00 AM", or null for anytime / no moment picked. */
 export function cueLabel(c: Pick<Cue, 'cueType' | 'anchorRoutine' | 'cueTime'>): string | null {
+  if (c.cueType === 'anytime') return null;
   if (c.cueType === 'time') return c.cueTime ? `At ${clock(c.cueTime)}` : null;
   return c.anchorRoutine ? (findAnchor(c.anchorRoutine)?.label ?? `After ${c.anchorRoutine}`) : null;
 }

@@ -108,6 +108,9 @@ export function LegalAcceptanceGate() {
     setError(null);
     try {
       await api.post('/me/legal-acceptance', { version: LEGAL_VERSION });
+      qc.setQueryData(['me'], (old: { profile?: Record<string, unknown> } | undefined) =>
+        old?.profile ? { ...old, profile: { ...old.profile, legalTermsVersion: LEGAL_VERSION } } : old,
+      );
       await recordPendingConsents().catch(() => undefined);
       try {
         sessionStorage.removeItem('lp-legal-accepted-version');

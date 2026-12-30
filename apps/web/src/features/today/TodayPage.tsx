@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { AnimatePresence } from 'framer-motion';
-import { Bell, CalendarDays, Clock, HeartPulse, Lightbulb, ListChecks, Pill, Plus, Repeat, Sparkles, Wallet } from 'lucide-react';
+import { Bell, Bookmark, CalendarDays, Clock, Flower2, HeartPulse, Lightbulb, ListChecks, Pill, Plus, Repeat, SkipForward, Sparkles, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
-import { dayRangeUtc, formatMoney, toWallClock, type DashboardData, type EventOccurrence, type IdeaSuggestion, type MedicineDose, type Reminder, type Task } from '@lp/shared';
+import { dayRangeUtc, formatMoney, toWallClock, type DashboardData, type EventOccurrence, type IdeaSuggestion, type MedicineDose, type Reminder, type SavedItem, type Task, extractUrl } from '@lp/shared';
 import { api, qs } from '@/lib/api';
 import { qk, useInvalidate, useMe } from '@/hooks/useMe';
-import { atLocalTime, fmtDate, fmtTime, greeting, useTimeZone, useToday } from '@/lib/dates';
+import { atLocalTime, fmtDate, fmtTime, greeting, localDate, useTimeZone, useToday } from '@/lib/dates';
 import { Button, Card, CardHeader, Input, ProgressBar, Skeleton, SkeletonRows } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { TodayCheckins } from '@/features/track';
+import { MoodCard } from '@/features/track/MoodCard';
 import { DiyaRow, EveningCard, LiveSky, TrainLine, modeFor, type DayMode } from './TodayVisuals';
 import { TaskRow } from '@/features/tasks/TasksPage';
 import { FrogHero, FrogHint } from '@/features/tasks/TaskVisuals';
@@ -180,7 +181,7 @@ function Schedule({ date, onPlan }: { date: string; onPlan: () => void }) {
         icon={<CalendarDays className="h-4 w-4" />}
         action={
           <Button size="sm" variant="soft" onClick={onPlan}>
-            <Sparkles className="h-3.5 w-3.5" /> Plan my day
+            <Sparkles className="h-3.5 w-3.5 text-[var(--accent-warm)]" strokeWidth={1.75} /> Plan my day
           </Button>
         }
       />
@@ -243,8 +244,8 @@ function MoneyToday({ m }: { m: DashboardData['money'] | undefined }) {
       />
       <Link to="/money" className="block">
         <p className="text-sm">
-          <span className="font-bold">{fmt(m.today)}</span> <span className="text-muted">today · </span>
-          <span className="font-bold">{fmt(m.month)}</span> <span className="text-muted">this month</span>
+          <span className="tabular font-semibold">{fmt(m.today)}</span> <span className="text-muted">today · </span>
+          <span className="tabular font-semibold">{fmt(m.month)}</span> <span className="text-muted">this month</span>
         </p>
         {pct !== null && (
           <>
@@ -268,11 +269,103 @@ function CheckInCard({ date, view }: { date: string; view: DayMode }) {
   return (
     <Card>
       <CardHeader
-        title={evening ? (trackWater ? 'Medicines & water' : 'Medicines') : 'Check in'}
+        title={evening ? (trackWater ? 'Medicines & water' : 'Medicines') : 'Sleep, medicines & water'}
         icon={evening ? <Pill className="h-4 w-4" /> : <HeartPulse className="h-4 w-4" />}
         action={<Link to="/track" className="text-xs font-semibold text-primary">Track</Link>}
       />
-      <TodayCheckins date={date} view={view} />
+      <TodayCheckins date={date} view={view} hideMood />
+    </Card>
+  );
+}
+
+
+/** One untried saved item at a time: add it to today, or skip to the next. Empty: quick-save input. */
+function TrySomethingSaved({ date }: { date: string }) {
+  const invalidate = useInvalidate();
+  const saved = useQuery({ queryKey: ['saved'], queryFn: () => api.get<SavedItem[]>('/saved') });
+  const add = useAddIdeaToTasks();
+  const [idx, setIdx] = useState(0);
+  const [draft, setDraft] = useState('');
+  const save = useMutation({
+    mutationFn: (text: string) => {
+      const url = extractUrl(text);
+      return api.post<SavedItem>('/saved', { url, title: url ? null : text, note: url && text !== url ? text.replace(url, '').trim() || null : null, tags: [], tryOn: null, tryAt: null });
+    },
+    onSuccess: (item) => {
+      invalidate(['saved']);
+      setDraft('');
+      toast.success(`Saved “${item.title}” to try`);
+    },
+    onError: (e) => toast.error((e as Error).message),
+  });
+  const untried = (saved.data ?? []).filter((i) => i.status === 'to_try');
+  const item = untried.length ? untried[idx % untried.length] : null;
+  return (
+    <Card>
+      <CardHeader title="Try something saved?" icon={<Bookmark className="h-4 w-4" strokeWidth={1.75} />} action={<Link to="/saved" className="text-xs font-semibold text-primary">Saved to try</Link>} />
+      {saved.isLoading ? (
+        <SkeletonRows rows={1} />
+      ) : item ? (
+        <div className="flex items-center gap-3">
+          <IdeaThumb item={item} className="h-11 w-11 shrink-0 rounded-xl" />
+          <span className="min-w-0 flex-1">
+            {item.url ? (
+              <a href={item.url} target="_blank" rel="noopener noreferrer" className="block truncate text-sm font-semibold hover:underline">{item.title}</a>
+            ) : (
+              <span className="block truncate text-sm font-semibold">{item.title}</span>
+            )}
+            {(item.note || item.tags[0]) && <span className="block truncate text-xs text-muted">{item.note ?? `#${item.tags[0]}`}</span>}
+          </span>
+          <Button size="sm" className="transition duration-150 active:scale-[0.98]" loading={add.isPending} onClick={() => add.mutate({ id: item.id, date })}>
+            Add to today
+          </Button>
+          {untried.length > 1 && (
+            <Button size="sm" variant="ghost" className="transition duration-150 active:scale-[0.98]" onClick={() => setIdx((i) => i + 1)}>
+              <SkipForward className="h-3.5 w-3.5" strokeWidth={1.75} /> Skip
+            </Button>
+          )}
+        </div>
+      ) : (
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (draft.trim()) save.mutate(draft.trim());
+          }}
+        >
+          <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Paste a reel, recipe, or idea to try later…" aria-label="Save something to try later" className="h-10" />
+          <Button type="submit" size="sm" loading={save.isPending} disabled={!draft.trim()} className="transition duration-150 active:scale-[0.98]">
+            Save
+          </Button>
+        </form>
+      )}
+    </Card>
+  );
+}
+
+/** Slim flower strip: one bloom per task completed today. */
+function DoneTodayStrip({ date }: { date: string }) {
+  const tz = useTimeZone();
+  const tasks = useQuery({
+    queryKey: qk.tasks({ status: 'completed', date, scope: 'garden' }),
+    queryFn: () => api.get<Task[]>(`/tasks${qs({ status: 'completed', date, pageSize: 200 })}`),
+  });
+  const done = (tasks.data ?? []).filter((t) => t.completedAt && localDate(new Date(t.completedAt), tz) === date);
+  const colours = ['#ff8fab', '#ffb347', '#b39dff', '#6ec6ff', '#ffd166', '#7ee0b5'];
+  return (
+    <Card>
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="text-sm font-semibold">Done today</h3>
+        <span className="tabular text-xs text-muted">{done.length} done</span>
+      </div>
+      <div className="mt-2 flex min-h-7 flex-wrap items-end gap-1" role="img" aria-label={done.length ? `${done.length} completed today: ${done.map((t) => t.title).join(', ')}` : 'Nothing completed yet today'}>
+        {done.length ? (
+          done.slice(0, 24).map((t, i) => <Flower2 key={t.id} className="h-6 w-6" strokeWidth={1.75} style={{ color: colours[i % colours.length] }} aria-hidden />)
+        ) : (
+          <span className="text-xs text-muted">Finish a task and a flower grows here.</span>
+        )}
+      </div>
+      <p className="mt-1.5 text-[11px] text-muted">No streaks to keep.</p>
     </Card>
   );
 }
@@ -322,14 +415,14 @@ export default function TodayPage() {
   const tasksCard = <TodayTasks key="tasks" date={today} />;
   const schedule = <Schedule key="schedule" date={today} onPlan={() => setPlanDate(today)} />;
   const money = <MoneyToday key="money" m={d?.money} />;
-  const [leftCol, rightCol] =
-    mode === 'morning' ? [[checkIn, tasksCard], [schedule, habits, money]] : mode === 'evening' ? [[tasksCard, schedule], [habits, checkIn, money]] : [[tasksCard, schedule], [checkIn, habits, money]];
+  const leftCol = [tasksCard, schedule, <TrySomethingSaved key="try-saved" date={today} />];
+  const rightCol = [...(mode !== 'evening' ? [<MoodCard key="mood" date={today} />] : []), habits, money, <DoneTodayStrip key="done" date={today} />, checkIn];
 
   return (
     <div className="space-y-5">
       <LiveSky tz={tz} mode={mode}>
         <p className="text-sm font-semibold opacity-95">{fmtDate(today)}</p>
-        <h1 className="mt-0.5 text-2xl font-extrabold sm:text-3xl">
+        <h1 className="mt-0.5 font-display text-3xl font-medium tracking-[-0.02em] sm:text-4xl">
           {greeting(hour)}
           {firstName && `, ${firstName}`}
         </h1>
@@ -343,6 +436,12 @@ export default function TodayPage() {
         <div className="min-w-0 space-y-4">{leftCol}</div>
         <div className="min-w-0 space-y-4">{rightCol}</div>
       </div>
+
+      <p className="pt-1 text-center">
+        <Link to="/journal" className="font-display text-base italic text-muted transition duration-150 hover:text-primary active:scale-[0.98]">
+          Close the day →
+        </Link>
+      </p>
 
       <PlanDialog date={planDate ?? today} open={planDate !== null} onClose={() => setPlanDate(null)} />
     </div>

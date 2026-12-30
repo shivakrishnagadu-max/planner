@@ -6,7 +6,7 @@ import { app, type HttpRequest, type HttpResponseInit, type InvocationContext } 
 import { ZodError, type ZodType } from 'zod';
 import { assertSafeConfig } from './config';
 import { authenticate, type AuthUser } from './auth';
-import { LEGAL_VERSION } from '@lp/shared';
+import { isAcceptedLegalVersion } from '@lp/shared';
 import { badRequest, HttpError, legalNotAccepted, tooMany } from './errors';
 import { withUser, type Db } from './db';
 
@@ -101,7 +101,7 @@ export function route(
       try {
         const user = opts.auth === false ? (undefined as unknown as AuthUser) : await authenticate(req.headers.get('authorization'));
         const legalExempt = ['meGet', 'meLegalAcceptance', 'meConsentsGet', 'meConsentsPut', 'meExport', 'meDelete'].includes(name);
-        if (opts.auth !== false && !legalExempt && user.legalTermsVersion !== LEGAL_VERSION) {
+        if (opts.auth !== false && !legalExempt && !isAcceptedLegalVersion(user.legalTermsVersion)) {
           throw legalNotAccepted();
         }
         const rl = opts.rateLimit ?? { limit: 240, windowSec: 60 };
