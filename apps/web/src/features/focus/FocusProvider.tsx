@@ -144,7 +144,11 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   soundRef.current = sound;
   const lastTick = useRef(-1);
 
-  // Load the saved run for this user.
+  // Load the saved run for this user. Track which key has loaded: the save
+  // effect below must not run before that, or its initial null run deletes
+  // the saved session (the shell now mounts this provider only after /me
+  // loads, so key is already set on first render).
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   useEffect(() => {
     if (!key) return;
     try {
@@ -153,17 +157,18 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     } catch {
       setRun(null);
     }
+    setLoadedKey(key);
   }, [key]);
   // Keep it saved.
   useEffect(() => {
-    if (!key) return;
+    if (!key || loadedKey !== key) return;
     try {
       if (run) localStorage.setItem(key, JSON.stringify(run));
       else localStorage.removeItem(key);
     } catch {
       /* private mode: the run just won't survive a reload */
     }
-  }, [key, run]);
+  }, [key, loadedKey, run]);
 
   const announce = useCallback((events: { sound: Parameters<typeof play>[0]; message?: string }[]) => {
     if (!events.length) return;

@@ -6,8 +6,8 @@
   "start_url": "/today",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#eef6ff",
-  "theme_color": "#7c3aed",
+  "background_color": "#faf5ff",
+  "theme_color": "#4c1d95",
   "icons": [
     { "src": "/mascot.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
     { "src": "/icon-192.png?v=bird1", "sizes": "192x192", "type": "image/png", "purpose": "any" },
@@ -20,7 +20,19 @@
     "params": { "title": "title", "text": "text", "url": "url" }
   },
   "shortcuts": [
-    { "name": "Save something to try", "url": "/plan/saved?add=1", "icons": [{ "src": "/mascot.svg", "sizes": "any" }] },
-    { "name": "Plan", "url": "/plan" }
+    {
+      "name": "Save something to try",
+      "url": "/saved?add=1",
+      "icons": [
+        {
+          "src": "/mascot.svg",
+          "sizes": "any"
+        }
+      ]
+    },
+    {
+      "name": "Plan",
+      "url": "/plan"
+    }
   ]
 }

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Banknote, CreditCard, Landmark, Smartphone, Wallet, CircleDashed, type LucideIcon } from 'lucide-react';
+import { Banknote, BookOpen, Bus, CircleDashed, Clapperboard, CreditCard, Gift, HeartPulse, Home, Landmark, Lightbulb, Pill, ShoppingBag, ShoppingCart, Smartphone, Tag, Tv, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react';
 import { formatMoney, type Bill, type Budget, type ExpenseTag, type MoneySummary, type PaymentMethodId } from '@lp/shared';
 import { api } from '@/lib/api';
 import { useMe } from '@/hooks/useMe';
@@ -17,18 +17,20 @@ export const methodLabel = (m: string | null | undefined) => PAYMENT_METHODS.fin
 /** Distinct, readable on light and dark themes. */
 export const TAG_COLORS = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#0ea5e9', '#6366f1', '#a855f7', '#ec4899', '#64748b'];
 
-/** Offered as one-tap starters when the user has no tags yet. Nothing is created until they tap. */
+/** Suggested tags shown as one-tap chips; nothing is created until the user taps one. */
 export const STARTER_TAGS: { name: string; emoji: string; color: string }[] = [
-  { name: 'Food', emoji: '🍔', color: '#f97316' },
-  { name: 'Groceries', emoji: '🛒', color: '#22c55e' },
-  { name: 'Transport', emoji: '🚕', color: '#0ea5e9' },
-  { name: 'Bills', emoji: '💡', color: '#eab308' },
-  { name: 'Shopping', emoji: '🛍️', color: '#ec4899' },
-  { name: 'Health', emoji: '💊', color: '#ef4444' },
-  { name: 'Kids', emoji: '🧸', color: '#a855f7' },
-  { name: 'Fun', emoji: '🎬', color: '#6366f1' },
-  { name: 'Home', emoji: '🏠', color: '#14b8a6' },
-  { name: 'Subscriptions', emoji: '📺', color: '#64748b' },
+  { name: 'Food', emoji: '🍽️', color: '#F59E0B' },
+  { name: 'Groceries', emoji: '🛒', color: '#3B82F6' },
+  { name: 'Travel', emoji: '🚕', color: '#7C3AED' },
+  { name: 'Home', emoji: '🏠', color: '#22C55E' },
+  { name: 'Health', emoji: '💊', color: '#F43F5E' },
+  { name: 'Fun', emoji: '🎬', color: '#A855F7' },
+  { name: 'Bills', emoji: '💡', color: '#6366F1' },
+  { name: 'Shopping', emoji: '🛍️', color: '#F97316' },
+  { name: 'Learning', emoji: '📚', color: '#84CC16' },
+  { name: 'Gifts', emoji: '🎁', color: '#EC4899' },
+  { name: 'Work', emoji: '💼', color: '#64748B' },
+  { name: 'Other', emoji: '✨', color: '#94A3B8' },
 ];
 
 export const FREQUENCIES: { id: Bill['frequency']; label: string }[] = [
@@ -79,4 +81,22 @@ export function onColor(hex: string) {
   const n = parseInt(hex.slice(1), 16);
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#111827' : '#ffffff';
+}
+
+/** Lucide icon for a money tag, by name/emoji keywords; Tag fallback. */
+export function tagIcon(name: string, emoji?: string | null): LucideIcon {
+  const n = `${name} ${emoji ?? ''}`.toLowerCase();
+  if (/food|eat|restaurant|cafe|coffee|🍔|🍽|☕/.test(n)) return UtensilsCrossed;
+  if (/grocer|kirana|🛒/.test(n)) return ShoppingCart;
+  if (/travel|transport|cab|taxi|bus|train|flight|fuel|petrol|🚕|🚗|✈/.test(n)) return Bus;
+  if (/bill|electric|rent|internet|wifi|recharge|💡/.test(n)) return Lightbulb;
+  if (/shop|🛍/.test(n)) return ShoppingBag;
+  if (/health|medicine|doctor|pharmacy|hospital|💊|🏥/.test(n)) return Pill;
+  if (/fun|movie|cinema|game|concert|🎬|🎮/.test(n)) return Clapperboard;
+  if (/home|house|🏠/.test(n)) return Home;
+  if (/gift|🎁/.test(n)) return Gift;
+  if (/learn|book|course|school|📚/.test(n)) return BookOpen;
+  if (/subscri|netflix|spotify|tv|📺/.test(n)) return Tv;
+  if (/kid|child|🧸/.test(n)) return HeartPulse;
+  return Tag;
 }

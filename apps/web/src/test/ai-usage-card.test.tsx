@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AiUsageCard } from '@/features/settings/AiUsageCard';
 
@@ -17,7 +17,7 @@ vi.mock('@/lib/api', () => ({
 }));
 
 describe('AiUsageCard', () => {
-  it('shows requests used, remaining and the request list', async () => {
+  it('shows summary, list collapsed until AI requests clicked', async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <AiUsageCard />
@@ -25,6 +25,11 @@ describe('AiUsageCard', () => {
     );
     expect(await screen.findByText(/42 of 100 AI requests/)).toBeInTheDocument();
     expect(screen.getByText(/58 remaining/)).toBeInTheDocument();
+    expect(screen.queryByText(/This month's AI requests/)).not.toBeInTheDocument();
+    const toggle = screen.getByRole('button', { name: /42 of 100 AI requests/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText(/This month's AI requests/)).toBeInTheDocument();
     expect(screen.getByText('Assistant')).toBeInTheDocument();
     expect(screen.queryByText(/tokens/)).not.toBeInTheDocument();

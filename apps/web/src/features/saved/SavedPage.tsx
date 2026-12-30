@@ -1,5 +1,5 @@
 /**
- * Plan → Saved to try. Paste or share a link (an Instagram reel, a YouTube video, a blog post…) or
+ * Saved to try (top-level sidebar section, /saved; old /plan/saved redirects here). Paste or share a link (an Instagram reel, a YouTube video, a blog post…) or
  * just write an idea, add your own note ("try this on Monday evening") and tags. When you're ready
  * it becomes a task; Plan My Day, Today and the assistant suggest what fits a day.
  */
@@ -7,13 +7,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CalendarPlus, Check, ClipboardPaste, ExternalLink, Lightbulb, Pencil, Plus, Sun, Trash2, Undo2, X } from 'lucide-react';
+import { Bookmark, CalendarPlus, Check, ClipboardPaste, ExternalLink, Lightbulb, Pencil, Plus, Sun, Trash2, Undo2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { IDEA_TAGS, extractUrl, siteOf, tryWhen, type LinkPreview, type SavedItem } from '@lp/shared';
 import { api } from '@/lib/api';
 import { useInvalidate } from '@/hooks/useMe';
 import { addDays, fmtDate, useTimeZone, useToday } from '@/lib/dates';
-import { Button, Card, EmptyState, ErrorNote, Input, Modal, Skeleton, Textarea } from '@/components/ui';
+import { Button, Card, PageHeader, EmptyState, ErrorNote, Input, Modal, Skeleton, Textarea } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { useDebounced } from '../calendar/utils';
 import { IdeaThumb, SiteBadge, useAddIdeaToTasks, whenLabel } from './IdeaParts';
@@ -332,6 +332,7 @@ export default function SavedPage() {
 
   return (
     <div className="space-y-5">
+      <PageHeader title="Saved to try" icon={<Bookmark className="h-6 w-6" strokeWidth={1.75} />} subtitle="Reels, links and ideas you saved — planned when you're ready" />
       <div ref={formRef} className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] xl:items-start">
         <Card>
           <div className="mb-3 flex items-center gap-2">

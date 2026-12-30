@@ -5,7 +5,7 @@
  *                 (no red, no alarms).
  *   WeightTrend — a small sparkline of logged weights.
  */
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 
 export interface ThaliProps {
   kcal: { value: number; target: number };
@@ -18,106 +18,46 @@ export interface ThaliProps {
 const pct = (v: number, t: number) => (t > 0 ? Math.max(0, Math.min(1, v / t)) : 0);
 const fmt = (n: number) => Math.round(n).toLocaleString();
 
-/** Arc from the top, clockwise, for fraction f of a circle. */
-function wedge(cx: number, cy: number, r: number, f: number) {
-  if (f >= 0.999) return `M${cx - r} ${cy} a${r} ${r} 0 1 0 ${2 * r} 0 a${r} ${r} 0 1 0 ${-2 * r} 0`;
-  const a = f * Math.PI * 2 - Math.PI / 2;
-  const x = cx + r * Math.cos(a);
-  const y = cy + r * Math.sin(a);
-  return `M${cx} ${cy} L${cx} ${cy - r} A${r} ${r} 0 ${f > 0.5 ? 1 : 0} 1 ${x} ${y} Z`;
+function Ring({ cx, cy, r, fill, color, width }: { cx: number; cy: number; r: number; fill: number; color: string; width: number }) {
+  const c = 2 * Math.PI * r;
+  return (<>
+    <circle cx={cx} cy={cy} r={r} fill="none" stroke="var(--border)" strokeWidth={width} opacity={0.55} />
+    <motion.circle cx={cx} cy={cy} r={r} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round"
+      strokeDasharray={c} initial={false} animate={{ strokeDashoffset: c * (1 - Math.max(0, Math.min(1, fill))) }}
+      transform={`rotate(-90 ${cx} ${cy})`} transition={{ duration: 0.5, ease: 'easeOut' }} />
+  </>);
 }
 
-function Katori({ id, cx, cy, r, fill, color, label, value, unit, onClick }: { id: string; cx: number; cy: number; r: number; fill: number; color: string; label: string; value: string; unit: string; onClick?: () => void }) {
-  const reduce = useReducedMotion();
-  const inner = r - 6;
-  const level = cy + inner - 2 * inner * fill; // liquid surface
-  const body = (
-    <>
-      <circle cx={cx} cy={cy + 3} r={r} fill="#000" opacity={0.12} />
-      <circle cx={cx} cy={cy} r={r} fill="url(#steel)" stroke="#9aa3ad" strokeWidth={1.2} />
-      <clipPath id={`k-${id}`}>
-        <circle cx={cx} cy={cy} r={inner} />
-      </clipPath>
-      <circle cx={cx} cy={cy} r={inner} fill="#e9edf1" />
-      <g clipPath={`url(#k-${id})`}>
-        <motion.rect x={cx - inner} width={inner * 2} height={inner * 2 + 4} fill={color} initial={false} animate={{ y: level }} transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 70, damping: 15 }} />
-        <motion.ellipse cx={cx} rx={inner} ry={3} fill="#fff" opacity={0.25} initial={false} animate={{ cy: level }} transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 70, damping: 15 }} />
-      </g>
-      <text x={cx} y={cy - 2} textAnchor="middle" fontSize={13} fontWeight={800} fill="#1f2937">
-        {value}
-      </text>
-      <text x={cx} y={cy + 12} textAnchor="middle" fontSize={9.5} fontWeight={600} fill="#374151">
-        {unit}
-      </text>
-      <text x={cx} y={cy + r + 14} textAnchor="middle" fontSize={11} fontWeight={700} fill="currentColor">
-        {label}
-      </text>
-    </>
-  );
+function Katori({ cx, cy, r, fill, color, label, value, unit, onClick }: { cx: number; cy: number; r: number; fill: number; color: string; label: string; value: string; unit: string; onClick?: () => void }) {
+  const body = (<>
+    <circle cx={cx} cy={cy} r={r - 4} fill="var(--surface)" />
+    <Ring cx={cx} cy={cy} r={r - 3} fill={fill} color={color} width={5} />
+    <text x={cx} y={cy - 1} textAnchor="middle" fontSize={14} fontWeight={600} fill="var(--text)" style={{ fontVariantNumeric: 'tabular-nums' }}>{value}</text>
+    <text x={cx} y={cy + 13} textAnchor="middle" fontSize={9.5} fontWeight={500} fill="var(--muted)" style={{ fontVariantNumeric: 'tabular-nums' }}>{unit}</text>
+    <text x={cx} y={cy + r + 15} textAnchor="middle" fontSize={11} fontWeight={600} fill="currentColor">{label}</text>
+  </>);
   return onClick ? (
     <g role="button" tabIndex={0} onClick={onClick} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onClick())} className="cursor-pointer outline-none" aria-label={`${label}: ${value} ${unit}. Add a glass`}>
-      <title>Tap to add a glass of water</title>
-      {body}
+      <title>Tap to add a glass of water</title>{body}
     </g>
-  ) : (
-    <g aria-label={`${label}: ${value} ${unit}`}>{body}</g>
-  );
+  ) : (<g aria-label={`${label}: ${value} ${unit}`}>{body}</g>);
 }
 
 export function Thali({ kcal, protein, fiber, water, onWater }: ThaliProps) {
-  const reduce = useReducedMotion();
   const f = pct(kcal.value, kcal.target);
   const over = kcal.target > 0 && kcal.value > kcal.target;
   const left = Math.max(0, kcal.target - kcal.value);
   return (
-    <svg viewBox="0 0 380 312" className="mx-auto block w-full max-w-[460px]" role="img" aria-label={`Thali: ${fmt(kcal.value)} of ${fmt(kcal.target)} kcal, protein ${fmt(protein.value)} of ${fmt(protein.target)} g, fibre ${fmt(fiber.value)} of ${fmt(fiber.target)} g, water ${(water.value / 1000).toFixed(1)} of ${(water.target / 1000).toFixed(1)} litres`}>
-      <defs>
-        <radialGradient id="steel" cx="40%" cy="35%" r="75%">
-          <stop offset="0%" stopColor="#f8fafc" />
-          <stop offset="60%" stopColor="#d5dbe1" />
-          <stop offset="100%" stopColor="#aab3bd" />
-        </radialGradient>
-        <radialGradient id="food" cx="50%" cy="50%" r="60%">
-          <stop offset="0%" stopColor="#ffd98a" />
-          <stop offset="100%" stopColor="#f0a94b" />
-        </radialGradient>
-      </defs>
-      {/* plate */}
-      <circle cx={140} cy={155} r={124} fill="#000" opacity={0.12} transform="translate(0 5)" />
-      <circle cx={140} cy={155} r={124} fill="url(#steel)" stroke={over ? '#f59e0b' : '#9aa3ad'} strokeWidth={over ? 4 : 1.5} />
-      <circle cx={140} cy={155} r={104} fill="#eef1f4" stroke="#c3cad2" strokeWidth={1} />
-      {/* calories: the plate fills clockwise like a clock */}
-      <motion.path
-        d={wedge(140, 155, 100, f)}
-        fill="url(#food)"
-        initial={reduce ? false : { opacity: 0 }}
-        animate={{ opacity: f > 0 ? 0.95 : 0 }}
-        transition={{ duration: 0.4 }}
-      />
-      {/* a few grains of texture */}
-      {f > 0 &&
-        [
-          [118, 121],
-          [160, 113],
-          [176, 157],
-          [104, 177],
-          [150, 193],
-          [126, 145],
-        ].map(([x, y], i) => <ellipse key={i} cx={x} cy={y} rx={3} ry={1.6} fill="#fff" opacity={0.35} transform={`rotate(${i * 37} ${x} ${y})`} />)}
-      <circle cx={140} cy={155} r={50} fill="#fff" opacity={0.9} />
-      <text x={140} y={151} textAnchor="middle" fontSize={22} fontWeight={800} fill="#1f2937">
-        {fmt(kcal.value)}
-      </text>
-      <text x={140} y={168} textAnchor="middle" fontSize={10.5} fontWeight={600} fill="#4b5563">
-        of {fmt(kcal.target)} kcal
-      </text>
-      <text x={140} y={183} textAnchor="middle" fontSize={10} fontWeight={700} fill={over ? '#b45309' : '#15803d'}>
-        {over ? `${fmt(kcal.value - kcal.target)} over` : `${fmt(left)} left`}
-      </text>
-      {/* katoris on the right of the plate */}
-      <Katori id="p" cx={302} cy={46} r={38} fill={pct(protein.value, protein.target)} color="#e0a142" label="Protein" value={fmt(protein.value)} unit={`/ ${fmt(protein.target)} g`} />
-      <Katori id="f" cx={324} cy={152} r={38} fill={pct(fiber.value, fiber.target)} color="#6fbf73" label="Fibre" value={fmt(fiber.value)} unit={`/ ${fmt(fiber.target)} g`} />
-      <Katori id="w" cx={302} cy={258} r={36} fill={pct(water.value, water.target)} color="#5aa9e6" label="Water" value={(water.value / 1000).toFixed(1)} unit={`/ ${(water.target / 1000).toFixed(1)} L`} onClick={onWater} />
+    <svg viewBox="0 0 380 312" className="mx-auto block w-full max-w-[460px]" role="img" aria-label={`Plate: ${fmt(kcal.value)} of ${fmt(kcal.target)} kcal, protein ${fmt(protein.value)} of ${fmt(protein.target)} g, fibre ${fmt(fiber.value)} of ${fmt(fiber.target)} g, water ${(water.value / 1000).toFixed(1)} of ${(water.target / 1000).toFixed(1)} litres`}>
+      {/* calorie plate: sleek 6px amber ring, flat pastel centre */}
+      <circle cx={140} cy={155} r={112} fill="#F59E0B" opacity={0.07} />
+      <Ring cx={140} cy={155} r={116} fill={f} color="#F59E0B" width={6} />
+      <text x={140} y={150} textAnchor="middle" fontSize={30} fontWeight={600} fill="var(--text)" style={{ fontVariantNumeric: 'tabular-nums' }}>{fmt(kcal.value)}</text>
+      <text x={140} y={170} textAnchor="middle" fontSize={11} fontWeight={500} fill="var(--muted)" style={{ fontVariantNumeric: 'tabular-nums' }}>of {fmt(kcal.target)} kcal</text>
+      <text x={140} y={188} textAnchor="middle" fontSize={11} fontWeight={600} fill={over ? '#B45309' : 'var(--muted)'} style={{ fontVariantNumeric: 'tabular-nums' }}>{over ? `${fmt(kcal.value - kcal.target)} over` : `${fmt(left)} left`}</text>
+      <Katori cx={302} cy={46} r={38} fill={pct(protein.value, protein.target)} color="#A855F7" label="Protein" value={fmt(protein.value)} unit={`/ ${fmt(protein.target)} g`} />
+      <Katori cx={324} cy={152} r={38} fill={pct(fiber.value, fiber.target)} color="#4ADE80" label="Fibre" value={fmt(fiber.value)} unit={`/ ${fmt(fiber.target)} g`} />
+      <Katori cx={302} cy={258} r={36} fill={pct(water.value, water.target)} color="#38BDF8" label="Water" value={(water.value / 1000).toFixed(1)} unit={`/ ${(water.target / 1000).toFixed(1)} L`} onClick={onWater} />
     </svg>
   );
 }
@@ -163,7 +103,7 @@ export function WeightTrend({ points, target }: { points: { date: string; kg: nu
       {target && (
         <g>
           <line x1={L} x2={W - R} y1={y(target)} y2={y(target)} stroke="var(--success)" strokeWidth={1.5} strokeDasharray="4 3" />
-          <text x={W - R} y={y(target) - 3} textAnchor="end" fontSize={9} fontWeight={700} fill="var(--success)">
+          <text x={W - R} y={y(target) - 3} textAnchor="end" fontSize={9} fontWeight={600} fill="var(--success)">
             target {target}
           </text>
         </g>

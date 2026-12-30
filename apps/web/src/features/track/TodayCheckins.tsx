@@ -11,6 +11,7 @@ import { qk, useInvalidate, useMe } from '@/hooks/useMe';
 import { atLocalTime, fmtTime, useTimeZone, useToday } from '@/lib/dates';
 import { Button } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { MoodFriend } from './MoodFriend';
 
 export const SLEEP_OPTIONS = [
   { value: 1, emoji: '😴', label: 'Rough' },
@@ -27,7 +28,7 @@ export const MOODS = [
 
 export const checkinKey = (date: string) => ['checkins', date] as const;
 
-function TapRow({ label, options, value, onPick, busy }: { label: string; options: { value: number; emoji: string; label: string }[]; value: number | null; onPick: (v: number | null) => void; busy: boolean }) {
+function TapRow({ label, options, value, onPick, busy, greyUnselected = false }: { label: string; options: { value: number; emoji: string; label: string }[]; value: number | null; onPick: (v: number | null) => void; busy: boolean; greyUnselected?: boolean }) {
   return (
     <div>
       <p className="mb-1.5 text-sm font-semibold">{label}</p>
@@ -47,7 +48,7 @@ function TapRow({ label, options, value, onPick, busy }: { label: string; option
               value === o.value ? 'bg-primary-soft ring-2 ring-primary' : 'bg-surface-2 opacity-80',
             )}
           >
-            <span className="text-2xl" aria-hidden>
+            <span className={cn('text-2xl transition', greyUnselected && value !== null && value !== o.value && 'opacity-50 grayscale')} aria-hidden>
               {o.emoji}
             </span>
             <span className="text-[11px] font-semibold text-muted">{o.label}</span>
@@ -63,7 +64,7 @@ function TapRow({ label, options, value, onPick, busy }: { label: string; option
  * morning = everything; day = mood and medicines (sleep only until it's answered);
  * evening = medicines only (mood is in "How was today?", sleep belongs to the morning).
  */
-export function TodayCheckins({ date, view }: { date: string; view?: 'morning' | 'day' | 'evening' }) {
+export function TodayCheckins({ date, view, hideMood = false }: { date: string; view?: 'morning' | 'day' | 'evening'; hideMood?: boolean }) {
   const tz = useTimeZone();
   const today = useToday();
   const me = useMe();
@@ -108,12 +109,17 @@ export function TodayCheckins({ date, view }: { date: string; view?: 'morning' |
   const lastWater = water.data?.logs[water.data.logs.length - 1];
 
   const showSleep = !view || view === 'morning' || (view === 'day' && !checkin.isLoading && !checkin.data?.sleep);
-  const showMood = view !== 'evening';
+  const showMood = view !== 'evening' && !hideMood;
 
   return (
     <div className="space-y-4">
       {showSleep && <TapRow label="How did you sleep?" options={SLEEP_OPTIONS} value={checkin.data?.sleep ?? null} onPick={(v) => setSleep.mutate(v)} busy={setSleep.isPending} />}
-      {showMood && <TapRow label="How are you feeling?" options={MOODS} value={moodNow} onPick={(v) => setMood.mutate(v)} busy={setMood.isPending} />}
+      {showMood && (
+        <div>
+          <TapRow label="How are you feeling?" options={MOODS} value={moodNow} onPick={(v) => setMood.mutate(v)} busy={setMood.isPending} greyUnselected />
+          {moodNow !== null && <MoodFriend mood={moodNow} compact />}
+        </div>
+      )}
 
       {doses.data && doses.data.length > 0 && (
         <div>

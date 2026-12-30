@@ -1,4 +1,4 @@
-import { BookHeart, CalendarDays, Crown, HeartPulse, LifeBuoy, Settings, ShieldCheck, Sun, Target, Wallet, type LucideIcon } from 'lucide-react';
+import { BookHeart, Bookmark, CalendarDays, Crown, HeartPulse, LifeBuoy, Settings, ShieldCheck, Sun, Target, Wallet, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
   to: string;
@@ -20,6 +20,8 @@ export const UPGRADE_NAV: NavItem = { to: '/upgrade', label: 'Upgrade', icon: Cr
 export const NAV: NavItem[] = [
   { to: '/today', label: 'Today', icon: Sun, short: 'Today' },
   { to: '/plan', label: 'Plan', icon: CalendarDays, short: 'Plan' },
+  // Sidebar + mobile drawer only (no short label = not in the bottom bar).
+  { to: '/saved', label: 'Saved to try', icon: Bookmark },
   // In the sidebar and the mobile menu (not the bottom bar); tasks have a Focus button too.
   { to: '/focus', label: 'Focus zone', icon: Target },
   { to: '/track', label: 'Track', icon: HeartPulse, short: 'Track' },

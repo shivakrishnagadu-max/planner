@@ -8,6 +8,8 @@
   --surface-blur: none;
   --glow: 0 0 0 transparent;
   --color-scheme: light;
+  /* Sidebar count pill: themes without their own pair fall back to their primary tokens. */
+  --nav-badge-bg: var(--primary-soft); --nav-badge-text: var(--primary);
 }
 
 
@@ -20,6 +22,7 @@
   --bg: var(--bg-canvas); --bg-soft: var(--bg-surface); --surface: var(--bg-surface);
   --surface-2: var(--bg-tint); --text: var(--text-primary); --text-muted: #64748b;
   --primary: var(--accent-primary); --primary-soft: var(--bg-tint); --on-primary: #ffffff;
+  --nav-badge-bg: #f3e8ff; --nav-badge-text: #4c1d95;
   --accent: var(--accent-warm); --accent-2: #7c3aed; --accent-3: #c4b5fd;
   --success: #15803d; --warning: #b45309; --danger: #be123c;
   --border: var(--border-hairline); --ring: #7c3aed;
@@ -36,6 +39,7 @@
   --bg: var(--bg-canvas); --bg-soft: var(--bg-surface); --surface: var(--bg-surface);
   --surface-2: #273449; --text: var(--text-primary); --text-muted: #94a3b8;
   --primary: var(--accent-primary); --primary-soft: rgba(168, 85, 247, 0.16); --on-primary: #ffffff;
+  --nav-badge-bg: #2e1065; --nav-badge-text: #c4b5fd;
   --accent: var(--accent-warm); --accent-2: #c4b5fd; --accent-3: #ddd6fe;
   --success: #4ade80; --warning: #fcd34d; --danger: #fb7185;
   --border: var(--border-hairline); --ring: #c084fc;
