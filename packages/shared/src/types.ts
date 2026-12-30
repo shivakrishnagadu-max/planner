@@ -204,8 +204,8 @@ export interface Habit {
   daysOfWeek: number[] | null;
   archived: boolean;
   createdAt: string;
-  /** The daily moment it is attached to: after a routine, or at a time (HH:mm). */
-  cueType: 'routine' | 'time';
+  /** The daily moment it is attached to: after a routine, at a time (HH:mm), or anytime. */
+  cueType: 'routine' | 'time' | 'anytime';
   anchorRoutine: string | null;
   cueTime: string | null;
   /** Where it shows on Today; null = any time. */

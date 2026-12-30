@@ -3,7 +3,8 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Droplets, LogOut, Menu, Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { SavedItem } from '@lp/shared';
 import { useAuth } from '@/lib/auth';
 import { useMe, useInvalidate } from '@/hooks/useMe';
 import { useUi } from '@/lib/store';
@@ -15,9 +16,10 @@ import { GlobalSearch } from './GlobalSearch';
 import { NotificationsBell } from './Notifications';
 import { VuneParty } from '@/features/atomic/Vune';
 import { AssistantPanel } from '@/features/assistant/AssistantPanel';
+import { VuneCelebration } from '@/components/VuneCelebration';
 import { ErrorBoundary } from './ErrorBoundary';
 import { FocusPill, FocusProvider } from '@/features/focus/FocusProvider';
-import { LEGAL_VERSION } from '@lp/shared';
+import { LEGAL_VERSION, isAcceptedLegalVersion } from '@lp/shared';
 import { LegalAcceptanceGate, recordPendingConsents } from '@/features/auth/LegalAgreement';
 
 function Logo() {
@@ -44,6 +46,9 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function NavLinks({ label: navLabel, items, onNavigate }: { label: string; items: NavItem[]; onNavigate?: () => void }) {
+  // Untried count for the Saved to try pill; shares the ['saved'] cache with the page.
+  const saved = useQuery({ queryKey: ['saved'], queryFn: () => api.get<SavedItem[]>('/saved'), enabled: items.some((i) => i.to === '/saved') });
+  const untried = (saved.data ?? []).filter((i) => i.status === 'to_try').length;
   return (
     <nav aria-label={navLabel} className="flex flex-col gap-1">
       {items.map(({ to, label, icon: Icon }) => (
@@ -62,8 +67,17 @@ function NavLinks({ label: navLabel, items, onNavigate }: { label: string; items
           {({ isActive }) => (
             <>
               {isActive && <motion.span layoutId="nav-active" className="absolute inset-0 rounded-xl bg-primary shadow-md" transition={{ type: 'spring', damping: 30, stiffness: 400 }} />}
-              <Icon className="relative h-[18px] w-[18px]" aria-hidden />
+              <Icon className="relative h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden />
               <span className="relative">{label}</span>
+              {to === '/saved' && untried > 0 && (
+                <span
+                  aria-label={`${untried} to try`}
+                  className="relative ml-auto rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums"
+                  style={{ background: 'var(--nav-badge-bg)', color: 'var(--nav-badge-text)' }}
+                >
+                  {untried}
+                </span>
+              )}
             </>
           )}
         </NavLink>
@@ -162,7 +176,7 @@ export function AppShell() {
   useEffect(() => {
     const p = me.data?.profile;
     // The API refuses changes until the Terms are accepted, and this is only tried once.
-    if (!p || p.legalTermsVersion !== LEGAL_VERSION) return;
+    if (!p || !isAcceptedLegalVersion(p.legalTermsVersion)) return;
     const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
     let asked = false;
     try {
@@ -182,14 +196,18 @@ export function AppShell() {
 
   // Sign-up optional consents chosen before redirect: record once signed in + legal accepted.
   useEffect(() => {
-    if (me.data && me.data.profile.legalTermsVersion === LEGAL_VERSION) {
+    if (me.data && isAcceptedLegalVersion(me.data.profile.legalTermsVersion)) {
+      // Silently upgrade a prior accepted version (consent choices unchanged).
+      if (me.data.profile.legalTermsVersion !== LEGAL_VERSION) {
+        api.post('/me/legal-acceptance', { version: LEGAL_VERSION }).catch(() => undefined);
+      }
       recordPendingConsents()
         .then(() => qc.invalidateQueries({ queryKey: ['me'] }))
         .catch(() => undefined);
     }
   }, [me.data, qc]);
 
-  if (me.data && me.data.profile.legalTermsVersion !== LEGAL_VERSION) {
+  if (me.data && !isAcceptedLegalVersion(me.data.profile.legalTermsVersion)) {
     return <LegalAcceptanceGate />;
   }
 
@@ -297,6 +315,7 @@ export function AppShell() {
       <FocusPill />
       <GlobalSearch />
       <AssistantPanel />
+      <VuneCelebration />
       <VuneParty />
     </div>
     </FocusProvider>

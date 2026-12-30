@@ -36,8 +36,16 @@ export function parseSteps(text: string): string[] {
 }
 
 /** Add steps one after another, so they keep the order they were written in. */
-async function addSteps(goalId: string, steps: string[]) {
-  for (const title of steps) await api.post(`/goals/${goalId}/milestones`, { title });
+async function addSteps(goalId: string, steps: string[], toTasks = false) {
+  for (const title of steps) {
+    const g = await api.post<Goal>(`/goals/${goalId}/milestones`, { title });
+    if (toTasks) {
+      // The step just added is last (milestones come back in position order). Planning it as a
+      // someday task is idempotent server-side: one pending task per step, linked to the goal.
+      const step = g.milestones[g.milestones.length - 1];
+      if (step) await api.post(`/milestones/${step.id}/task`, { when: 'someday' });
+    }
+  }
 }
 
 function AddSteps({ goalId, first, onAdded }: { goalId: string; first: boolean; onAdded: () => void }) {
@@ -287,6 +295,7 @@ function GoalDialog({ open, goal, onClose }: { open: boolean; goal: Goal | null;
   const [why, setWhy] = useState('');
   const [steps, setSteps] = useState('');
   const [note, setNote] = useState('');
+  const [stepsToTasks, setStepsToTasks] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -296,6 +305,7 @@ function GoalDialog({ open, goal, onClose }: { open: boolean; goal: Goal | null;
     setWhy(goal?.description ?? '');
     setSteps('');
     setNote(goal?.futureNote ?? '');
+    setStepsToTasks(false);
     setError(null);
     setConfirmDelete(false);
   }, [open, goal]);
@@ -311,9 +321,16 @@ function GoalDialog({ open, goal, onClose }: { open: boolean; goal: Goal | null;
         futureNote: note.trim() || null,
       };
       const g = goal ? await api.put<Goal>(`/goals/${goal.id}`, body) : await api.post<Goal>('/goals', body);
-      await addSteps(g.id, parseSteps(steps));
-      invalidate(qk.goals);
-      toast.success(goal ? 'Goal updated' : 'Goal added');
+      const newSteps = parseSteps(steps);
+      await addSteps(g.id, newSteps, stepsToTasks);
+      invalidate(qk.goals, ['tasks']);
+      toast.success(
+        stepsToTasks && newSteps.length
+          ? `${goal ? 'Goal updated' : 'Goal added'} · ${newSteps.length} step${newSteps.length === 1 ? '' : 's'} added to tasks`
+          : goal
+            ? 'Goal updated'
+            : 'Goal added',
+      );
       onClose();
     } catch (e) {
       setError(e);
@@ -381,6 +398,22 @@ function GoalDialog({ open, goal, onClose }: { open: boolean; goal: Goal | null;
             <Textarea id={id} rows={4} maxLength={4000} placeholder={'Buy running shoes\nWalk 2 km three times\nRun 1 km without stopping'} value={steps} onChange={(e) => setSteps(e.target.value)} />
           )}
         </Field>
+        <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-surface-2 px-3 py-2.5 text-sm">
+          <input
+            type="checkbox"
+            checked={stepsToTasks}
+            onChange={(e) => setStepsToTasks(e.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--primary)]"
+          />
+          <span>
+            Add {goal ? 'these new small steps' : 'all small steps'} to tasks
+            <span className="block text-xs text-muted">Each step becomes a task for someday (no date), linked to this goal. You can move them to a day anytime.</span>
+          </span>
+        </label>
+        <p className="text-xs leading-relaxed text-muted">
+          Small steps + a note from future you — inspired by <em>Atomic Habits</em> by James Clear (tiny steps, identity-based goals) and future-self
+          letter research: make the next step easy, and hear from the you who already did it.
+        </p>
         <ErrorNote error={error} />
         <button type="submit" hidden />
       </form>

@@ -133,3 +133,12 @@
 .bounce-halo { border-color: #F59E0B !important; animation: bounce-halo 1.5s ease-out infinite; }
 @keyframes bounce-halo { from { box-shadow: 0 0 0 0 rgb(245 158 11 / 0.55); } to { box-shadow: 0 0 0 9px rgb(245 158 11 / 0); } }
 @media (prefers-reduced-motion: reduce) { .bounce-halo { animation: none; box-shadow: 0 0 0 4px rgb(245 158 11 / 0.35); } }
+
+/* Vune clapping celebration on task/habit completion. */
+.vune-celebrate { animation: vune-pop 1.4s ease-out forwards; }
+.vune-clap { animation: vune-clap 0.28s ease-in-out 4 alternate; transform-origin: 50% 85%; }
+.vune-sparkles { animation: vune-sparkles 0.7s ease-out 2 alternate; }
+@keyframes vune-pop { 0% { opacity: 0; transform: translateY(16px) scale(0.85); } 15% { opacity: 1; transform: translateY(0) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px) scale(0.97); } }
+@keyframes vune-clap { from { transform: rotate(-5deg) translateY(0) scale(1); } to { transform: rotate(5deg) translateY(-7px) scale(1.06); } }
+@keyframes vune-sparkles { from { opacity: 0.25; transform: translateY(3px); } to { opacity: 1; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .vune-celebrate, .vune-clap, .vune-sparkles { animation: none; } }

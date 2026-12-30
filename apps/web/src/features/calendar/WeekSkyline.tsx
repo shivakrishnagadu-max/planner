@@ -3,10 +3,10 @@
  * booked that day (overlapping events count once); each lit window is one timed event in its
  * category colour, and all-day events fly as a flag on the roof. Tap a building to open that day.
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Building2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Building2, ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import { api, qs } from '@/lib/api';
 import { qk } from '@/hooks/useMe';
 import { fmtDate } from '@/lib/dates';
@@ -82,21 +82,39 @@ export function WeekSkyline({ focus, today, tz, onOpenDay, onShift }: { focus: s
     if (freest && freest.date !== busiest?.date) story += ` · Most room: ${dayName(freest.date)}${freest.minutes === 0 ? ', totally free' : ''}`;
   }
 
+  const eventCount = days.reduce((n, d) => n + d.timed.length + d.allDay.length, 0);
+  const [manual, setManual] = useState<boolean | null>(null);
+  useEffect(() => setManual(null), [from]);
+  const expanded = manual ?? (events.isLoading || eventCount >= 2);
+  const summary = eventCount === 0
+    ? 'A wide-open week — nothing booked yet'
+    : eventCount === 1
+      ? 'A wide-open week — just 1 thing booked'
+      : story;
+
   return (
     <section
       className="relative mb-4 overflow-hidden rounded-3xl border border-border shadow-sm"
       style={{ background: `linear-gradient(180deg, ${soft('var(--primary)', 22)}, ${soft('var(--accent)', 10)} 70%, var(--surface))` }}
       aria-label="Week skyline"
     >
-      <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
+      <div className={cn('flex flex-wrap items-center gap-2 px-4 pt-3', !expanded && 'pb-3')}>
         <Building2 className="h-4 w-4 text-primary" />
         <h3 className="font-display text-sm font-bold">
           Week of {fmtDate(from, { day: 'numeric', month: 'short' })}
         </h3>
         <span className="flex-1 sm:hidden" />
         <p className="order-last min-w-0 basis-full text-xs text-muted sm:order-none sm:flex-1 sm:basis-0 sm:truncate" aria-live="polite">
-          {story}
+          {expanded ? story : summary}
         </p>
+        <button
+          onClick={() => setManual(!expanded)}
+          aria-expanded={expanded}
+          className="flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-primary transition-all duration-150 ease-out hover:bg-surface-2 active:scale-[0.98]"
+        >
+          {expanded ? 'Hide skyline' : 'Show skyline'}
+          {expanded ? <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.75} /> : <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.75} />}
+        </button>
         <div className="flex gap-1">
           <button onClick={() => onShift(-7)} aria-label="Previous week" className="grid h-7 w-7 cursor-pointer place-items-center rounded-lg hover:bg-surface-2">
             <ChevronLeft className="h-4 w-4" />
@@ -106,6 +124,7 @@ export function WeekSkyline({ focus, today, tz, onOpenDay, onShift }: { focus: s
           </button>
         </div>
       </div>
+      {expanded && (<>
       <svg viewBox={`0 16 ${W} ${GROUND - 10}`} className="block w-full" role="group" aria-label={`Week of ${fmtDate(from)}`}>
         {/* a few stars */}
         {[40, 150, 260, 390, 470, 610, 690].map((x, i) => (
@@ -229,6 +248,7 @@ export function WeekSkyline({ focus, today, tz, onOpenDay, onShift }: { focus: s
           </div>
         ))}
       </div>
+      </>)}
     </section>
   );
 }

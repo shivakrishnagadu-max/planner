@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -35,10 +35,12 @@ import { EmojiPicker } from './EmojiPicker';
 import {
   FREQUENCIES,
   PAYMENT_METHODS,
+  STARTER_TAGS,
   TAG_COLORS,
   methodLabel,
   mk,
   monthLabel,
+  tagIcon,
   useBills,
   useBudgets,
   useCurrency,
@@ -182,11 +184,8 @@ function Overview({ month, onPay, onAddBill, onBudget, onOpenTag }: { month: str
                         onClick={() => onOpenTag(t.tagId)}
                         className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs transition hover:border-primary"
                       >
-                        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: t.color }} aria-hidden />
-                        <span className="font-medium">
-                          {t.emoji ? `${t.emoji} ` : ''}
-                          {t.name}
-                        </span>
+                        {(() => { const Icon = tagIcon(t.name, t.emoji); return <Icon size={14} strokeWidth={1.75} style={{ color: t.color }} aria-hidden />; })()}
+                        <span className="font-medium">{t.name}</span>
                         <span className="font-bold">{money(t.total, true)}</span>
                         {pct !== null && <span className={cn(pct > 1 ? 'font-semibold text-danger' : 'text-muted')}>{pct > 1 ? 'over' : `of ${money(t.budget!, true)}`}</span>}
                       </button>
@@ -691,6 +690,49 @@ function BudgetBar({ spent, limit, color }: { spent: number; limit: number; colo
   );
 }
 
+
+/** One-tap suggested tags: tap a chip and the tag is created straight away. */
+function SuggestedTags({ existing }: { existing: ExpenseTag[] }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState<string | null>(null);
+  const have = new Set(existing.map((t) => t.name.trim().toLowerCase()));
+  const suggestions = STARTER_TAGS.filter((t) => !have.has(t.name.toLowerCase()));
+  if (!suggestions.length) return null;
+  const add = async (t: (typeof STARTER_TAGS)[number]) => {
+    setBusy(t.name);
+    try {
+      const created = await api.post<ExpenseTag>('/money/tags', { name: t.name, color: t.color, emoji: t.emoji });
+      qc.setQueryData<ExpenseTag[]>(mk.tags, (old) => [...(old ?? []), created]);
+      qc.invalidateQueries({ queryKey: mk.tags });
+      toast.success(`Added “${created.name}”`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not add that tag');
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <div className="mb-3">
+      <p className="mb-1.5 text-xs font-semibold text-muted">Suggested tags — tap to add</p>
+      <div className="flex flex-wrap gap-1.5">
+        {suggestions.map((t) => (
+          <button
+            key={t.name}
+            type="button"
+            disabled={busy !== null}
+            onClick={() => void add(t)}
+            aria-label={`Add suggested tag ${t.name}`}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition active:scale-[0.98] disabled:opacity-50"
+            style={{ borderColor: `${t.color}88`, color: 'var(--text)' }}
+          >
+            <span aria-hidden>{t.emoji}</span> {t.name} <Plus className="h-3 w-3 text-muted" />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Tags and their budgets in one place: tap a tag to edit it, set a monthly budget on any of them. */
 function TagsTab({ month, onBudget }: { month: string; onBudget: (tagId: string | null) => void }) {
   const tags = useTags();
@@ -737,6 +779,7 @@ function TagsTab({ month, onBudget }: { month: string; onBudget: (tagId: string 
             )
           }
         />
+        <SuggestedTags existing={list} />
         {adding && (
           <div className="mb-3">
             <NewTagForm
@@ -815,7 +858,7 @@ export default function MoneyPage() {
   }, [params, setParams]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 tabular-nums">
       <PageHeader
         title="Money"
         icon={<Wallet className="h-6 w-6" />}

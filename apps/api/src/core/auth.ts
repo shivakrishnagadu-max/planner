@@ -8,7 +8,7 @@ import { createRemoteJWKSet, decodeJwt, jwtVerify, SignJWT, type JWTPayload } fr
 import { config } from './config';
 import { withSystem } from './db';
 import { forbidden, unauthorized } from './errors';
-import { LEGAL_VERSION } from '@lp/shared';
+import { isAcceptedLegalVersion } from '@lp/shared';
 import { isDeletedAccount } from './privacy';
 
 export interface AuthUser {
@@ -74,7 +74,7 @@ const CACHE_MS = 60_000;
  * the cache expired. Re-reading from the DB resolves it immediately.
  */
 export const cacheUsable = (hit: { user: AuthUser; at: number } | undefined, now = Date.now()) =>
-  !!hit && now - hit.at < CACHE_MS && hit.user.legalTermsVersion === LEGAL_VERSION;
+  !!hit && now - hit.at < CACHE_MS && isAcceptedLegalVersion(hit.user.legalTermsVersion);
 export const invalidateUserCache = (externalId?: string) => (externalId ? cache.delete(externalId) : cache.clear());
 
 export async function authenticate(authorization: string | null): Promise<AuthUser> {
