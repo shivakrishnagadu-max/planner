@@ -39,14 +39,17 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    /* Clip horizontal overflow on html, not body: body overflow propagates to
+       the viewport and iOS Safari then lets position:fixed bars (mobile bottom
+       nav, assistant button) drift with momentum scroll instead of pinning. */
+    overflow-x: clip;
   }
   body {
     @apply bg-bg text-text font-sans antialiased;
-    overflow-x: clip;
     overflow-wrap: break-word;
     min-height: 100dvh;
     background-image: var(--page-bg);
-    background-attachment: fixed;
+    /* No background-attachment: fixed — iOS repaints it every scroll frame and fixed bars trail behind. */
     transition:
       background-color 0.25s ease,
       color 0.2s ease;
@@ -95,6 +98,13 @@
     scrollbar-width: thin;
     scrollbar-color: var(--border) transparent;
   }
+  /* Own compositing layer so iOS keeps fixed bars pinned during momentum scroll. */
+  .fixed-bar {
+    transform: translateZ(0);
+    -webkit-transform: translateZ(0);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
   .hero-gradient {
     background: var(--hero);
   }
@@ -133,3 +143,12 @@
 .bounce-halo { border-color: #F59E0B !important; animation: bounce-halo 1.5s ease-out infinite; }
 @keyframes bounce-halo { from { box-shadow: 0 0 0 0 rgb(245 158 11 / 0.55); } to { box-shadow: 0 0 0 9px rgb(245 158 11 / 0); } }
 @media (prefers-reduced-motion: reduce) { .bounce-halo { animation: none; box-shadow: 0 0 0 4px rgb(245 158 11 / 0.35); } }
+
+/* Backdrop blur on every card is the main scroll-repaint cost on phones and
+   makes fixed bars lag on iOS; translucent surfaces keep the glass look. */
+@media (pointer: coarse) {
+  .card {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

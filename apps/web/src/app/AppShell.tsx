@@ -249,7 +249,7 @@ export function AppShell() {
       </AnimatePresence>
 
       {/* Top bar */}
-      <header className="no-print sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-bg/75 px-4 py-3 backdrop-blur-xl sm:px-6">
+      <header className="no-print sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-bg/95 px-4 py-3 sm:px-6">
         <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setDrawer(true)} aria-label="Open menu">
           <Menu className="h-5 w-5" />
         </Button>
@@ -284,7 +284,7 @@ export function AppShell() {
       </main>
 
       {/* Mobile bottom navigation */}
-      <nav aria-label="Primary" className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-border bg-bg/90 px-2 pb-[max(env(safe-area-inset-bottom),6px)] pt-1.5 backdrop-blur-xl lg:hidden">
+      <nav aria-label="Primary" className="fixed-bar no-print fixed inset-x-0 bottom-0 z-30 border-t border-border bg-bg/95 px-2 pb-[max(env(safe-area-inset-bottom),6px)] pt-1.5 lg:hidden">
         <div className="mx-auto flex max-w-md items-center justify-around">
           {NAV.filter((n) => n.short).map(({ to, short, icon: Icon }) => (
             <NavLink key={to} to={to} end={to === '/today'} className={({ isActive }) => cn('flex w-16 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold', isActive ? 'bg-primary-soft text-primary' : 'text-muted')}>
@@ -300,7 +300,7 @@ export function AppShell() {
         whileHover={{ scale: 1.06 }}
         whileTap={{ scale: 0.94 }}
         onClick={() => setAssistantOpen(true)}
-        className="no-print hero-gradient fixed bottom-24 right-4 z-40 grid h-16 w-16 cursor-pointer place-items-center rounded-full text-white shadow-xl ring-4 ring-bg lg:bottom-8 lg:right-8"
+        className="no-print hero-gradient fixed bottom-24 right-4 z-40 grid h-16 w-16 cursor-pointer place-items-center rounded-full text-white shadow-xl ring-4 ring-bg [will-change:transform] lg:bottom-8 lg:right-8"
         aria-label="Open AI assistant"
       >
         <motion.span className="absolute inset-0 rounded-full hero-gradient" animate={{ scale: [1, 1.25, 1], opacity: [0.5, 0, 0.5] }} transition={{ duration: 2.6, repeat: Infinity }} />
