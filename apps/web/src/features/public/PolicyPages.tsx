@@ -16,14 +16,16 @@ function PolicyPage({
   title,
   intro,
   children,
+  wide = false,
 }: {
   title: string;
   intro: string;
   children: ReactNode;
+  wide?: boolean;
 }) {
   return (
     <PublicShell>
-      <article className="mx-auto max-w-4xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+      <article className={`mx-auto px-4 py-12 sm:px-6 sm:py-16 lg:px-8 ${wide ? "max-w-7xl" : "max-w-4xl"}`}>
         <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#2a67b8]">
           Dayvune
         </p>
@@ -72,6 +74,7 @@ function ContactEmail() {
 export function PricingPage() {
   return (
     <PolicyPage
+      wide
       title="Pricing"
       intro="Dayvune is a digital service. Start free, choose Founding or Base for daily WhatsApp reminders when they launch, or AI Premium for AI and extra features."
     >

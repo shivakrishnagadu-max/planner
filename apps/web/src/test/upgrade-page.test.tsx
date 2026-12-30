@@ -34,8 +34,9 @@ describe('Upgrade tab', () => {
     );
     expect(screen.getByRole('heading', { name: 'Upgrade' })).toBeInTheDocument();
     expect(await screen.findByText(/Founding — ₹99\/year/)).toBeInTheDocument();
+    expect(screen.getByText(/Base — ₹299\/year/)).toBeInTheDocument();
     expect(screen.getByText(/AI Premium — ₹499\/year/)).toBeInTheDocument();
     expect(screen.getByText(/Current plan: Free/)).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Upgrade' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Upgrade' })).toHaveLength(3);
   });
 });

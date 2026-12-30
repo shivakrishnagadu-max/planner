@@ -175,7 +175,7 @@ export function BillingCard() {
       plan: 'base',
       label: `Base — ${rupees(BILLING_PLANS.base.amountPaise)}/year`,
       hint: 'Full planner · daily WhatsApp reminder included',
-      show: !me?.foundingAvailable,
+      show: true, // Base ₹299 stays visible even while Founding is available
     },
     {
       plan: 'ai_premium',
@@ -214,7 +214,7 @@ export function BillingCard() {
             {options
               .filter((o) => o.show)
               .map((o) => (
-                <div key={o.plan} className="rounded-xl border border-border px-3 py-3">
+                <div key={o.plan} className="min-w-0 rounded-xl border border-border px-3 py-3">
                   <p className="text-sm font-semibold">{o.label}</p>
                   <p className="mt-1 text-xs text-muted">{o.hint}</p>
                   <Button

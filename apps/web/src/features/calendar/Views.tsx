@@ -135,14 +135,14 @@ export function MonthView({
           {drag.over && drag.over !== drag.from && <span className="opacity-90"> → {fmtDate(drag.over, { day: 'numeric', month: 'short' })}</span>}
         </div>
       )}
-      <div className="grid grid-cols-7 border-b border-border bg-surface-2 text-center text-xs font-semibold text-muted">
+      <div className="grid grid-cols-[repeat(7,minmax(0,1fr))] border-b border-border bg-surface-2 text-center text-xs font-semibold text-muted">
         {WEEKDAYS.map((d) => (
-          <div key={d} className="py-2">
+          <div key={d} className="min-w-0 truncate px-0.5 py-2">
             {d}
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-7">
+      <div className="grid grid-cols-[repeat(7,minmax(0,1fr))]">
         {days.map((d) => {
           const items = byDate.get(d) ?? [];
           const photos = items.flatMap((o) => o.photos).filter((p, i, a) => a.findIndex((x) => x.id === p.id) === i);
@@ -159,7 +159,7 @@ export function MonthView({
               aria-label={`${fmtDate(d)}, ${items.length} events`}
               aria-pressed={d === focus}
               className={cn(
-                'relative min-h-16 cursor-pointer select-none border-b border-r border-border p-1 transition hover:bg-surface-2 sm:min-h-28 sm:p-1.5',
+                'relative min-w-0 min-h-16 cursor-pointer select-none border-b border-r border-border p-1 transition hover:bg-surface-2 sm:min-h-28 sm:p-1.5',
                 !inMonth && 'opacity-45',
                 d === focus && 'bg-primary-soft ring-2 ring-inset ring-primary',
                 drag && drag.over === d && drag.over !== drag.from && 'bg-primary-soft outline-2 -outline-offset-4 outline-dashed outline-primary',

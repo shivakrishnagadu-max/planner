@@ -178,7 +178,7 @@ export default function CalendarPage() {
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
-        <h2 className={cn('min-w-0 flex-1 truncate text-lg font-bold sm:text-xl')} aria-live="polite">
+        <h2 className={cn('min-w-0 flex-1 basis-40 truncate text-lg font-bold sm:basis-auto sm:text-xl')} aria-live="polite">
           {title}
         </h2>
         <Tabs<View>
@@ -194,11 +194,11 @@ export default function CalendarPage() {
       </div>
 
       <div className="mb-4 flex flex-wrap gap-2">
-        <div className="relative min-w-0 flex-1 sm:max-w-xs">
+        <div className="relative min-w-0 flex-1 basis-44 sm:max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search events…" className="pl-9" aria-label="Search events" />
         </div>
-        <Select value={category} onChange={(e) => setCategory(e.target.value)} className="w-auto" aria-label="Filter by category">
+        <Select value={category} onChange={(e) => setCategory(e.target.value)} className="w-auto max-w-full shrink-0" aria-label="Filter by category">
           <option value="">All categories</option>
           {CATEGORIES.map((c) => (
             <option key={c} value={c}>

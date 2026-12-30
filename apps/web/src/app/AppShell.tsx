@@ -96,7 +96,7 @@ function QuickAdd() {
     }
   };
   return (
-    <div className="relative">
+    <div className="relative shrink-0">
       <Button size="md" variant="gradient" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu">
         <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Quick add</span>
       </Button>
@@ -107,7 +107,7 @@ function QuickAdd() {
             initial={{ opacity: 0, y: -6, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6 }}
-            className="card absolute right-0 z-40 mt-2 w-48 p-1.5"
+            className="card absolute right-0 z-40 mt-2 w-48 max-w-[calc(100vw-2rem)] p-1.5"
             onMouseLeave={() => setOpen(false)}
           >
             {trackWater && (
@@ -136,7 +136,7 @@ function QuickAdd() {
 }
 
 export function AppShell() {
-  const { signOut, name } = useAuth();
+  const { signOut, name, signedIn } = useAuth();
   const me = useMe();
   const location = useLocation();
   const [drawer, setDrawer] = useState(false);
@@ -188,6 +188,19 @@ export function AppShell() {
         .catch(() => undefined);
     }
   }, [me.data, qc]);
+
+  // Don't flash the homepage while /me loads: a new account then gets the
+  // Terms gate seconds later, which reads as a laggy popup.
+  if (signedIn && me.isPending) {
+    return (
+      <div className="grid min-h-dvh place-items-center p-4" role="status" aria-label="Loading your account">
+        <div className="text-center">
+          <Spinner className="mx-auto h-8 w-8" />
+          <p className="mt-3 text-sm font-semibold text-muted">Setting up your account…</p>
+        </div>
+      </div>
+    );
+  }
 
   if (me.data && me.data.profile.legalTermsVersion !== LEGAL_VERSION) {
     return <LegalAcceptanceGate />;
@@ -248,7 +261,7 @@ export function AppShell() {
           <span className="truncate">Search everything…</span>
           <kbd className="ml-auto hidden rounded-md border border-border px-1.5 text-[10px] sm:inline">Ctrl K</kbd>
         </button>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           <NotificationsBell />
           <QuickAdd />
         </div>

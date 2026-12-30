@@ -28,7 +28,7 @@ function SnoozeMenu({ onSnooze }: { onSnooze: (minutes: number, label: string) =
       </Button>
       <AnimatePresence>
         {open && (
-          <motion.div role="menu" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="card absolute left-0 z-20 mt-1 w-40 p-1" onMouseLeave={() => setOpen(false)}>
+          <motion.div role="menu" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="card absolute left-0 z-20 mt-1 w-40 max-w-[calc(100vw-2rem)] p-1" onMouseLeave={() => setOpen(false)}>
             {options.map((o) => (
               <button
                 key={o.label}
