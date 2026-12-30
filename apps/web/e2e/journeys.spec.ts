@@ -129,7 +129,9 @@ test('theme change persists across sessions', async ({ page, context }) => {
   await page.getByRole('button', { name: 'Show themes' }).click();
   await page.getByRole('button', { name: /Cars/ }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'cars');
-  await page.evaluate(() => localStorage.clear());
+  // Drop only the cached theme; auth tokens also live in localStorage now,
+  // and clearing them would log us out instead of proving the server theme.
+  await page.evaluate(() => localStorage.removeItem('lp-theme'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'cars');
   await context.clearCookies();
