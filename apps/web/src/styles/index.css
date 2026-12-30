@@ -80,7 +80,7 @@
 @layer components {
   .card {
     @apply min-w-0 max-w-full rounded-[var(--radius)] border border-border bg-surface;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     box-shadow: var(--shadow);
     backdrop-filter: var(--surface-blur);
     -webkit-backdrop-filter: var(--surface-blur);

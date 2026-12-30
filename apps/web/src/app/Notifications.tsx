@@ -128,14 +128,14 @@ export function NotificationsBell() {
   };
 
   return (
-    <div className="relative" ref={rootRef}>
+    <div className="relative shrink-0" ref={rootRef}>
       <Button variant="outline" size="icon" onClick={() => setOpen((o) => !o)} aria-label={`Notifications${unread.length ? ` (${unread.length} unread)` : ''}`} aria-expanded={open}>
         <Bell className="h-5 w-5" />
         {unread.length > 0 && <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">{unread.length}</span>}
       </Button>
       <AnimatePresence>
         {open && (
-          <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="card absolute right-0 z-40 mt-2 w-[min(92vw,360px)] p-2">
+          <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="card fixed inset-x-4 top-16 z-40 w-auto max-w-none p-2 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[min(92vw,360px)] sm:max-w-[calc(100vw-2rem)]">
             <div className="flex items-center gap-3 px-2 py-1">
               <p className="flex-1 text-sm font-bold">Notifications</p>
               {unread.length > 0 && (

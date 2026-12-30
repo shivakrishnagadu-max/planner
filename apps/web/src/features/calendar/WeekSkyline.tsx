@@ -219,9 +219,9 @@ export function WeekSkyline({ focus, today, tz, onOpenDay, onShift }: { focus: s
         })}
       </svg>
       {/* Day labels as text (not SVG), so they stay readable on a phone. */}
-      <div aria-hidden className="grid grid-cols-7 pb-2.5 pt-1 text-center" style={{ background: soft('var(--text)', 6) }}>
+      <div aria-hidden className="grid grid-cols-[repeat(7,minmax(0,1fr))] pb-2.5 pt-1 text-center" style={{ background: soft('var(--text)', 6) }}>
         {days.map((d) => (
-          <div key={d.date} onClick={() => onOpenDay(d.date)} className={cn('cursor-pointer leading-tight', d.date < today && 'opacity-55')}>
+          <div key={d.date} onClick={() => onOpenDay(d.date)} className={cn('min-w-0 cursor-pointer px-0.5 leading-tight', d.date < today && 'opacity-55')}>
             <span className={cn('block text-[11px] font-semibold sm:text-xs', d.date === today ? 'text-primary' : 'text-text')}>
               {fmtDate(d.date, { weekday: 'short' })} {Number(d.date.slice(8))}
             </span>
