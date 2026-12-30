@@ -26,7 +26,7 @@ export default function JournalLayout() {
               className={({ isActive }) =>
                 cn(
                   'whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold transition',
-                  isActive || (t.match && pathname.startsWith(t.match)) ? 'bg-primary text-on-primary underline decoration-2 underline-offset-4 shadow' : 'text-muted hover:text-text',
+                  isActive || (t.match && pathname.startsWith(t.match)) ? 'bg-primary text-on-primary shadow' : 'text-muted hover:text-text',
                 )
               }
             >

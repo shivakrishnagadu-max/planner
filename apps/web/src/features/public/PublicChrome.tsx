@@ -52,7 +52,7 @@ export function PublicNav() {
           <a className={navLinkClass} href="/#how-it-works">
             How it works
           </a>
-          <NavLink className={({ isActive }) => cn(navLinkClass, isActive && "bg-white underline decoration-2 underline-offset-4")} to="/pricing">
+          <NavLink className={({ isActive }) => cn(navLinkClass, isActive && "bg-white")} to="/pricing">
             Pricing
           </NavLink>
           <a className={navLinkClass} href="/#faq">
@@ -133,7 +133,7 @@ export function PublicFooter() {
               className={({ isActive }) =>
                 cn(
                   "text-sm font-semibold text-[#e0f2fe] hover:text-white",
-                  isActive && "text-amber-300 underline decoration-2 underline-offset-4",
+                  isActive && "text-amber-300",
                 )
               }
             >
