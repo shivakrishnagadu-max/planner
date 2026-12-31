@@ -12,6 +12,7 @@ interface AuthState {
   ready: boolean;
   signedIn: boolean;
   name: string | null;
+  authError: string | null;
   mode: 'dev' | 'entra';
   signIn: (dev?: { email: string; name: string }, returnTo?: string) => Promise<void>;
   signUp?: (returnTo?: string) => Promise<void>;
@@ -51,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<AccountInfo | null>(null);
   const [devToken, setDevToken] = useState<string | null>(() => localStorage.getItem(DEV_KEY));
   const [devName, setDevName] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   const clear = useCallback(() => {
     try {
@@ -87,7 +89,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (acc) client.setActiveAccount(acc);
         setAccount(acc);
       })
-      .catch((e) => console.error('Sign-in failed', e))
+      .catch((e) => {
+        console.error('Sign-in failed', e);
+        const err = e as { errorCode?: string; errorMessage?: string; message?: string };
+        const detail = [err.errorCode, err.errorMessage ?? err.message].filter(Boolean).join(': ');
+        setAuthError(detail ? `Sign-in did not complete. ${detail}` : 'Sign-in did not complete. Please try email sign-in or Forgot password.');
+      })
       .finally(() => setReady(true));
   }, [mode, devToken, clear]);
 
@@ -125,6 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       mode,
       signedIn: mode === 'dev' ? Boolean(devToken) : Boolean(account),
       name: mode === 'dev' ? devName : (account?.name ?? null),
+      authError,
       async signIn(dev, returnTo) {
         try {
           if (returnTo?.startsWith('/') && !returnTo.startsWith('//') && returnTo !== '/login') sessionStorage.setItem('lp-post-login', returnTo);
@@ -181,7 +189,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // External ID user flows include self-service password reset on the sign-in page.
       resetPassword: mode === 'entra' ? async () => getMsal().loginRedirect({ ...RESTART, scopes: ['openid'], prompt: 'login' }) : undefined,
     }),
-    [ready, mode, devToken, account, devName, clear],
+    [ready, mode, devToken, account, devName, authError, clear],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
