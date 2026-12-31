@@ -92,6 +92,26 @@
       "rewrite": "/shipping.html"
     },
     {
+      "route": "/daily-planner-app",
+      "rewrite": "/daily-planner-app.html"
+    },
+    {
+      "route": "/habit-tracker-app",
+      "rewrite": "/habit-tracker-app.html"
+    },
+    {
+      "route": "/journal-app",
+      "rewrite": "/journal-app.html"
+    },
+    {
+      "route": "/expense-tracker-app",
+      "rewrite": "/expense-tracker-app.html"
+    },
+    {
+      "route": "/ai-day-planner",
+      "rewrite": "/ai-day-planner.html"
+    },
+    {
       "route": "/login",
       "rewrite": "/login.html"
     },

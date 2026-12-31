@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PRICING_FAQ } from './src/features/public/pricingFaq';
+import { KEYWORD_PAGES } from './src/features/public/keywordPages';
 
 /**
  * Build-time prerender for public marketing routes.
@@ -104,7 +105,7 @@ const faqPage = {
 };
 
 const footer = `<footer><nav aria-label="Footer">
-<a href="/pricing">Pricing</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> ·
+<a href="/daily-planner-app">Daily planner app</a> · <a href="/habit-tracker-app">Habit tracker app</a> · <a href="/journal-app">Journal app</a> · <a href="/expense-tracker-app">Expense tracker app</a> · <a href="/ai-day-planner">AI day planner</a> · <a href="/pricing">Pricing</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> ·
 <a href="/refunds">Refunds</a> · <a href="/contact">Contact</a> · <a href="/shipping">Shipping / Digital delivery</a>
 </nav><p>Dayvune is operated by Dayvune. Contact: <a href="mailto:contact@dayvune.com">contact@dayvune.com</a>.</p></footer>`;
 
@@ -138,22 +139,23 @@ export const PUBLIC_ROUTES: PublicRoute[] = [
   {
     file: 'index',
     path: '/',
-    title: 'Dayvune — The planner that plans with you, like a friend',
+    title: 'Dayvune — Digital Daily Planner App for Tasks, Habits, Journal & Money',
     description:
-      'Dayvune is a personal planner that plans with you: calendar, tasks, goals, habits, money records and journal in one place. Free to start, plans from ₹99/year.',
-    ogTitle: 'Dayvune — The planner that plans with you, like a friend',
+      'Dayvune is a digital daily planner app for India: tasks, habits, journal, money in rupees and AI day planning in one calm online planner. Free to start, plans from ₹99/year.',
+    ogTitle: 'Dayvune — Digital Daily Planner App for Tasks, Habits, Journal & Money',
     ogDescription:
-      'Calendar, tasks, goals, habits, money records and journal in one personal planner. Free to start, plans from ₹99/year, no auto-renewal.',
+      'An online planner app that plans with you, like a friend. Tasks, habits, journal and money in rupees — free to start, no auto-renewal.',
     robots: 'index, follow',
     jsonLd: [{ '@context': 'https://schema.org', '@graph': [organization, website] }],
     body: shell(
-      `<p>Not a simple planner</p><h1>The planner that plans with you, like a friend.</h1>` +
-        `<p>Turn a messy week into a calm, realistic plan in 2 minutes — tasks, habits, health, money and journal, all in one place.</p>` +
+      `<p>Digital daily planner app · made for India</p><h1>The digital daily planner app that plans with you, like a friend.</h1>` +
+        `<p>Dayvune is an online planner app — not a paper notebook. Turn a messy week into a calm, realistic plan in 2 minutes: tasks, habits, health, money in rupees and journal, all in one place.</p>` +
         `<ul><li><strong>Planning that actually works</strong> — proven ideas from Atomic Habits, Eat That Frog! and Deep Work, built into your day.</li>` +
         `<li><strong>Just speak or type</strong> — tasks, habits, meals and spends. Dayvune's AI organises them onto one calm page.</li>` +
         `<li><strong>Reels and videos you save, finally done</strong> — share them to Dayvune and it plans the day.</li>` +
         `<li><strong>Your diary and memories write themselves</strong> — a first draft, with your photos, from the day you actually lived, every evening.</li></ul>` +
         `<p><a href="/login">Start free</a> · <a href="/pricing">See pricing</a></p>` +
+        `<h2>One planner app for every part of the day</h2><ul><li><a href="/daily-planner-app">Daily planner app</a> — plan tasks, calendar and goals online.</li><li><a href="/habit-tracker-app">Habit tracker app</a> — habits without streaks or guilt.</li><li><a href="/journal-app">Journal app</a> — a Daily Auto Diary drafted from your day.</li><li><a href="/expense-tracker-app">Expense tracker app</a> — UPI, card and cash spending in rupees.</li><li><a href="/ai-day-planner">AI day planner</a> — Plan My Day proposals you approve first.</li></ul>` +
         `<h2>Start free. Upgrade when it earns its place.</h2>` +
         `<p>Free ₹0, Founding ₹99/year for the first 100 paying customers, Base ₹299/year and AI Premium ₹499/year. Paid plans do not auto-renew. 7-day full refund.</p>` +
         `<h2>Questions, answered plainly</h2>` +
@@ -166,7 +168,7 @@ export const PUBLIC_ROUTES: PublicRoute[] = [
     path: '/pricing',
     title: 'Pricing — Dayvune | Free, Founding ₹99, Base ₹299, AI Premium ₹499 per year',
     description:
-      'Dayvune pricing: Free ₹0, Founding ₹99/year for the first 100 paying customers, Base ₹299/year and AI Premium ₹499/year. No auto-renewal, 7-day full refund.',
+      'Digital planner app pricing: Free ₹0, Founding ₹99/year for the first 100 paying customers, Base ₹299/year and AI Premium ₹499/year. No auto-renewal, 7-day full refund.',
     ogTitle: 'Dayvune Pricing — plans from ₹99/year, no auto-renewal',
     ogDescription:
       'Free ₹0 · Founding ₹99/year (first 100 paying customers) · Base ₹299/year · AI Premium ₹499/year. 7-day full refund.',
@@ -191,7 +193,7 @@ export const PUBLIC_ROUTES: PublicRoute[] = [
     file: 'login',
     path: '/login',
     title: 'Sign in — Dayvune',
-    description: 'Sign in to Dayvune with your email and password, or create your free Dayvune account.',
+    description: 'Sign in to Dayvune, the digital daily planner app, with your email and password, or create your free Dayvune account.',
     ogTitle: 'Sign in — Dayvune',
     ogDescription: 'Sign in to Dayvune, the planner that plans with you, like a friend.',
     robots: 'noindex, nofollow',
@@ -212,7 +214,7 @@ export const PUBLIC_ROUTES: PublicRoute[] = [
     ogDescription: 'Dayvune plans, pricing, refunds and account terms.',
     robots: 'index, follow',
     body: shell(
-      `<h1>Terms of Service</h1><p>These terms govern your use of Dayvune, a digital personal planning service.</p>` +
+      `<h1>Terms of Service</h1><p>These terms govern your use of Dayvune, a digital daily planner app service.</p>` +
         `<p>Current plans are Free (₹0), Founding (₹99 for one year, for the first 100 paying customers), Base (₹299 for one year) and AI Premium (₹499 for one year), as described on the <a href="/pricing">pricing page</a>. Paid plans do not auto-renew. You may request a full refund within 7 days of payment; see <a href="/refunds">Refunds and Cancellation</a>.</p>` +
         `<p>Questions: <a href="mailto:contact@dayvune.com">contact@dayvune.com</a>. See also the <a href="/privacy">Privacy Policy</a>.</p>`,
     ),
@@ -222,7 +224,7 @@ export const PUBLIC_ROUTES: PublicRoute[] = [
     path: '/privacy',
     title: 'Privacy Policy — Dayvune',
     description:
-      'Dayvune Privacy Policy: what data we collect, the service providers we use, analytics, and your choices and rights.',
+      'Dayvune digital planner app Privacy Policy: what data we collect, the service providers we use, analytics, and your choices and rights.',
     ogTitle: 'Privacy Policy — Dayvune',
     ogDescription: 'How Dayvune handles your data, service providers, analytics and your choices.',
     robots: 'index, follow',
@@ -237,7 +239,7 @@ export const PUBLIC_ROUTES: PublicRoute[] = [
     file: 'refunds',
     path: '/refunds',
     title: 'Refund Policy — Dayvune',
-    description: 'Dayvune refund policy: 7-day full refund window and how to request a refund.',
+    description: 'Dayvune digital planner app refund policy: 7-day full refund window and how to request a refund.',
     ogTitle: 'Refunds and Cancellation — Dayvune',
     ogDescription: 'Dayvune paid plans are digital services. 7-day full refund policy.',
     robots: 'index, follow',
@@ -252,7 +254,7 @@ export const PUBLIC_ROUTES: PublicRoute[] = [
     path: '/contact',
     title: 'Contact — Dayvune',
     description:
-      'Contact Dayvune support at contact@dayvune.com, Monday to Saturday 10am–6pm IST. We reply within about 2 business days.',
+      'Contact Dayvune digital planner app support at contact@dayvune.com, Monday to Saturday 10am–6pm IST. We reply within about 2 business days.',
     ogTitle: 'Contact — Dayvune',
     ogDescription: 'Dayvune support: contact@dayvune.com, Mon–Sat 10am–6pm IST, replies in about 2 business days.',
     robots: 'index, follow',
@@ -266,7 +268,7 @@ export const PUBLIC_ROUTES: PublicRoute[] = [
     file: 'shipping',
     path: '/shipping',
     title: 'Shipping / Digital Delivery — Dayvune',
-    description: 'Dayvune is a digital service; no physical shipping. Delivery of paid plans is instant online.',
+    description: 'Dayvune is a digital daily planner app service; no physical shipping. Delivery of paid plans is instant online.',
     ogTitle: 'Shipping / Digital Delivery — Dayvune',
     ogDescription: 'Dayvune is a digital service. No physical product is shipped.',
     robots: 'index, follow',
@@ -276,6 +278,39 @@ export const PUBLIC_ROUTES: PublicRoute[] = [
         `<p>If paid access is still not active within 24 hours, contact <a href="mailto:contact@dayvune.com">contact@dayvune.com</a>.</p>`,
     ),
   },
+  ...KEYWORD_PAGES.map((page) => ({
+    file: page.slug,
+    path: `/${page.slug}`,
+    title: page.title,
+    description: page.description,
+    ogTitle: page.title,
+    ogDescription: page.description,
+    robots: 'index, follow',
+    jsonLd: [
+      softwareApplication,
+      {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: page.faq.map(({ q, a }) => ({
+          '@type': 'Question',
+          name: q,
+          acceptedAnswer: { '@type': 'Answer', text: a },
+        })),
+      },
+    ],
+    body: shell(
+      `<p>Dayvune · digital planner app</p><h1>${page.h1}</h1><p>${page.intro}</p>` +
+        `<p><a href="/login">Start free</a> · <a href="/pricing">See pricing</a></p>` +
+        page.sections.map((s) => `<h2>${s.h2}</h2><p>${s.body}</p>`).join('') +
+        `<section><h2>Frequently asked questions</h2>` +
+        page.faq.map(({ q, a }) => `<h3>${q}</h3><p>${a}</p>`).join('') +
+        `</section><h2>One digital planner app, five calm sections</h2><ul>` +
+        KEYWORD_PAGES.filter((p) => p.slug !== page.slug)
+          .map((p) => `<li><a href="/${p.slug}">${p.label}</a></li>`)
+          .join('') +
+        `</ul>`,
+    ),
+  })),
   {
     file: '404',
     path: '/404',

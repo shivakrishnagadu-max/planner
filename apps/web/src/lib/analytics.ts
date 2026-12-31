@@ -41,6 +41,11 @@ export const CLARITY_PUBLIC_ROUTES = [
   '/refunds',
   '/contact',
   '/shipping',
+  '/daily-planner-app',
+  '/habit-tracker-app',
+  '/journal-app',
+  '/expense-tracker-app',
+  '/ai-day-planner',
 ] as const;
 
 let clarityLoadedId: string | undefined;
