@@ -90,6 +90,7 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 const LandingPage = lazy(() => import('@/features/public/LandingPage'));
 const SignInPage = lazy(() => import('@/features/auth/SignInPage').then((m) => ({ default: m.SignInPage })));
 const PricingPage = lazy(() => import('@/features/public/PolicyPages').then((m) => ({ default: m.PricingPage })));
+const KeywordLandingPage = lazy(() => import('@/features/public/KeywordLandingPage'));
 const TermsPage = lazy(() => import('@/features/public/PolicyPages').then((m) => ({ default: m.TermsPage })));
 const PrivacyPage = lazy(() => import('@/features/public/PolicyPages').then((m) => ({ default: m.PrivacyPage })));
 const RefundsPage = lazy(() => import('@/features/public/PolicyPages').then((m) => ({ default: m.RefundsPage })));
@@ -129,6 +130,11 @@ export const router = createBrowserRouter([
   { path: '/refunds', element: <RefundsPage />, errorElement: <RouteError /> },
   { path: '/contact', element: <ContactPage />, errorElement: <RouteError /> },
   { path: '/shipping', element: <ShippingPage />, errorElement: <RouteError /> },
+  { path: '/daily-planner-app', element: <KeywordLandingPage slug="daily-planner-app" />, errorElement: <RouteError /> },
+  { path: '/habit-tracker-app', element: <KeywordLandingPage slug="habit-tracker-app" />, errorElement: <RouteError /> },
+  { path: '/journal-app', element: <KeywordLandingPage slug="journal-app" />, errorElement: <RouteError /> },
+  { path: '/expense-tracker-app', element: <KeywordLandingPage slug="expense-tracker-app" />, errorElement: <RouteError /> },
+  { path: '/ai-day-planner', element: <KeywordLandingPage slug="ai-day-planner" />, errorElement: <RouteError /> },
   {
     element: (
       <ProtectedRoute>

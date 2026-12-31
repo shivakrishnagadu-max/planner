@@ -2,7 +2,15 @@
 export const PRICING_FAQ = [
   {
     q: 'What is Dayvune?',
-    a: 'Dayvune is a personal planner that brings your calendar, tasks, goals, habits, money records and journal together in one place, with reminders and AI assistance.',
+    a: 'Dayvune is a digital daily planner app that brings your calendar, tasks, goals, habits, money records and journal together in one place, with reminders and AI assistance.',
+  },
+  {
+    q: 'Is Dayvune a paper planner or an app?',
+    a: 'Dayvune is an online planner app, not a paper notebook. It runs in your browser, installs to your home screen, and paid access is activated online — nothing is shipped.',
+  },
+  {
+    q: 'Do I need the Play Store or App Store?',
+    a: 'No. Dayvune is a web app you can install from your browser. On Android, Chrome can add it to your home screen; on iPhone, use Safari\u2019s Add to Home Screen.',
   },
   {
     q: 'How much does Dayvune cost?',

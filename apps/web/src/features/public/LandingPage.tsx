@@ -10,6 +10,7 @@ import {
   TrainFront,
 } from "lucide-react";
 import { PublicShell } from "./PublicChrome";
+import { KEYWORD_PAGES } from "./keywordPages";
 
 const LandingSections = lazy(() => import("./LandingSections"));
 
@@ -242,14 +243,15 @@ export default function LandingPage() {
         <div className="relative mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-[1.05fr_.95fr]">
           <div className="text-center lg:text-left">
             <p className="inline-flex items-center gap-2 rounded-full border border-[#2a67b8]/20 bg-white/80 px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-wide text-[#2a67b8]">
-              <Sparkles className="h-4 w-4" aria-hidden /> Not a simple planner
+              <Sparkles className="h-4 w-4" aria-hidden /> Digital daily planner app · made for India
             </p>
             <h1 className="mt-6 font-display text-5xl font-extrabold leading-[0.98] tracking-tight text-[#1d2944] sm:text-6xl lg:text-7xl">
-              The planner that plans with you, like a friend.
+              The digital daily planner app that plans with you, like a friend.
             </h1>
             <p className="mx-auto mt-6 max-w-2xl text-lg leading-8 text-[#55627f] lg:mx-0">
-              Turn a messy week into a calm, realistic plan in 2 minutes —
-              tasks, habits, health, money and journal, all in one place.
+              Dayvune is an online planner app — not a paper notebook. Turn a
+              messy week into a calm, realistic plan in 2 minutes — tasks,
+              habits, health, money in rupees and journal, all in one place.
             </p>
             <ul className="mx-auto mt-6 grid max-w-2xl gap-3 text-left leading-6 text-[#3d4a6b] lg:mx-0">
               {[
@@ -305,6 +307,7 @@ export default function LandingPage() {
             </div>
             <ul className="mt-7 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm font-semibold text-[#55627f] lg:justify-start">
               {[
+                "Free to start",
                 "No streaks or guilt",
                 "Installs from your browser",
                 "WhatsApp updates",
@@ -335,6 +338,26 @@ export default function LandingPage() {
       </section>
 
       <DayThread />
+
+      <nav aria-label="Dayvune app pages" className="px-4 pb-4 pt-2 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-4xl text-center">
+          <h2 className="font-display text-2xl font-extrabold text-[#1d2944]">
+            One planner app for every part of the day
+          </h2>
+          <ul className="mt-5 flex flex-wrap justify-center gap-2">
+            {KEYWORD_PAGES.map((page) => (
+              <li key={page.slug}>
+                <Link
+                  to={`/${page.slug}`}
+                  className="inline-flex rounded-full border border-[#1d2944]/15 bg-white px-4 py-2 text-sm font-bold text-[#2a67b8] shadow-sm hover:underline"
+                >
+                  {page.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </nav>
 
       <Suspense
         fallback={

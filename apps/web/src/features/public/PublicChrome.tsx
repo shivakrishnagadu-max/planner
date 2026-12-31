@@ -99,6 +99,11 @@ export function PublicNav() {
 
 export function PublicFooter() {
   const links = [
+    ["Daily planner app", "/daily-planner-app"],
+    ["Habit tracker app", "/habit-tracker-app"],
+    ["Journal app", "/journal-app"],
+    ["Expense tracker app", "/expense-tracker-app"],
+    ["AI day planner", "/ai-day-planner"],
     ["Pricing", "/pricing"],
     ["Terms", "/terms"],
     ["Privacy", "/privacy"],
@@ -115,7 +120,7 @@ export function PublicFooter() {
             <span className="font-display text-xl font-extrabold">Dayvune</span>
           </div>
           <p className="mt-3 max-w-sm text-sm leading-6 text-[#bfdbfe]">
-            The planner that plans with you, like a friend.
+            The digital daily planner app that plans with you, like a friend.
           </p>
           <p className="mt-4 text-xs text-[#93c5fd]">
             Dayvune is operated by {OPERATOR_NAME}. Contact: {CONTACT_EMAIL}.

@@ -15,7 +15,7 @@ describe("public Dayvune pages", () => {
 
     expect(
       screen.getByRole("heading", {
-        name: "The planner that plans with you, like a friend.",
+        name: "The digital daily planner app that plans with you, like a friend.",
       }),
     ).toBeInTheDocument();
     expect(

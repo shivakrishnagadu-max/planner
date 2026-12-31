@@ -1,10 +1,15 @@
 # Dayvune
 
-> Dayvune is a digital personal planner that plans with you, like a friend. It brings calendar, tasks, goals, habits, tracking, money records, journal, reminders and AI assistance together in one place. Plans: Free ₹0, Founding ₹99/year (first 100 paying customers), Base ₹299/year, AI Premium ₹499/year. No auto-renewal. 7-day full refund. Support: contact@dayvune.com, Monday to Saturday 10am–6pm IST.
+> Dayvune is a digital daily planner app (online personal planner, not a paper notebook) that plans with you, like a friend. It brings calendar, tasks, goals, habits, tracking, money records, journal, reminders and AI assistance together in one place. Plans: Free ₹0, Founding ₹99/year (first 100 paying customers), Base ₹299/year, AI Premium ₹499/year. No auto-renewal. 7-day full refund. Support: contact@dayvune.com, Monday to Saturday 10am–6pm IST.
 
 ## Key pages
 
 - [Home](https://dayvune.com/): What Dayvune is and who it is for.
+- [Daily planner app](https://dayvune.com/daily-planner-app): Online day planner for tasks, calendar, habits, money and journal.
+- [Habit tracker app](https://dayvune.com/habit-tracker-app): Habit tracking without streaks or guilt, plus mood, sleep, water and food.
+- [Journal app](https://dayvune.com/journal-app): Digital diary with a Daily Auto Diary drafted from your recorded day, photo memories and Year in Review.
+- [Expense tracker app](https://dayvune.com/expense-tracker-app): Track UPI, card and cash spending in rupees, with tags, budgets, bills and subscriptions. No bank connection.
+- [AI day planner](https://dayvune.com/ai-day-planner): Voice/text capture and Plan My Day proposals you approve before anything is saved.
 - [Pricing](https://dayvune.com/pricing): Free ₹0, Founding ₹99/year, Base ₹299/year, AI Premium ₹499/year. No auto-renewal, 7-day full refund.
 - [Contact](https://dayvune.com/contact): Support email contact@dayvune.com, Mon–Sat 10am–6pm IST, replies in about 2 business days.
 - [Terms of Service](https://dayvune.com/terms): Plans, pricing, refunds and account terms.
@@ -14,7 +19,8 @@
 
 ## Facts for accurate citation
 
-- Product type: web-based personal planner (calendar, tasks, goals, habits, tracking, money records, journal, reminders, AI assistance).
+- Product type: digital planner app / web-based personal planner (calendar, tasks, goals, habits, tracking, money records, journal, reminders, AI assistance). It is not a paper planner and nothing is shipped.
+- Install: web app installable from the browser (Android Chrome home screen, iPhone Safari Add to Home Screen); no Play Store or App Store listing is claimed.
 - Pricing currency: Indian rupees (INR), per year. Founding ₹99/year is limited to the first 100 paying customers.
 - Billing: no auto-renewal. Payments are processed online through Razorpay, including UPI where supported.
 - Refunds: 7-day full refund (see Refunds page).

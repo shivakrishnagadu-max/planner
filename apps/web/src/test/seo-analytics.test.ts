@@ -15,7 +15,7 @@ describe('SEO public files', () => {
   });
   it('sitemap lists only public routes on dayvune.com', () => {
     const sitemap = pub('sitemap.xml');
-    for (const r of ['/','/pricing','/terms','/privacy','/refunds','/contact','/shipping'])
+    for (const r of ['/','/pricing','/terms','/privacy','/refunds','/contact','/shipping','/daily-planner-app','/habit-tracker-app','/journal-app','/expense-tracker-app','/ai-day-planner'])
       expect(sitemap).toContain(`<loc>https://dayvune.com${r === '/' ? '/' : r}</loc>`);
     expect(sitemap).not.toContain('/today');
   });
@@ -35,6 +35,7 @@ describe('SEO public files', () => {
     expect(llms).toContain('Founding ₹99/year');
     expect(llms).toContain('contact@dayvune.com');
     expect(llms).toContain('https://dayvune.com/pricing');
+    expect(llms).toContain('https://dayvune.com/daily-planner-app');
   });
   it('sitemap has lastmod and no app routes', () => {
     const sitemap = pub('sitemap.xml');
@@ -47,6 +48,7 @@ describe('SEO public files', () => {
     expect(cfg.responseOverrides['404'].rewrite).toBe('/404.html');
     const routes = Object.fromEntries(cfg.routes.map((r: {route:string;rewrite?:string}) => [r.route, r.rewrite]));
     expect(routes['/login']).toBe('/login.html');
+    expect(routes['/daily-planner-app']).toBe('/daily-planner-app.html');
     expect(routes['/pricing']).toBe('/pricing.html');
     expect(routes['/today']).toBe('/index.html');
     expect(routes['/plan/*']).toBe('/index.html');
@@ -58,6 +60,7 @@ describe('SEO public files', () => {
     initClarity('test-id', '/journal');
     expect(document.querySelector('script[src*="clarity.ms"]')).toBeNull();
     expect(isClarityPublicRoute('/pricing')).toBe(true);
+    expect(isClarityPublicRoute('/habit-tracker-app')).toBe(true);
     expect(isClarityPublicRoute('/money')).toBe(false);
     expect(isClarityPublicRoute('/login')).toBe(false);
   });
