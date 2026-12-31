@@ -15,6 +15,7 @@ import { api, qs } from '@/lib/api';
 import { qk, useInvalidate } from '@/hooks/useMe';
 import { addDays, fmtDate, monthMatrix, useTimeZone, useToday } from '@/lib/dates';
 import { Skeleton, Switch } from '@/components/ui';
+import { celebrateVune } from '@/components/VuneCelebration';
 import { cn } from '@/lib/cn';
 import { HabitDialog, describeHabit } from './HabitDialog';
 import { celebrate, rhythmOf } from '../atomic/local';
@@ -201,13 +202,13 @@ function HabitRow({
     >
       {/* colour edge */}
       <span aria-hidden className="absolute inset-y-2 left-0 w-1 rounded-r-full" style={{ background: color }} />
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-xl" style={{ background: `color-mix(in srgb, ${color} 24%, var(--surface))` }} aria-hidden>
-        {emoji}
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl" style={{ background: `color-mix(in srgb, ${color} 18%, var(--surface))` }} aria-hidden>
+        <span className="text-xl leading-none">{emoji}</span>
       </span>
       <button onClick={() => setShowMonth((v) => !v)} aria-expanded={showMonth} title="Show the month" className="min-w-0 flex-1 cursor-pointer text-left">
-        <p className="truncate font-semibold leading-tight">{habit.name}</p>
-        <p className="truncate text-xs text-muted">{cue ? (habit.frequency === 'daily' ? cue : `${cue} · ${describeHabit(habit)}`) : `${describeHabit(habit)} · ${weekDone} this week`}</p>
-        {habit.isShrunk && <p className="truncate text-xs text-muted">Full habit: {habit.originalName}</p>}
+        <p className="break-words font-semibold leading-snug [overflow-wrap:anywhere]">{habit.name}</p>
+        <p className="break-words text-xs text-muted">{cue ? (habit.frequency === 'daily' ? cue : `${cue} · ${describeHabit(habit)}`) : `${describeHabit(habit)} · ${weekDone} this week`}</p>
+        {habit.isShrunk && <p className="break-words text-xs text-muted">Full habit: {habit.originalName}</p>}
       </button>
 
       {/* the week: done days show the habit's emoji (below the name on phones) */}
@@ -276,11 +277,11 @@ function HabitRow({
           aria-label={doneOnDate ? `Undo ${habit.name}` : `Done: ${habit.name}`}
           title={doneOnDate ? 'Done — tap to undo' : date === today ? 'Tick it off' : 'Mark done'}
           className={cn('relative grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full transition', doneOnDate ? 'text-white shadow' : 'border-2 border-dashed bg-surface/50')}
-          style={doneOnDate ? { background: color } : { borderColor: `color-mix(in srgb, ${color} 60%, transparent)`, color }}
+          style={doneOnDate ? { background: '#22C55E' } : { borderColor: `color-mix(in srgb, ${color} 60%, transparent)`, color }}
         >
           {burst > 0 && <Burst key={burst} color={color} />}
           <motion.span key={String(doneOnDate)} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ type: 'spring', damping: 9, stiffness: 320 }} className="grid place-items-center text-lg leading-none">
-            {doneOnDate ? emoji : <Check className="h-5 w-5" strokeWidth={2.5} />}
+            <Check className="h-5 w-5" strokeWidth={3} />
           </motion.span>
         </motion.button>
       )}
@@ -330,7 +331,7 @@ export function HabitGarden({ date }: { date: string }) {
   });
   const refresh = () => invalidate(['habits'], ['diary']);
   const onErr = (e: unknown) => toast.error((e as Error).message);
-  const toggle = useMutation({ mutationFn: (v: { id: string; date: string; done: boolean }) => api.post(`/habits/${v.id}/logs`, { date: v.date, done: v.done }), onSuccess: refresh, onError: onErr });
+  const toggle = useMutation({ mutationFn: (v: { id: string; date: string; done: boolean }) => api.post(`/habits/${v.id}/logs`, { date: v.date, done: v.done }), onSuccess: (_d, v) => { refresh(); if (v.done) celebrateVune('Lit!'); }, onError: onErr });
   const archive = useMutation({
     mutationFn: (h: Habit) => api.put(`/habits/${h.id}`, { archived: !h.archived }),
     onSuccess: (_d, h) => {

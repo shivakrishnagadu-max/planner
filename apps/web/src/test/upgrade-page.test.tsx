@@ -20,7 +20,7 @@ describe('Upgrade tab', () => {
     expect(UPGRADE_NAV).toMatchObject({ to: '/upgrade', label: 'Upgrade' });
     // Upgrade is in the main list itself, so the mobile drawer (which renders
     // the same SidebarNav/NAV) cannot miss it; no `short`, so no bottom-bar tab.
-    expect(NAV.map((n) => n.to)).toEqual(['/today', '/plan', '/focus', '/track', '/money', '/journal', '/upgrade']);
+    expect(NAV.map((n) => n.to)).toEqual(['/today', '/plan', '/saved', '/focus', '/track', '/money', '/journal', '/upgrade']);
     expect(NAV.find((n) => n.to === '/upgrade')?.short).toBeUndefined();
   });
 

@@ -159,10 +159,10 @@ export function MoneyJar({ s, month, onBudget, footer }: { s: MoneySummary; mont
           </svg>
         </div>
         <div className="min-w-0 flex-1 text-center sm:text-left">
-          <p className="font-display text-3xl font-bold leading-tight whitespace-nowrap xl:text-4xl">{headline}</p>
+          <p className="font-display text-3xl font-bold leading-tight whitespace-nowrap tabular-nums xl:text-4xl">{headline}</p>
           <p className="text-sm font-semibold text-muted">{label}</p>
-          <p className="mt-3 text-sm text-text">{story}</p>
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-muted sm:justify-start">
+          <p className="mt-3 text-sm text-text tabular-nums">{story}</p>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-muted tabular-nums sm:justify-start">
             {limit !== null && (
               <span>
                 Spent {money(s.total)} of {money(limit)}
@@ -316,7 +316,7 @@ export function TagBubbles({ byTag, onOpen }: { byTag: MoneyTagStat[]; onOpen: (
                     <text x={b.x} y={b.y + b.r * 0.2} textAnchor="middle" fontSize={Math.max(9, b.r * 0.2)} fontWeight="700" fill={fg} aria-hidden>
                       {name}
                     </text>
-                    <text x={b.x} y={b.y + b.r * 0.44} textAnchor="middle" fontSize={Math.max(8, b.r * 0.17)} fontWeight="600" fill={fg} fillOpacity="0.85" aria-hidden>
+                    <text x={b.x} y={b.y + b.r * 0.44} textAnchor="middle" fontSize={Math.max(8, b.r * 0.17)} fontWeight="600" fill={fg} fillOpacity="0.85" style={{ fontVariantNumeric: 'tabular-nums' }} aria-hidden>
                       {money(b.total, true)}
                     </text>
                   </>

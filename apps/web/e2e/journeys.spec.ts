@@ -19,15 +19,15 @@ test('sign in and land on Today', async ({ page }) => {
   // A new account takes on the device's time zone (it starts in UTC).
   const zone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   await expect(page.getByText(zone, { exact: true }).first()).toBeVisible();
-  // Check in shows in the morning and day views (the evening view keeps only medicines).
+  // The big animated mood card sits on Today in morning/day views.
   await page.goto('/today?mode=day');
-  await expect(page.getByRole('heading', { name: 'Check in' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'How are you feeling?' })).toBeVisible();
   await page.goto('/today?mode=evening');
   await expect(page.getByRole('heading', { name: 'How was today?' })).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: 'How did you sleep?' })).toHaveCount(0);
   // The simplified planner has five sections (plus the focus zone) and no streak counters.
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Today', 'Plan', 'Focus zone', 'Track', 'Money', 'Journal', 'Upgrade', 'Settings']);
-  // Zero-guilt copy ("no streaks to keep") is allowed; streak counters/fire are not.
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Today', 'Plan', 'Saved to try', 'Focus zone', 'Track', 'Money', 'Journal', 'Upgrade', 'Settings']);
+  // Zero-guilt copy ("No streaks to keep.") is allowed; streak counters/fire are not.
   await expect(page.getByText(/🔥|streak/i).filter({ hasNotText: /no streaks to keep/i })).toHaveCount(0);
   await expect(page.getByText(/\d+\s*-?\s*day streak|streak:?\s*\d+/i)).toHaveCount(0);
 });
@@ -129,7 +129,8 @@ test('theme change persists across sessions', async ({ page, context }) => {
   await page.getByRole('button', { name: 'Show themes' }).click();
   await page.getByRole('button', { name: /Cars/ }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'cars');
-  // Clear only the theme cache; sign-in tokens also live in localStorage now.
+  // Drop only the cached theme; auth tokens also live in localStorage now,
+  // and clearing them would log us out instead of proving the server theme.
   await page.evaluate(() => localStorage.removeItem('lp-theme'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'cars');

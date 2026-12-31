@@ -13,6 +13,7 @@ import { api, qs } from '@/lib/api';
 import { qk, useInvalidate } from '@/hooks/useMe';
 import { addDays, fmtDate, useToday } from '@/lib/dates';
 import { Button, EmptyState, ErrorNote, Skeleton } from '@/components/ui';
+import { celebrateVune } from '@/components/VuneCelebration';
 import { cn } from '@/lib/cn';
 import { HabitDialog, describeHabit } from './HabitDialog';
 
@@ -123,7 +124,7 @@ export function HabitList({ date, manage = false, archived = false }: { date: st
   const refresh = () => invalidate(['habits']);
   const toggle = useMutation({
     mutationFn: (v: { id: string; date: string; done: boolean }) => api.post(`/habits/${v.id}/logs`, { date: v.date, done: v.done }),
-    onSuccess: refresh,
+    onSuccess: (_d, v) => { refresh(); if (v.done) celebrateVune('Lit!'); },
     onError: (e) => toast.error((e as Error).message),
   });
   const archive = useMutation({

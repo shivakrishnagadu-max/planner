@@ -221,7 +221,7 @@ function DayThread({ day, tz, isToday }: { day: DiaryDay; tz: string; isToday: b
   return (
     <Card>
       <CardHeader
-        title={<span className="text-gradient text-xl font-extrabold">How {isToday ? 'today is going' : `${fmtDate(day.date, { weekday: 'long' })} went`}</span>}
+        title={<span className="font-display text-2xl font-normal tracking-[-0.02em]">How {isToday ? 'today is going' : `${fmtDate(day.date, { weekday: 'long' })} went`}</span>}
         subtitle="Built only from what you recorded — nothing is invented."
         action={
           <div className="flex items-center gap-1">
@@ -404,7 +404,6 @@ function SummaryCard({ day, tz }: { day: DiaryDay; tz: string }) {
   const hasRecords = day.timeline.some((t) => !t.hidden) || day.entries.length > 0;
   return (
     <Card className="relative overflow-hidden">
-      <div aria-hidden className="hero-gradient pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full opacity-20 blur-2xl" />
       <CardHeader
         title="Daily summary"
         icon={<Wand2 className="h-5 w-5" />}
@@ -417,12 +416,12 @@ function SummaryCard({ day, tz }: { day: DiaryDay; tz: string }) {
         </div>
       )}
       {s ? (
-        <div className="whitespace-pre-line text-[15px] leading-relaxed">{s.content}</div>
+        <div className="whitespace-pre-line font-display text-[17px] font-normal leading-relaxed">{s.content}</div>
       ) : (
         <p className="text-sm text-muted">{hasRecords ? 'Generate a summary to see your day told as a story.' : 'Once you record something today, I can write a summary for you.'}</p>
       )}
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <Button variant={s?.stale || !s ? 'gradient' : 'outline'} onClick={() => gen.mutate()} loading={gen.isPending} disabled={!hasRecords && !s}>
+        <Button variant={s?.stale || !s ? 'primary' : 'outline'} onClick={() => gen.mutate()} loading={gen.isPending} disabled={!hasRecords && !s}>
           {s ? <RefreshCw className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />} {s ? 'Regenerate' : 'Generate summary'}
         </Button>
         <p className="text-xs text-muted">Regenerating never changes your journal entries.</p>
@@ -483,7 +482,7 @@ const Composer = forwardRef<JournalHandle, { date: string; entries: DiaryEntry[]
             onClick={() => setKind(k.value)}
             className={cn('cursor-pointer rounded-full px-3 py-1.5 text-sm font-semibold transition', kind === k.value ? 'bg-primary text-on-primary shadow-sm' : 'text-muted hover:bg-surface hover:text-text')}
           >
-            {k.emoji} {k.label}
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden>{k.emoji}</span> {k.label}</span>
           </button>
         ))}
       </div>
@@ -496,14 +495,14 @@ const Composer = forwardRef<JournalHandle, { date: string; entries: DiaryEntry[]
           onChange={(e) => setContent(e.target.value)}
           placeholder={placeholder}
           maxLength={10000}
-          className="min-h-32 bg-surface pr-14 font-display text-[16px] leading-relaxed"
+          className="min-h-32 bg-surface pr-14 font-display text-[17px] font-normal leading-relaxed"
           aria-label={`Diary entry. ${prompt}`}
         />
         {kind === 'voice_note' && speech.supported && voiceConsent && (
           <button
             type="button"
             onClick={() => (speech.listening ? speech.stop() : speech.start())}
-            className={cn('absolute bottom-3 right-3 grid h-11 w-11 cursor-pointer place-items-center rounded-full text-white shadow-lg', speech.listening ? 'bg-danger' : 'hero-gradient')}
+            className={cn('absolute bottom-3 right-3 grid h-11 w-11 cursor-pointer place-items-center rounded-full text-white shadow-lg', speech.listening ? 'bg-danger' : 'bg-primary')}
             aria-label={speech.listening ? 'Stop dictation' : 'Start dictation'}
             aria-pressed={speech.listening}
           >
@@ -559,7 +558,7 @@ function EntryItem({ entry, tz }: { entry: DiaryEntry; tz: string }) {
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Badge tone={entry.kind === 'gratitude' ? 'accent' : 'primary'}>
-            {meta.emoji} {meta.label}
+            <span className="inline-flex items-center gap-1"><span aria-hidden>{meta.emoji}</span> {meta.label}</span>
           </Badge>
           <span className="text-xs text-muted">{fmtTime(entry.occurredAt ?? entry.createdAt, tz)}</span>
           {entry.updatedAt !== entry.createdAt && <span className="text-xs text-muted">· edited</span>}

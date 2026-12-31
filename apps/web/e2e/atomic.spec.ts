@@ -68,22 +68,36 @@ test('a task that keeps moving can be shrunk, timed for 2 minutes, and picked up
 test('stack a habit on a moment, by hand and through the assistant', async ({ page }) => {
   await signIn(page, 'stack');
   await page.goto('/track');
-  await page.getByRole('button', { name: /New habit or hobby/ }).click();
-  await page.getByLabel('Your habit').fill('Tidy my desk');
-  await page.getByRole('button', { name: 'Finish lunch' }).click();
-  await expect(page.getByRole('group', { name: 'Part of the day' }).getByRole('button', { name: 'Day' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Light this diya' }).click();
+  const newHabit = page.getByRole('button', { name: /New habit or hobby/ });
+  await newHabit.scrollIntoViewIfNeeded();
+  await newHabit.click();
+  const habitDialog = page.getByRole('dialog', { name: 'New habit' });
+  await expect(habitDialog).toBeVisible();
+  await habitDialog.getByLabel('Your habit').fill('Tidy my desk');
+  // The moment chips sit in a horizontal scroller inside a taller dialog now
+  // (Anytime segment + attribution line), so bring the chip into view first.
+  const finishLunch = habitDialog.getByRole('button', { name: 'Finish lunch', exact: true });
+  await finishLunch.scrollIntoViewIfNeeded();
+  await finishLunch.click();
+  await expect(habitDialog.getByRole('group', { name: 'Part of the day' }).getByRole('button', { name: 'Day' })).toHaveAttribute('aria-pressed', 'true');
+  await habitDialog.getByRole('button', { name: 'Light this diya' }).click();
   await expect(page.getByText('After lunch').first()).toBeVisible();
 
   await page.goto('/today?mode=day');
   await expect(page.getByRole('region', { name: 'Day · now' }).getByText('After lunch')).toBeVisible();
-  await page.getByRole('button', { name: /Tidy my desk/ }).click();
+  const tidyDesk = page.getByRole('button', { name: 'Mark done: Tidy my desk' });
+  await tidyDesk.scrollIntoViewIfNeeded();
+  await tidyDesk.click();
   await expect(page.getByText('Smoothly stacked.')).toBeVisible();
 
-  await page.getByRole('button', { name: /assistant/i }).first().click();
-  await page.getByRole('button', { name: 'I want to stretch after evening tea' }).click();
-  await expect(page.getByText('Shall I stack this?')).toBeVisible();
-  await page.getByRole('button', { name: /^(Confirm|Yes|Save)/ }).first().click();
+  await page.getByRole('button', { name: 'Open AI assistant' }).click();
+  const assistant = page.getByRole('dialog', { name: 'AI assistant' });
+  await expect(assistant).toBeVisible();
+  await assistant.getByRole('button', { name: 'I want to stretch after evening tea' }).click();
+  await expect(assistant.getByText('Shall I stack this?')).toBeVisible();
+  const confirm = assistant.getByRole('button', { name: 'Confirm', exact: true });
+  await confirm.scrollIntoViewIfNeeded();
+  await confirm.click();
   await expect(page.getByText(/^Stacked: Stretch, after evening tea/)).toBeVisible();
   await expect(page.getByRole('region', { name: 'Evening', exact: true }).getByText('After evening tea')).toBeVisible();
 });

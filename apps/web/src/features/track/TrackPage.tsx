@@ -5,7 +5,6 @@ import { addDays, fmtDate, useToday } from '@/lib/dates';
 import { Button, PageHeader, Tabs } from '@/components/ui';
 import { MedicineManager } from './Medicines';
 import { RitualCards } from './Rituals';
-import { MoodCard } from './MoodCard';
 import { HabitGarden } from './HabitGarden';
 import { BodyTab } from './BodyTab';
 
@@ -56,9 +55,9 @@ export default function TrackPage() {
         <BodyTab date={date} />
       ) : (
         <div className="space-y-8">
-          {/* Mood first, then the day's rituals. */}
-          <RitualCards date={date} lead={<MoodCard date={date} />} />
+          {/* Habits first, above the fold; mood lives in Today's greeting banner. */}
           <HabitGarden date={date} />
+          <RitualCards date={date} />
           <div className="card p-4">
             <MedicineManager compact />
             <p className="mt-2 text-xs text-muted">Today's doses are on the Today page, where you can tick them off.</p>

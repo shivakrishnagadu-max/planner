@@ -54,6 +54,7 @@ describe('cues', () => {
     expect(completeCue({ cueType: 'time', cueTime: '07:00', anchorRoutine: 'Wake up' })).toEqual({ cueType: 'time', anchorRoutine: null, cueTime: '07:00', dayPeriod: 'morning' });
     expect(completeCue({ anchorRoutine: 'Finish lunch', dayPeriod: 'evening' }).dayPeriod).toBe('evening');
     expect(completeCue({})).toEqual({ cueType: 'routine', anchorRoutine: null, cueTime: null, dayPeriod: null });
+    expect(completeCue({ cueType: 'anytime', anchorRoutine: 'Wake up', cueTime: '07:00', dayPeriod: 'day' })).toEqual({ cueType: 'anytime', anchorRoutine: null, cueTime: null, dayPeriod: 'day' });
   });
 
   it('reads well', () => {
@@ -61,6 +62,7 @@ describe('cues', () => {
     expect(cueLabel({ cueType: 'routine', anchorRoutine: 'evening tea', cueTime: null })).toBe('After evening tea');
     expect(cueLabel({ cueType: 'time', anchorRoutine: null, cueTime: '00:05' })).toBe('At 12:05 AM');
     expect(cueLabel({ cueType: 'routine', anchorRoutine: null, cueTime: null })).toBeNull();
+    expect(cueLabel({ cueType: 'anytime', anchorRoutine: null, cueTime: null })).toBeNull();
   });
 });
 
@@ -76,6 +78,7 @@ describe('schemas and tiny steps', () => {
 
   it('defaults to a routine cue, never in a patch', () => {
     expect(HabitInput.parse({ name: 'Read' }).cueType).toBe('routine');
+    expect(HabitInput.parse({ name: 'Read', cueType: 'anytime' }).cueType).toBe('anytime');
     expect(HabitPatch.parse({ name: 'Read' })).toEqual({ name: 'Read' });
     expect(HabitInput.safeParse({ name: 'Read', cueTime: '7am' }).success).toBe(false);
   });
