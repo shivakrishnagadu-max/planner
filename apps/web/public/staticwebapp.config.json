@@ -116,7 +116,7 @@
     {
       "route": "/hero-promo.html",
       "headers": {
-        "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+        "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
         "X-Frame-Options": "SAMEORIGIN",
         "Cache-Control": "public, max-age=3600"
       }
