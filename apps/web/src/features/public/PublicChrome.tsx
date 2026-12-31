@@ -18,6 +18,8 @@ export function DayvuneMark({ compact = false }: { compact?: boolean }) {
       <img
         src="/mascot.svg"
         alt="Vune, the Dayvune bird"
+        width={44}
+        height={44}
         className="h-11 w-11 shrink-0 object-contain"
       />
       {!compact && (
@@ -109,7 +111,7 @@ export function PublicFooter() {
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1.2fr_2fr] lg:px-8">
         <div>
           <div className="flex items-center gap-2.5">
-            <img src="/mascot.svg" alt="Vune, the Dayvune bird" className="h-11 w-11 shrink-0 object-contain" />
+            <img src="/mascot.svg" alt="Vune, the Dayvune bird" width={44} height={44} className="h-11 w-11 shrink-0 object-contain" />
             <span className="font-display text-xl font-extrabold">Dayvune</span>
           </div>
           <p className="mt-3 max-w-sm text-sm leading-6 text-[#bfdbfe]">

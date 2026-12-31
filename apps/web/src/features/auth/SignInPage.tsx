@@ -66,7 +66,7 @@ export function SignInPage() {
         <div className="hero-gradient relative h-[36dvh] max-h-80 min-h-44 shrink-0 overflow-hidden">
           <ThemeArt theme={theme} className="absolute inset-0 opacity-90" />
           <div className="absolute left-5 top-5 flex items-center gap-2.5 text-white [text-shadow:0_1px_3px_rgba(0,0,0,.3)]">
-            <img src="/mascot.svg" alt="Vune" className="h-11 w-11 rounded-full bg-white object-contain shadow-md" />
+            <img src="/mascot.svg" alt="Vune, the Dayvune bird" width={44} height={44} className="h-11 w-11 rounded-full bg-white object-contain shadow-md" />
             <div className="leading-tight">
               <p className="font-display text-[15px] font-extrabold">Dayvune</p>
               <p className="text-[11px] font-semibold text-white/85">planned day by day</p>
