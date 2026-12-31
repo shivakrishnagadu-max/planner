@@ -1,3 +1,9 @@
+# Dayvune — public marketing pages are crawlable; the signed-in app is not.
+# AI policy: allow public pages for search/citation and training crawlers,
+# disallow app/private routes for every agent. (Pack recommendation,
+# 31 Dec 2026; record Shiva/Rohit sign-off date here when confirmed.)
+
+
 User-agent: *
 Allow: /
 Disallow: /today
@@ -10,5 +16,54 @@ Disallow: /settings
 Disallow: /admin
 Disallow: /login
 Disallow: /upgrade
+Disallow: /saved
+Disallow: /support
+Disallow: /share
+
+# AI search / citation crawlers — same public access, app stays private
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+Allow: /
+Disallow: /today
+Disallow: /plan
+Disallow: /track
+Disallow: /money
+Disallow: /journal
+Disallow: /focus
+Disallow: /settings
+Disallow: /admin
+Disallow: /login
+Disallow: /upgrade
+Disallow: /saved
+Disallow: /support
+Disallow: /share
+
+# AI training crawlers — same public access, app stays private.
+# If training use is not approved, change this block to Disallow: /
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: Google-Extended
+User-agent: CCBot
+User-agent: Applebot-Extended
+User-agent: Meta-ExternalAgent
+User-agent: Amazonbot
+Allow: /
+Disallow: /today
+Disallow: /plan
+Disallow: /track
+Disallow: /money
+Disallow: /journal
+Disallow: /focus
+Disallow: /settings
+Disallow: /admin
+Disallow: /login
+Disallow: /upgrade
+Disallow: /saved
+Disallow: /support
+Disallow: /share
 
 Sitemap: https://dayvune.com/sitemap.xml

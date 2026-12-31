@@ -7,6 +7,7 @@ import {
   PricingCards,
   PublicShell,
 } from "./PublicChrome";
+import { PRICING_FAQ } from "./pricingFaq";
 
 const EFFECTIVE_DATE = LEGAL_EFFECTIVE_DATE;
 const linkClass =
@@ -123,6 +124,14 @@ export function PricingPage() {
           </Link>{" "}
           for how to request a refund.
         </p>
+      </Section>
+      <Section title="Frequently asked questions">
+        {PRICING_FAQ.map(({ q, a }) => (
+          <div key={q}>
+            <h3 className="font-display text-lg font-extrabold text-[#1d2944]">{q}</h3>
+            <p>{a}</p>
+          </div>
+        ))}
       </Section>
       <Section title="Operator and contact">
         <p>
@@ -410,6 +419,8 @@ export function PrivacyPage() {
             "Meta WhatsApp Business Platform for WhatsApp reminders, to deliver those reminders to the mobile number you provide and set up for reminders. WhatsApp consent is turned on by default when you accept the Terms at sign-up; a mobile number and reminder setup are still required, and you can withdraw consent in Settings > Privacy choices or reply STOP.",
             "Resend, when transactional plan emails are enabled, to send payment, renewal and expiry emails to your account email.",
             "Google Fonts, to load the fonts used by the website; this may send your IP address and browser information to Google.",
+            "Google (Google Analytics 4), to understand how visitors use our public website — for example, which pages are visited and whether sign-up and checkout flows complete. We do not send Google Analytics the contents of your planner, journal, habits, or money records, or your email address as an analytics event parameter.",
+            "Microsoft (Microsoft Clarity), only when enabled and only on our public website pages, to understand how visitors interact with those pages using heatmaps and session recordings with text masking enabled. Clarity is not enabled inside the signed-in Dayvune app, and we do not use it to record your planner, journal, habits, or money records.",
           ]}
         />
         <p>
@@ -429,7 +440,13 @@ export function PrivacyPage() {
       </Section>
       <Section title="5. Cookies and browser storage">
         <p>
-          Dayvune does not currently use advertising cookies. We use browser
+          Dayvune does not currently use advertising cookies. Google
+          Analytics (and Microsoft Clarity on public pages, when enabled)
+          use cookies and similar technologies for the analytics purposes
+          described above; you can control cookies through your browser
+          settings and, for Google Analytics, Google's Analytics opt-out
+          tools. Blocking analytics cookies does not prevent you from using
+          Dayvune. We use browser
           local and session storage for essential functions such as sign-in,
           your theme and timezone preferences, focus-timer state and legal
           acceptance. Microsoft Entra, Google, Razorpay and other service
